@@ -647,3 +647,128 @@
 #app.page--room .mj-board-hotspot[data-teaching-location='taosi-old-academy-return'] {top:47.6%;}
 #app.page--room .mj-board-hotspot[data-teaching-location='yanwei-riverside-day'],
 #app.page--room .mj-board-hotspot[data-teaching-location='yanwei-riverside-night'] {top:46.8%;}
+
+/* 统一所有“查看教学玉版／翻阅案上算稿”入口。
+   直接延续孟津玉匠铺白天的文字式热点，不做棕色药丸和方框。 */
+#app.page--room .mj-board-hotspot,
+#app.page--room .room-stage--solo-narration .taosi-desk-hotspot {
+  position:absolute!important;
+  z-index:7!important;
+  transform:translate(-50%,-50%)!important;
+  color:#FFFFFF!important;
+  background:transparent!important;
+  background-image:none!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  outline:none;
+  padding:3px 8px!important;
+  margin:0!important;
+  min-height:0!important;
+  width:auto!important;
+  height:auto!important;
+  font:650 clamp(12px,1.05vw,17px)/1.3 var(--ui-text-font)!important;
+  white-space:nowrap;
+  text-shadow:0 2px 3px rgba(20,20,17,.92),
+              0 0 7px rgba(21,20,18,.80)!important;
+  cursor:pointer;
+  transition:text-shadow .16s ease,color .16s ease;
+}
+#app.page--room .mj-board-hotspot:is(:hover,:focus-visible),
+#app.page--room .room-stage--solo-narration .taosi-desk-hotspot:is(:hover,:focus-visible) {
+  color:#FFFFFF!important;
+  border:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  transform:translate(-50%,-50%)!important;
+  text-shadow:0 2px 4px #161510,0 0 11px rgba(255,255,241,.8)!important;
+  text-decoration:none!important;
+}
+#app.page--room .mj-board-hotspot:focus-visible,
+#app.page--room .room-stage--solo-narration .taosi-desk-hotspot:focus-visible {
+  outline:2px solid rgba(255,249,221,.85)!important;
+  outline-offset:2px!important;
+}
+/* Normalized scene height: just above each depicted jade, shell or manuscript.
+   Keep Mengjin's approved original 50.5% anchor untouched. */
+#app.page--room .mj-board-hotspot[data-teaching-location='mengjin-jade-courtyard'] {top:50.5%!important;}
+#app.page--room .mj-board-hotspot[data-teaching-location='mengjin-diviner-residence'] {top:47.9%!important;}
+#app.page--room .mj-board-hotspot[data-teaching-location='mengjin-school-courtyard'] {top:49.5%!important;}
+#app.page--room .mj-board-hotspot[data-teaching-location='taosi-old-academy'],
+#app.page--room .mj-board-hotspot[data-teaching-location='taosi-old-academy-return'] {top:45.5%!important;}
+#app.page--room .mj-board-hotspot[data-teaching-location='yanwei-riverside-day'],
+#app.page--room .mj-board-hotspot[data-teaching-location='yanwei-riverside-night'] {top:45.0%!important;}
+#app.page--room .room-stage--solo-narration .taosi-desk-hotspot {top:47.2%!important;}
+#app.page--room .mj-board-hotspot[hidden],
+#app.page--room .room-stage--solo-narration .taosi-desk-hotspot[hidden] {display:none!important;}
+
+/* ── World-map marker: kite-and-ring artwork ──────────────────────────────
+   The world location's dot hosts an inline SVG (see kiteMarkerSvg in
+   map-viewport.js): a solid dark-cinnabar kite over a flat ring, beside the
+   place label. Highlight is positional — on hover, focus or active the
+   kite descends 26 units into the ring while the ring expands from 21×8
+   to 36×12.5 and the inner wash fades in. The ring's top arc is a dash
+   gap, so the kite enters through a real opening; the wash is masked by
+   the kite's silhouette for the same reason. Ring stroke width never
+   changes. Chapter-entry dots keep the original red disk. The label's
+   own hover color above is unchanged. */
+#app.page--map.map--world .scene-gate--world-location .scene-gate__dot {
+  flex:0 0 auto;
+  width:46px;
+  height:54px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  background-color:transparent;
+  box-shadow:none;
+  overflow:visible;
+}
+#app.page--map.map--world .scene-gate--world-location .scene-gate__dot::after {
+  content:none;
+}
+#app.page--map.map--world .scene-gate--world-location:not(.is-hover-suppressed):is(:hover,:focus-visible,:active) .scene-gate__dot {
+  background-color:transparent!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
+#app.page--map.map--world .scene-gate--world-location .scene-gate__kite {
+  display:block;
+  width:100%;
+  height:100%;
+  overflow:visible;
+  pointer-events:none;
+}
+#app.page--map.map--world .scene-gate--world-location .mk-kite {
+  transition:transform .35s ease;
+}
+#app.page--map.map--world .scene-gate--world-location .mk-ring,
+#app.page--map.map--world .scene-gate--world-location .mk-wash {
+  transition:rx .35s ease, ry .35s ease, opacity .3s ease;
+}
+#app.page--map.map--world .scene-gate--world-location .mk-wash {
+  opacity:0;
+}
+#app.page--map.map--world .scene-gate--world-location:not(.is-hover-suppressed):is(:hover,:focus-visible,:active) .mk-kite {
+  transform:translateY(26px);
+}
+#app.page--map.map--world .scene-gate--world-location:not(.is-hover-suppressed):is(:hover,:focus-visible,:active) .mk-ring,
+#app.page--map.map--world .scene-gate--world-location:not(.is-hover-suppressed):is(:hover,:focus-visible,:active) .mk-wash {
+  rx:36px;
+  ry:12.5px;
+}
+#app.page--map.map--world .scene-gate--world-location:not(.is-hover-suppressed):is(:hover,:focus-visible,:active) .mk-wash {
+  opacity:1;
+}
+@media (max-width:600px) {
+  #app.page--map.map--world .scene-gate--world-location .scene-gate__dot {
+    width:40px;
+    height:47px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app.page--map.map--world .scene-gate--world-location .mk-kite,
+  #app.page--map.map--world .scene-gate--world-location .mk-ring,
+  #app.page--map.map--world .scene-gate--world-location .mk-wash {
+    transition:none;
+  }
+}

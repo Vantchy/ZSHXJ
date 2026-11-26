@@ -10,6 +10,35 @@ const DIRECTION_KEYS = Object.freeze({
   KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1],
 });
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+let kiteMarkerSerial = 0;
+/**
+ * World-map marker artwork: a dark cinnabar kite hovering over a flat ring.
+ * Highlight is positional, not chromatic — the kite descends into the ring
+ * and the ring expands; the ring's top arc is omitted (dash gap) so the kite
+ * passes through an actual opening. Gradient/mask ids are unique per marker.
+ */
+function kiteMarkerSvg() {
+  kiteMarkerSerial += 1;
+  const gradientId = `mk-gradient-${kiteMarkerSerial}`;
+  const maskId = `mk-mask-${kiteMarkerSerial}`;
+  return `<svg class="scene-gate__kite" viewBox="0 0 110 130" aria-hidden="true" focusable="false">`
+    + `<defs>`
+    + `<radialGradient id="${gradientId}">`
+    + `<stop offset="0%" stop-color="#922B1D" stop-opacity=".05"/>`
+    + `<stop offset="62%" stop-color="#922B1D" stop-opacity=".18"/>`
+    + `<stop offset="100%" stop-color="#922B1D" stop-opacity=".52"/>`
+    + `</radialGradient>`
+    + `<mask id="${maskId}" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="110" height="130">`
+    + `<rect x="0" y="0" width="110" height="130" fill="#fff"/>`
+    + `<polygon points="55,22 39,82 48,99 55,110 62,99 71,82" fill="#000"/>`
+    + `</mask>`
+    + `</defs>`
+    + `<ellipse class="mk-wash" cx="55" cy="104" rx="21" ry="8" fill="url(#${gradientId})" mask="url(#${maskId})"/>`
+    + `<ellipse class="mk-ring" cx="55" cy="104" rx="21" ry="8" pathLength="100" fill="none" stroke="#922B1D" stroke-width="4" stroke-linecap="round" stroke-dasharray="82 18" stroke-dashoffset="-84"/>`
+    + `<path class="mk-kite" d="M55 2 C 52.5 24, 49.5 44, 43 60 C 49.5 66, 52.5 72, 55 78 C 57.5 72, 60.5 66, 67 60 C 60.5 44, 57.5 24, 55 2 Z" fill="#922B1D"/>`
+    + `</svg>`;
+}
+
 
 export function createPannableMap({host, imageUrl, width, height,
   alt = '地图', focus = {x: .5, y: .5}, markers = [],
@@ -52,6 +81,9 @@ export function createPannableMap({host, imageUrl, width, height,
       const dot = document.createElement('span');
       dot.className = 'scene-gate__dot';
       dot.setAttribute('aria-hidden', 'true');
+      // World locations (circle-label) carry the kite-and-ring artwork;
+      // chapter entrances (circle-dot) keep the plain red dot.
+      if (marker.visual === 'circle-label') dot.innerHTML = kiteMarkerSvg();
       trigger.append(dot);
       if (marker.visual === 'circle-label') {
         const label = document.createElement('span');
