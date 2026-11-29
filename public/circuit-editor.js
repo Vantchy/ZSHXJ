@@ -1,5 +1,5 @@
 import { transitionEditorMode, checkConnection } from "./circuit-interactions.js";
-import { routeOrthogonal, compactPath, pointsToPath, pathIsOrthogonal, projectToPath, splitPathAt, shiftSegment, reanchorPath, pathHitsObstacles, occupiedSegments, unrelatedOverlap, collinearOverlap, junctionReanchorCandidates, electricalJunctionPoints, firstSharedNetworkOverlap, nearbyTrunkTaps, routeCongestion, nearParallelForkCandidates, respectsTerminalSides, junctionForkTrunks, junctionForkBranches, routeClarityPenalty } from "./circuit-routing.js";
+import { routeOrthogonal, compactPath, pointsToPath, pathIsOrthogonal, projectToPath, splitPathAt, shiftSegment, reanchorPath, pathHitsObstacles, occupiedSegments, unrelatedOverlap, collinearOverlap, junctionReanchorCandidates, electricalJunctionPoints, firstSharedNetworkOverlap, nearbyTrunkTaps, routeCongestion, nearParallelForkCandidates, respectsTerminalSides, junctionForkTrunks, junctionForkBranches, routeClarityPenalty, routeInteractionMetrics, clarifyForeignParallel } from "./circuit-routing.js";
 import { componentPhysicalObstacle } from "./circuit-geometry.js";
 import { liveDraftPath, commitDraftWaypoint, assessDraftPath, alignFixedWaypoints } from "./circuit-drafting.js";
 
@@ -29,6 +29,8 @@ const deep = x => JSON.parse(JSON.stringify(x));
 export const mount = async ctx => {
   const {container, api, chapter, level, state, saveProgress, exit, signal} = ctx;
   const levelId = level.id;
+  // Lets players verify that a hard reload actually loaded this repair.
+  if(typeof window!=='undefined')window.__ZSHXJWireFixVersion='2026-11-29-foreign-lanes-v5';
   const registryReply = await api("GET", "/api/circuit/components");
   if (signal?.aborted) return;
   container.setAttribute('data-level-description', level.description || '');
@@ -58,6 +60,13 @@ export const mount = async ctx => {
   let horizontalFirst = true;
   let hoverEndpoint = null;
   let hoverWire = null;
+  // One immutable preview plan is reused by the click transaction. A pointer
+  // event must never make a second, different routing decision for the same
+  // start, target and fixed waypoints.
+  // Small LRU: going back and forth between nearby terminals must not rerun
+  // expensive same-network tap searches on every hover frame.
+  const draftProposalCache = new Map();
+  let displayedWireCandidate = null;
   let pointerWorld = null;
   // An explicit 'insert junction' mode never mutates topology before the user
   // points to the desired position. Geometry is versioned separately from the
@@ -97,7 +106,8 @@ export const mount = async ctx => {
   let simTimer = 0;
   let previewRaf = 0;
   let junctionDragRaf = 0;
-  let junctionDragTimer = 0;
+  let wireDragRaf = 0;
+  let componentDragRaf = 0;
   let simEpoch = 0; // only newest request updates visual status
   let simGeneration = 0; // topology changes or reset invalidate old requests
   let simQueue = Promise.resolve(); // serialize input switch ticks to preserve latch memory
@@ -170,6 +180,12 @@ export const mount = async ctx => {
   // The drag ghost is deliberately independent of the main renderer. Pointer
   // motion must never run full-circuit A* searches or replace the entire SVG.
   const junctionDragLayer=svgEl("g",{class:"ce-junction-drag-overlay",
+    "pointer-events":"none","aria-hidden":"true"},world);
+  // Segment edits are a pure visual transaction until pointerup. They must
+  // never change saved/manual routes in response to intermediate pointermoves.
+  const wireDragLayer=svgEl("g",{class:"ce-segment-drag-overlay",
+    "pointer-events":"none","aria-hidden":"true"},world);
+  const componentDragLayer=svgEl("g",{class:"ce-component-drag-overlay",
     "pointer-events":"none","aria-hidden":"true"},world);
   const right=$("aside","ce-inspector",layout);
   $("h3","ce-section-title",right,"状态与提示");
@@ -423,8 +439,29 @@ export const mount = async ctx => {
   };
   const wiringSnapAt=(point,target=null,altKey=false)=>{
     const pin=altKey?null:pinSnapAt(point,PIN_FINISH_SNAP_PX,target);
-    const wire=wireSnapAt(point);
+    // The actual pointer target disambiguates visually adjacent conductors.
+    // Nearest-distance ties alone used to show a valid preview and then
+    // discard the click on the very conductor the user was touching.
+    const explicit=target?.closest?.('[data-wire]');
+    const selectedIndex=explicit&&Number(explicit.dataset.wire);
+    const chosen=Number.isInteger(selectedIndex)&&selectedIndex>=0&&
+      selectedIndex<graph.wires.length?wireSnapAt(point,selectedIndex):null;
+    const wire=chosen||wireSnapAt(point);
     const unit=worldUnitsPerScreenPixel();
+    if(!pin&&wire){
+      // A click just inside a conductor's first few units is a connection
+      // to its existing terminal, NOT an unsplittable miniature branch.
+      // Do this in the shared hover/click resolver so a green preview can
+      // never turn into an endpoint-distance rejection on pointerdown.
+      const w=graph.wires[wire.index],ends=w&&wireEndpoints(w);
+      if(ends){
+        const endsWithPins=[{endpoint:w.from,point:ends.a},
+          {endpoint:w.to,point:ends.b}];
+        const near=endsWithPins.find(item=>
+          Math.hypot(item.point.x-wire.point.x,item.point.y-wire.point.y)<10.01);
+        if(near)return {pin:{...near,side:near.point.side,distance:0},wire:null};
+      }
+    }
     // A directly clicked or visibly close terminal wins over a nearby wire.
     if(pin&&(pin.explicit||!wire||pin.distance<=6*unit||pin.distance<=wire.distance+2*unit))
       return {pin,wire:null};
@@ -796,15 +833,38 @@ export const mount = async ctx => {
     // An existing closed net should not acquire decorative internal loops.
     if(startNet===endNet)return null;
     const oldRoutes=ensureRoutes(),tapPin=pinInfo('junction','out');
+    const physical=physicalObstacles();
     if(!tapPin)return null;
     const occupied=oldRoutes.flatMap((layout,i)=>occupiedSegments(layout.points,ids[i]));
     const candidates=[];
     const distanceOf=p=>p.slice(1).reduce((n,pt,i)=>n+
       Math.abs(pt.x-p[i].x)+Math.abs(pt.y-p[i].y),0);
+    // Adjacent low-level blue wires are not evidence of one net. A tap that
+    // hugs an independent vertical rail should lose to a clear same-net tap.
+    const extent={minX:Math.min(...points.map(p=>p.x))-64,
+      maxX:Math.max(...points.map(p=>p.x))+64,
+      minY:Math.min(...points.map(p=>p.y))-64,
+      maxY:Math.max(...points.map(p=>p.y))+64};
+    const foreign=occupied.filter(s=>s.net!==startNet&&s.net!==endNet&&
+      Math.max(s.a.x,s.b.x)>=extent.minX &&
+      Math.min(s.a.x,s.b.x)<=extent.maxX &&
+      Math.max(s.a.y,s.b.y)>=extent.minY &&
+      Math.min(s.a.y,s.b.y)<=extent.maxY);
     const visualCost=p=>distanceOf(p)+Math.max(0,p.length-2)*19+
       collinearOverlap(p,occupied)*4;
+    // Only rank candidate taps by adjacent FOREIGN copper. Do not inflate
+    // the original baseline cost and thereby manufacture extra taps simply
+    // to improve the aesthetic score of an otherwise valid direct route.
+    const foreignLaneCost=p=>routeClarityPenalty(p,foreign,startNet,
+      {corners:false})*1.8;
     const baselineCost=visualCost(points),baselineLength=distanceOf(points);
     for(const side of ['target','source']){
+      // If the source is already a junction with room for another distinct
+      // ray, never insert a second dot along its outgoing wire. That would
+      // turn the user's original dot into a decorative two-way node.
+      if(side==='source'&&nodeById().get(wireStart.comp)?.type==='junction'&&
+         graph.wires.filter(w=>w.from.comp===wireStart.comp||
+           w.to.comp===wireStart.comp).length<=2)continue;
       const common=side==='target'?endpoint:wireStart;
       const attach=side==='target'?wireStart:endpoint;
       const net=side==='target'?endNet:startNet;
@@ -854,8 +914,8 @@ export const mount = async ctx => {
         const positionPenalty=commonDistance<40&&!reuseEndpoint?36:0;
         const structuralBonus=kind==='existing-elbow'?44:
           kind==='same-net-crossing'?26:kind==='existing-junction'?33:0;
-        const cost=visualCost(candidate.prefix)+positionPenalty+pinCrowding+
-          (reuseEndpoint?-8:15)-structuralBonus;
+        const cost=visualCost(candidate.prefix)+foreignLaneCost(candidate.prefix)+
+          positionPenalty+pinCrowding+(reuseEndpoint?-8:15)-structuralBonus;
         candidates.push({...candidate,attach,side,kind,verdict,cost,
           sharedOrigin:sameEndpoint(oldWire.from,common)||sameEndpoint(oldWire.to,common),
           oldEnd});
@@ -867,39 +927,61 @@ export const mount = async ctx => {
       // For near-parallel runs, sample only the already-connected net. Exact
       // same-terminal fan-outs are allowed a slightly longer common trunk,
       // even if auto-drafting initially placed a corner 24 units from the pin.
-      let autoTapAttempts=0;
+      // Cheap discovery first; never run a full obstacle-aware A* search for
+      // every eligible wire in a large fan-out merely because the pointer
+      // moved over a pin. Sort by proximity so a limited search still chooses
+      // meaningful taps. This is a visual optimization, not a correctness
+      // prerequisite: the original valid direct route always remains usable.
+      const tapQueue=[];
       for(let i=0;i<graph.wires.length;i++){
-        if(autoTapAttempts>=16)break; // Preview must remain responsive on large nets.
         const oldWire=graph.wires[i];
         if(!eligible(oldWire,i))continue;
-        const oldPath=oldRoutes[i]?.points;
         const samePin=sameEndpoint(oldWire.from,common)||sameEndpoint(oldWire.to,common);
-        const taps=nearbyTrunkTaps(points,oldPath,samePin?commonPosition:null,18);
-        // Non-shared-terminal near-parallel lanes are eligible only with an
-        // overlapping run in the actual planned path, not remote same-net wires.
-        const obstacles=physicalObstacles();
-        for(const tap of taps){
-          if(autoTapAttempts>=16)break;
+        for(const tap of nearbyTrunkTaps(points,oldRoutes[i]?.points,
+          samePin?commonPosition:null,18)){
           if(tap.reason==='shared-terminal'&&!samePin)continue;
-          // A true node on another net's crossing would LOOK shorted, even
-          // though it isn't. Avoid that ambiguous placement where possible.
-          const onUnrelatedWire=oldRoutes.some((layout,k)=>ids[k]!==net&&
-            projectToPath(tap.point,layout.points)?.distance<7);
-          if(onUnrelatedWire)continue;
-          autoTapAttempts++;
-          const routed=routeOrthogonal({...tap.point,side:'any'},attachPosition,
-            obstacles,{occupied,net:net,clearance:4,stubLength:24});
-          const prefix=compactPath([...routed.points].reverse());
-          if(!pathIsOrthogonal(prefix)||!sameXY(prefix[0],attachPosition)||
-             !sameXY(prefix.at(-1),tap.point))continue;
-          // A small cost increase is acceptable to remove an ugly fan-out,
-          // but never send a wire on a large unnecessary detour.
-          const candidateCost=visualCost(prefix);
-          if(distanceOf(prefix)>baselineLength*1.14+24||
-             candidateCost>baselineCost+36)continue;
-          record({wireIndex:i,point:tap.point,split:tap.split,
-            reuseEndpoint:null,prefix,distance:distanceOf(prefix),gap:tap.gap},tap.reason);
+          const lane=Math.abs(tap.point.x-attachPosition.x)+
+            Math.abs(tap.point.y-attachPosition.y);
+          tapQueue.push({i,tap,lane,score:lane+Math.max(0,tap.gap||0)*6});
         }
+      }
+      tapQueue.sort((a,b)=>a.score-b.score||a.i-b.i);
+      let autoTapAttempts=0;
+      const seenTaps=new Set();
+      for(const {i,tap} of tapQueue){
+        if(autoTapAttempts>=6)break;
+        const dedup=`${i}:${tap.point.x}:${tap.point.y}`;
+        if(seenTaps.has(dedup))continue;
+        seenTaps.add(dedup);
+        // Never install an apparent solder dot on a crossing from another net.
+        if(oldRoutes.some((layout,k)=>ids[k]!==net&&
+          projectToPath(tap.point,layout.points)?.distance<7))continue;
+        autoTapAttempts++;
+        const endpointA=attachPosition,endpointB=tap.point;
+        const direct=[
+          [endpointA,{x:endpointB.x,y:endpointA.y},endpointB],
+          [endpointA,{x:endpointA.x,y:endpointB.y},endpointB]
+        ];
+        let prefix=null;
+        for(const candidate of direct){
+          const compact=compactPath(candidate);
+          if(pathIsOrthogonal(compact)&&
+             draftAssessment(compact,null,graph.wires[i],attach).ok){
+            prefix=compact;break;
+          }
+        }
+        if(!prefix){
+          const routed=routeOrthogonal({...tap.point,side:'any'},attachPosition,
+            physical,{occupied,net,clearance:4,stubLength:24});
+          prefix=compactPath([...routed.points].reverse());
+        }
+        if(!pathIsOrthogonal(prefix)||!sameXY(prefix[0],attachPosition)||
+           !sameXY(prefix.at(-1),tap.point))continue;
+        const candidateCost=visualCost(prefix);
+        if(distanceOf(prefix)>baselineLength*1.14+24||
+           candidateCost>baselineCost+36)continue;
+        record({wireIndex:i,point:tap.point,split:tap.split,
+          reuseEndpoint:null,prefix,distance:distanceOf(prefix),gap:tap.gap},tap.reason);
       }
       // Once a fan-out has a genuine junction, new branches should consider
       // that existing fork even when the newly planned wire runs 12–40 units
@@ -916,9 +998,8 @@ export const mount = async ctx => {
           if(!near||near.distance>92||
              Math.abs(pinPoint.x-attachPosition.x)+
              Math.abs(pinPoint.y-attachPosition.y)<36)continue;
-          const obstacles=physicalObstacles();
           const routed=routeOrthogonal({...pinPoint,side:'any'},attachPosition,
-            obstacles,{occupied,net,clearance:4,stubLength:24});
+            physical,{occupied,net,clearance:4,stubLength:24});
           const prefix=compactPath([...routed.points].reverse());
           if(!pathIsOrthogonal(prefix)||
              distanceOf(prefix)>baselineLength*1.15+24||
@@ -967,6 +1048,35 @@ export const mount = async ctx => {
     }
     const {ids,endpointNet}=electricalNets();
     const occupied=ensureRoutes().flatMap((layout,i)=>occupiedSegments(layout.points,ids[i]));
+    // The old early-return accepted every non-overlapping path, even one
+    // running 12 px beside an unrelated signal for 200 px. For automatic
+    // (no fixed-waypoint) connections, compare a few clean orthogonal lanes
+    // first. Foreign networks are identified by netlist, not by wire color.
+    if(draftPoints.length===1 && pathIsOrthogonal(route) && (endpoint||targetWire)){
+      const own=endpointNet(wireStart);
+      const targetNet=endpoint?endpointNet(endpoint):endpointNet(targetWire.from);
+      const foreign=occupied.filter(s=>s.net!==own&&s.net!==targetNet);
+      const source=nodeById().get(wireStart.comp),pin=source&&pinInfo(source.type,wireStart.pin);
+      const firstSide=source&&pin?getPinPoint(source,pin).side:'any';
+      const forbiddenFirstRays=[];
+      if(source?.type==='junction'){
+        for(const w of graph.wires){
+          if(w.from.comp!==source.id&&w.to.comp!==source.id)continue;
+          const index=graph.wires.indexOf(w),pts=getWireLayout(w,index).points;
+          if(!pathIsOrthogonal(pts))continue;
+          const outward=w.from.comp===source.id?pts:[...pts].reverse();
+          const a=outward[0],b=outward[1];
+          forbiddenFirstRays.push(Math.abs(a.x-b.x)>.01?
+            (b.x>a.x?'R':'L'):(b.y>a.y?'D':'U'));
+        }
+      }
+      const candidate=clarifyForeignParallel(route,foreign,own,{
+        startSide:firstSide,endSide:targetSide||'any',forbiddenFirstRays,
+        validate:points=>points.every(withinWorkspace)&&
+          draftAssessment(points,endpoint,targetWire).ok
+      });
+      if(candidate!==route){route=candidate;verdict=draftAssessment(route,endpoint,targetWire);}
+    }
     const cost=points=>points.slice(1).reduce((n,p,i)=>
       n+Math.abs(p.x-points[i].x)+Math.abs(p.y-points[i].y),0)+
       Math.max(0,points.length-2)*19+collinearOverlap(points,occupied)*4;
@@ -1051,6 +1161,99 @@ export const mount = async ctx => {
       rects,{occupied,net:endpointNet(wireStart)});
     return route.points.length>=2&&draftAssessment(route.points,endpoint,targetWire).ok?route.points:null;
   }
+  /** Exactly the same *validated* proposal drives paint and mouse commit.
+   * A graph edit/waypoint/target change invalidates it via the stable key.
+   * Cache one proposal only: no unbounded maps or stale hidden targets.
+   */
+  function draftProposalFor(target,targetSide,endpoint=null,targetWire=null,exact=true){
+    if(!target||!wireStart)return {route:null,verdict:{ok:false}};
+    const key=JSON.stringify([
+      changeSerial,wireStart.comp,wireStart.pin,horizontalFirst,
+      draftPoints.map(p=>[p.x,p.y]),target.x,target.y,targetSide,
+      endpoint&&endpointId(endpoint),targetWire&&wireKey(targetWire),exact
+    ]);
+    if(draftProposalCache.has(key)){
+      const cached=draftProposalCache.get(key);
+      draftProposalCache.delete(key);draftProposalCache.set(key,cached);
+      return cached;
+    }
+    let proposal=safeDraftRoute(target,targetSide,exact,endpoint,targetWire);
+    if(proposal.verdict&&!proposal.verdict.ok&&draftPoints.length===1){
+      const fallback=fallbackDirectRoute(target,targetSide,endpoint,targetWire);
+      if(fallback)proposal={route:fallback,verdict:{ok:true},join:null};
+    }
+    if(targetWire&&proposal.verdict?.ok){
+      const index=graph.wires.indexOf(targetWire);
+      const old=index>=0?getWireLayout(targetWire,index).points:null;
+      const split=old&&splitPathAt(old,target,10);
+      if(!split){
+        // A line endpoint cannot be split into a three-way node. The nearby
+        // real pin is resolved separately by branchFromWire on click.
+        proposal={...proposal,verdict:{ok:false,message:'请直接连接已有端子或稍微远离端点'}};
+      }else{
+        const clear=clearBranchApproach(proposal.route,split,targetWire);
+        if(clear)proposal={...proposal,route:clear};
+        else proposal={...proposal,verdict:{ok:false,message:'正在寻找真实分叉的接入方向'}};
+      }
+    }
+    const cached={key,...proposal};
+    draftProposalCache.set(key,cached);
+    if(draftProposalCache.size>32)draftProposalCache.delete(draftProposalCache.keys().next().value);
+    return cached;
+  }
+  /** A branch dot is physical, not a bend symbol. Two legs of the split
+   * trunk occupy different rays; the newly attached conductor must use a
+   * third ray. Explore only short, orthogonal terminal approach variants.
+   */
+  function clearBranchApproach(route,split,oldWire){
+    if(!pathIsOrthogonal(route))return null;
+    const tap=split.point;
+    const ray=(a,b)=>Math.abs(a.x-b.x)>0.01?(b.x>a.x?'R':'L'):(b.y>a.y?'D':'U');
+    const trunk=new Set([ray(tap,split.before.at(-2)),ray(tap,split.after[1])]);
+    const good=path=>pathIsOrthogonal(path)&&sameXY(path.at(-1),tap)&&
+      !trunk.has(ray(tap,path.at(-2)))&&
+      draftAssessment(path,null,oldWire).ok;
+    const candidates=[];
+    const add=(candidate)=>{
+      const compact=compactPath(candidate);
+      if(good(compact)&&!candidates.some(c=>pointsToPath(c)===pointsToPath(compact)))
+        candidates.push(compact);
+    };
+    add(route);
+    if(!candidates.length){
+      // Do not disturb user waypoints farther away than the last approach.
+      const source=route.at(-2);
+      if(source)for(const n of [18,30,48,72]){
+        for(const sign of [-1,1]){
+          const vertical={x:tap.x,y:tap.y+sign*n};
+          const horizontal={x:tap.x+sign*n,y:tap.y};
+          for(const target of [vertical,horizontal]){
+            add([...route.slice(0,-1),{x:source.x,y:target.y},target,tap]);
+            add([...route.slice(0,-1),{x:target.x,y:source.y},target,tap]);
+          }
+          // A direct horizontal approach to a horizontal rail cannot become
+          // a real T merely by adding a point ON the existing copper. Shift
+          // the last leg into a short parallel lane and enter perpendicularly.
+          // Likewise for the vertical-rail case. This also preserves the
+          // outward approach from a source pin on the same horizontal level.
+          for(const ratio of [0.25,0.5,0.75]){
+            if(split.before.at(-2)?.y===tap.y&&split.after[1]?.y===tap.y){
+              const mid=source.x+(tap.x-source.x)*ratio;
+              add([...route.slice(0,-1),{x:mid,y:source.y},
+                {x:mid,y:tap.y+sign*n},vertical,tap]);
+            }else if(split.before.at(-2)?.x===tap.x&&split.after[1]?.x===tap.x){
+              const mid=source.y+(tap.y-source.y)*ratio;
+              add([...route.slice(0,-1),{x:source.x,y:mid},
+                {x:tap.x+sign*n,y:mid},horizontal,tap]);
+            }
+          }
+        }
+      }
+    }
+    candidates.sort((a,b)=>
+      (a.length-2)*26+pathDistance(a)-((b.length-2)*26+pathDistance(b)));
+    return candidates[0]||null;
+  }
   function commitCorner(point){
     if(!wireStart||!draftPoints.length||submitting)return;
     const c=nodeById().get(wireStart.comp);
@@ -1067,6 +1270,7 @@ export const mount = async ctx => {
   }
   function renderPreview(){
     previewLayer.replaceChildren();
+    displayedWireCandidate=null;
     if(tapWireKey && pointerWorld){
       const index=graph.wires.findIndex(w=>wireKey(w)===tapWireKey);
       const hit=index>=0?wireSnapAt(pointerWorld,index):null;
@@ -1085,11 +1289,7 @@ export const mount = async ctx => {
       const exact=Boolean(hoverEndpoint||hoverWire);
       let route=null,verdict=null,join=null;
       if(target){
-        ({route,verdict,join}=safeDraftRoute(target,targetSide,exact,endpoint,wire));
-        if(route&&!verdict.ok&&draftPoints.length===1){
-          const fallback=fallbackDirectRoute(target,targetSide,endpoint,wire);
-          if(fallback){route=fallback;verdict={ok:true};}
-        }
+        ({route,verdict,join}=draftProposalFor(target,targetSide,endpoint,wire,exact));
       }
       // Draw ONE full route: painting the old fixed trace *under* the corrected
       // route leaves a hanging tail after an overshot anchor, even if the
@@ -1112,12 +1312,32 @@ export const mount = async ctx => {
           width:7/zoom,height:7/zoom,class:"ce-waypoint"},previewLayer);
       }
       if(route?.length>=2&&exact){
+        if(hoverWire&&wire && verdict?.ok){
+          displayedWireCandidate={index:hoverWire.index,
+            target:{...hoverWire.point}, pointer:pointerWorld?{...pointerWorld}:null,
+            route:route.map(p=>({...p})),
+            from:wireStart&&endpointId(wireStart),changeSerial,
+            draftKey:JSON.stringify(draftPoints),
+            wireKey:wireKey(wire)};
+        }
         const p=route[route.length-1];
         if(join)svgEl("circle",{cx:p.x,cy:p.y,r:5.3,
           class:"ce-electrical-junction ce-electrical-junction--preview",
           "pointer-events":"none"},previewLayer);
         svgEl("circle",{cx:p.x,cy:p.y,r:9/zoom,
           class:`ce-draft-target ${verdict?.ok?"is-valid":"is-invalid"}`},previewLayer);
+        // A real collinear conflict can be visually hidden beneath another
+        // copper trace of the same colour. Mark exactly the reported span,
+        // instead of leaving the user guessing why an apparently clean line
+        // was rejected on pointerdown.
+        const collision=verdict?.conflict;
+        if(!verdict.ok&&collision?.from&&collision?.to){
+          svgEl("path",{d:pointsToPath([collision.from,collision.to]),
+            class:"ce-draft-overlap-conflict",fill:"none",stroke:"#c74b3c",
+            "stroke-width":7/zoom,"stroke-linecap":"round",
+            "stroke-dasharray":`${4/zoom} ${3/zoom}`,
+            "pointer-events":"none"},previewLayer);
+        }
       }
     }
   }
@@ -1161,38 +1381,8 @@ export const mount = async ctx => {
         "data-wire":i},wiresLayer);
       svgEl("path",{d:layout.path,class:"ce-wire-hit-area","data-wire":i},wiresLayer);
     });
-    if(drag?.kind==='component'&&drag.moved){
-      // Show the moved copper as a non-interactive preview.  This never writes
-      // to saved paths during pointermove (Esc can restore the exact layout).
-      graph.wires.forEach((w,i)=>{
-        if(!movingIds.has(w.from.comp)&&!movingIds.has(w.to.comp)&&
-           !drag.previewPlan?.affected?.has(i))return;
-        const proposed=drag.previewPlan?.paths?.get(wireKey(w));
-        // A failed geometry search is never represented by a made-up copper
-        // preview: the release will revert this placement, so drawing an
-        // unsafe provisional wire here would be misleading.
-        if(drag.previewPlan?.valid===false)return;
-        if(pathIsOrthogonal(proposed)){
-          svgEl('path',{d:pointsToPath(proposed),class:'ce-wire ce-wire--preview',
-            'pointer-events':'none'},wiresLayer);
-          return;
-        }
-        const before=drag.originRoutes?.[i]?.points;
-        if(!pathIsOrthogonal(before))return;
-        const fromComp=nodeById().get(w.from.comp),toComp=nodeById().get(w.to.comp),
-          fp=pinLookup(w.from),tp=pinLookup(w.to);
-        const from=fromComp&&fp&&getPinPoint(fromComp,fp);
-        const to=toComp&&tp&&getPinPoint(toComp,tp);
-        if(!from||!to)return;
-        const dx=from.x-before[0].x,dy=from.y-before[0].y;
-        const both=movingIds.has(w.from.comp)&&movingIds.has(w.to.comp)&&
-          sameXY({x:before.at(-1).x+dx,y:before.at(-1).y+dy},to);
-        const points=both?before.map(p=>({x:p.x+dx,y:p.y+dy})):
-          reanchorPath(before,from,to);
-        if(pathIsOrthogonal(points))svgEl('path',{d:pointsToPath(points),
-          class:'ce-wire ce-wire--preview','pointer-events':'none'},wiresLayer);
-      });
-    }
+    // Component dragging has its own persistent overlay. Never duplicate the
+    // candidate into the committed-copper layer during an unrelated re-render.
     renderPreview();
     graph.components.forEach(c=>{
       const shape=shapes(c.type), {w,h}=dims(c),base=baseDims(c);
@@ -1370,6 +1560,244 @@ export const mount = async ctx => {
     }
     routeCache.clear();
   }
+  /**
+   * Normalize only COPPER involved in the latest explicit edit.  This is not
+   * routing: it replaces proven same-net duplicate geometry with the SAME
+   * visible copper, stored as one trunk and real junction legs.
+   *
+   * Two strictly limited transforms:
+   *  A) two wires sharing a *physical* terminal have an identical outgoing
+   *     prefix -> split at its last shared point into E--J, J--B, J--C;
+   *  B) a three-leg junction has two coincident outgoing prefixes -> relocate
+   *     the existing J to their real divergence, extending its third leg on
+   *     the *original* shared copper (no invented bend / crossing).
+   *
+   * Both preserve terminal nets, existing exterior geometry and remote wires.
+   * The result is a single atomic edit within the caller's history action.
+   */
+  function normalizeLocalCopper(touchedKeys,{createForks=true,maxChanges=3}={}){
+    const watched=new Set(touchedKeys||[]);
+    if(!watched.size)return {changes:0,topology:false};
+    const out={changes:0,topology:false};
+    const ray=(a,b)=>b.x>a.x+.01?'R':b.x<a.x-.01?'L':
+      b.y>a.y+.01?'D':b.y<a.y-.01?'U':null;
+    const initialRay=path=>pathIsOrthogonal(path)?ray(path[0],path[1]):null;
+    const cleanLegs=legs=>{
+      if(legs.some(p=>!pathIsOrthogonal(p)||p.length<2))return false;
+      const rays=legs.map(initialRay);
+      if(rays.some(r=>!r)||new Set(rays).size!==legs.length)return false;
+      // Avoid a later second shared copper corridor or coincident branch.
+      for(let a=0;a<legs.length;a++)for(let b=a+1;b<legs.length;b++){
+        if(collinearOverlap(legs[a],occupiedSegments(legs[b],'shared'))>.01)
+          return false;
+      }
+      return true;
+    };
+    const foreignAt=(point,excluded)=>{
+      const layouts=ensureRoutes(),{ids}=electricalNets();
+      const excludedNets=new Set([...excluded].map(i=>ids[i]));
+      return layouts.some((layout,i)=>!excludedNets.has(ids[i])&&
+        (projectToPath(point,layout.points)?.distance??Infinity)<6);
+    };
+    const legOut=(wire,index,endpoint)=>{
+      const p=getWireLayout(wire,index).points;
+      if(!pathIsOrthogonal(p))return null;
+      return sameEndpoint(wire.from,endpoint)?p:
+        sameEndpoint(wire.to,endpoint)?[...p].reverse():null;
+    };
+    // The common 12px 'almost parallel' defect: one outgoing route first
+    // sidesteps a tiny amount, runs beside a longer straight trunk, and then
+    // turns away. Collapse ONLY that short local sidestep onto the proved
+    // same-terminal trunk. Do not re-route its remote suffix or invent A*.
+    const pullNearPrefix=(straight,offset)=>{
+      if(!pathIsOrthogonal(straight)||!pathIsOrthogonal(offset)||
+         offset.length<4||!sameXY(straight[0],offset[0]))return null;
+      const from=straight[0],to=straight[1],sidestep=offset[1],run=offset[2];
+      const horizontal=Math.abs(from.y-to.y)<.01;
+      const longAxis=horizontal?'x':'y',shortAxis=horizontal?'y':'x';
+      if(Math.abs(sidestep[longAxis]-from[longAxis])>.01||
+         Math.abs(run[shortAxis]-sidestep[shortAxis])>.01)return null;
+      const gap=Math.abs(sidestep[shortAxis]-from[shortAxis]);
+      const lead=Math.abs(run[longAxis]-sidestep[longAxis]);
+      const trunk=Math.abs(to[longAxis]-from[longAxis]);
+      if(gap<.1||gap>14||lead<64||trunk<64||
+         Math.sign(run[longAxis]-from[longAxis])!==
+           Math.sign(to[longAxis]-from[longAxis])||
+         lead>trunk+.01)return null;
+      const point=horizontal?{x:run.x,y:from.y}:{x:from.x,y:run.y};
+      const candidate=compactPath([from,point,...offset.slice(3)]);
+      if(!pathIsOrthogonal(candidate)||!sameXY(candidate.at(-1),offset.at(-1))||
+         !candidate.every(withinWorkspace)||
+         pathHitsObstacles(candidate,physicalObstacles(),3))return null;
+      return candidate;
+    };
+    // A) Most common layout defect: duplicate fan-out from the very same pin.
+    const tryCommonTerminal=()=>{
+      if(!createForks||graph.components.length>=300||graph.wires.length>=1198)
+        return false;
+      // Scan only wires involved in this edit against their siblings, not
+      // all O(wires²) pairs in a large circuit or every drag preview frame.
+      const touchedIndices=graph.wires.map((w,i)=>watched.has(wireKey(w))?i:-1)
+        .filter(i=>i>=0);
+      for(const i of touchedIndices){
+        const first=graph.wires[i],firstKey=wireKey(first);
+        for(let j=0;j<graph.wires.length;j++){
+          if(i===j)continue;
+          const second=graph.wires[j],secondKey=wireKey(second);
+          const common=[first.from,first.to].find(e=>
+            sameEndpoint(e,second.from)||sameEndpoint(e,second.to));
+          if(!common||nodeById().get(common.comp)?.type==='junction')continue;
+          let left=legOut(first,i,common),right=legOut(second,j,common);
+          if(!left||!right)continue;
+          let fork=sharedOutgoingFork(left,right);
+          if(!fork){
+            const pulledRight=pullNearPrefix(left,right);
+            const pulledLeft=pulledRight?null:pullNearPrefix(right,left);
+            if(pulledRight){
+              const found=sharedOutgoingFork(left,pulledRight);
+              if(found){right=pulledRight;fork=found;}
+            }else if(pulledLeft){
+              const found=sharedOutgoingFork(pulledLeft,right);
+              if(found){left=pulledLeft;fork=found;}
+            }
+          }
+          if(!fork||fork.length<24||!withinWorkspace(fork.point))continue;
+          const a=splitPathAt(left,fork.point,12),b=splitPathAt(right,fork.point,12);
+          if(!a||!b||!sameRoute(a.before,b.before))continue;
+          const legs=[a.before.slice().reverse(),a.after,b.after];
+          if(!cleanLegs(legs)||foreignAt(fork.point,new Set([i,j])))continue;
+          // Near-parallel snapping is aesthetic, but must pass the SAME hard
+          // collision and net-separation rules as any ordinary connection.
+          const {ids}=electricalNets();
+          const stationary=graph.wires.flatMap((w,k)=>k===i||k===j?[]:
+            occupiedSegments(getWireLayout(w,k).points,ids[k]));
+          if([left,right].some((path,k)=>pathHitsObstacles(path,physicalObstacles(),2)||
+             unrelatedOverlap(path,stationary,ids[k===0?i:j])>.01))continue;
+          const remoteA=sameEndpoint(first.from,common)?first.to:first.from;
+          const remoteB=sameEndpoint(second.from,common)?second.to:second.from;
+          if(sameEndpoint(remoteA,remoteB)||
+             [common,remoteA,remoteB].some(e=>!pinLookup(e)))continue;
+          if(pinLookup(common).width!==pinInfo('junction','out')?.width||
+             pinLookup(remoteA).width!==pinLookup(common).width||
+             pinLookup(remoteB).width!==pinLookup(common).width)continue;
+          const newId=freshId('junction'),junctionPin={comp:newId,pin:'out'};
+          const candidates=[
+            {from:{...common},to:{...junctionPin},path:a.before},
+            {from:{...junctionPin},to:{...remoteA},path:a.after},
+            {from:{...junctionPin},to:{...remoteB},path:b.after}
+          ];
+          // Keep driver orientation wherever the electrical pin contract
+          // requires it; always serialize paths in the matching orientation.
+          const converted=candidates.map(({from,to,path})=>{
+            const result=checkConnection(from,to,e=>
+              e.comp===newId?pinInfo('junction','out'):pinLookup(e));
+            if(!result.valid)return null;
+            return {wire:{from:result.from,to:result.to},
+              path:sameEndpoint(result.from,from)?path:[...path].reverse()};
+          });
+          if(converted.some(c=>!c)||new Set(converted.map(c=>wireKey(c.wire))).size!==3)
+            continue;
+          const oldKeys=[firstKey,secondKey],paths=ensureEditorLayout();
+          // All new routes are subsets of already drawn physical copper.
+          // No A* search, new crossing, pin penetration, or netlist short.
+          for(const key of oldKeys){delete paths[key];delete graph.editorLayout.manualPaths[key];}
+          for(const idx of [i,j].sort((a,b)=>b-a))graph.wires.splice(idx,1);
+          graph.components.push({id:newId,type:'junction',
+            x:fork.point.x-14,y:fork.point.y-14});
+          for(const {wire,path} of converted){
+            graph.wires.push(wire);const key=wireKey(wire);
+            paths[key]=compactPath(path);
+            graph.editorLayout.manualPaths[key]=true;
+            watched.add(key);
+          }
+          routeCache.clear();out.changes++;out.topology=true;
+          return true;
+        }
+      }
+      return false;
+    };
+    // B) Existing black dot must represent the *true* fork rather than the
+    // starting point of two duplicated adjacent legs.
+    const tryRelocateJunction=()=>{
+      const layouts=ensureRoutes(),{ids,endpointNet}=electricalNets();
+      const affectedJunctions=new Set();
+      for(const w of graph.wires)if(watched.has(wireKey(w))){
+        for(const e of [w.from,w.to])
+          if(nodeById().get(e.comp)?.type==='junction')affectedJunctions.add(e.comp);
+      }
+      for(const id of affectedJunctions){
+        const node=nodeById().get(id);
+        if(!node)continue;
+        const edges=junctionEdges(node.id);
+        if(edges.length!==3)continue;
+        const centre=junctionCentre(node),outward=edges.map(e=>
+          e.w.from.comp===node.id?layouts[e.index]?.points:
+            [...(layouts[e.index]?.points||[])].reverse());
+        if(outward.some(p=>!pathIsOrthogonal(p)))continue;
+        let best=null;
+        for(let a=0;a<3;a++)for(let b=a+1;b<3;b++){
+          let firstLeg=outward[a],secondLeg=outward[b];
+          let overlap=sharedOutgoingFork(firstLeg,secondLeg);
+          if(!overlap){
+            const movedSecond=pullNearPrefix(firstLeg,secondLeg);
+            const movedFirst=movedSecond?null:pullNearPrefix(secondLeg,firstLeg);
+            if(movedSecond){
+              const found=sharedOutgoingFork(firstLeg,movedSecond);
+              if(found){secondLeg=movedSecond;overlap=found;}
+            }else if(movedFirst){
+              const found=sharedOutgoingFork(movedFirst,secondLeg);
+              if(found){firstLeg=movedFirst;overlap=found;}
+            }
+          }
+          if(!overlap||overlap.length<24||overlap.length>280||
+             !withinWorkspace(overlap.point))continue;
+          const first=splitPathAt(firstLeg,overlap.point,10);
+          const second=splitPathAt(secondLeg,overlap.point,10);
+          if(!first||!second||!sameRoute(first.before,second.before))continue;
+          const other=3-a-b;
+          const third=compactPath([...first.before.slice().reverse(),
+            ...outward[other].slice(1)]);
+          const legs=[first.after,second.after,third];
+          if(!cleanLegs(legs))continue;
+          const ownNet=endpointNet({comp:node.id,pin:'out'});
+          const stationary=graph.wires.flatMap((w,i)=>
+            edges.some(e=>e.index===i)?[]:occupiedSegments(layouts[i].points,ids[i]));
+          if([firstLeg,secondLeg].some(path=>
+            pathHitsObstacles(path,physicalObstacles(),2)||
+            unrelatedOverlap(path,stationary,ownNet)>.01))continue;
+          if(layouts.some((layout,i)=>ids[i]!==ownNet&&
+             (projectToPath(overlap.point,layout.points)?.distance??Infinity)<6))
+            continue;
+          // Visible geometry is identical before and after. The shared lead
+          // is now only part of the third wire, instead of being painted twice.
+          if(!best||overlap.length>best.length)
+            best={a,b,other,legs,length:overlap.length,point:overlap.point};
+        }
+        if(!best)continue;
+        const paths=ensureEditorLayout();
+        for(let k=0;k<3;k++){
+          const {w}=edges[k],outPath=k===best.a?best.legs[0]:
+            k===best.b?best.legs[1]:best.legs[2];
+          const path=w.from.comp===node.id?outPath:[...outPath].reverse();
+          const key=wireKey(w);paths[key]=compactPath(path);
+          graph.editorLayout.manualPaths[key]=true;watched.add(key);
+        }
+        node.x=best.point.x-14;node.y=best.point.y-14;
+        routeCache.clear();out.changes++;
+        return true;
+      }
+      return false;
+    };
+    // Only a handful of adjacent wires may change within this edit. Never
+    // normalize the complete historical level or cascade across remote nets.
+    for(let round=0;round<maxChanges;round++){
+      if(tryRelocateJunction())continue;
+      if(tryCommonTerminal())continue;
+      break;
+    }
+    return out;
+  }
+
   function restoreHistory(direction){
     if(submitting)return;
     const from=direction==="undo"?undoStack:redoStack;
@@ -1416,6 +1844,7 @@ export const mount = async ctx => {
       render();return;
     }
     applyLocalComponentRoutes(active,plan);
+    normalizeLocalCopper([...plan.paths.keys()],{createForks:false});
     markChanged({resetState:false});
     status(`已旋转 ${component.id}，仅检查并更新 ${plan.affected.size} 条相连或被遮挡的导线。`,"success");
     render();scheduleSim();
@@ -1435,11 +1864,7 @@ export const mount = async ctx => {
     }
     if(graph.wires.length>=1200){status("画布最多允许1200条线。","error");return;}
     const target=getPinPoint(nodeById().get(b.comp),pinLookup(b));
-    let {route:newPath,verdict,join}=safeDraftRoute(target,target.side,true,b);
-    if(verdict&&!verdict.ok && draftPoints.length===1){
-      const fallback=fallbackDirectRoute(target,target.side,b);
-      if(fallback){newPath=fallback;verdict={ok:true};}
-    }
+    const {route:newPath,verdict,join}=draftProposalFor(target,target.side,b,null,true);
     if(!verdict?.ok||!pathIsOrthogonal(newPath)){
       status((verdict?.message||"尚未找到不穿过元件的安全线路")+"。已保留起点，可继续指定绕行位置。","error");
       renderPreview();return;
@@ -1456,11 +1881,12 @@ export const mount = async ctx => {
           const edge={from:outcome.from,to:outcome.to};
           graph.wires.push(edge);
           insertWirePath(edge,sameEndpoint(outcome.from,join.attach)?join.prefix:[...join.prefix].reverse());
+          normalizeLocalCopper([wireKey(edge)]);
           intent("WIRE_DONE");markChanged();
           status("已连到现有汇流点，未增加重复节点或重合导线。","success");
           render();scheduleSim();return;
         }
-      }else if(branchFromWire(join.wireIndex,join.point,join.attach,join.prefix))return;
+      }else if(branchFromWire(join.wireIndex,join.point,join.attach,join.prefix,true))return;
       status("汇流节点自动建立失败，原接线仍保留；请调整线路重试。","error");
       renderPreview();return;
     }
@@ -1469,6 +1895,7 @@ export const mount = async ctx => {
       const oriented=sameEndpoint(from,a)?newPath:[...newPath].reverse();
       insertWirePath(newWire,oriented);
     }
+    normalizeLocalCopper([wireKey(newWire)]);
     intent("WIRE_DONE");markChanged();
     status("连线已建立。多根线可以连接同一端子；若多个输出发生驱动冲突，模拟器将给出警告。","success");
     render();scheduleSim();
@@ -1491,10 +1918,51 @@ export const mount = async ctx => {
     return refined?.kind==='absorbed-near-parallel'&&
       !sameXY(refined.point,origin.point)&&applyJunctionMove(id,refined);
   }
+  function captureWireFailure(stage,index,point,path,verdict){
+    // Opt-in support snapshot for a failure we could not reproduce locally.
+    // The default game neither collects nor sends anything. Only circuit
+    // geometry is included (no account state, inputs, progress or API data).
+    if(typeof window==='undefined'||window.__ZSHXJWireDebugEnabled!==true)return;
+    window.__ZSHXJWireFailure={
+      stage,reason:verdict?.message||'unknown',
+      conflict:verdict?.conflict||null,
+      source:wireStart?{...wireStart}:null,
+      pointer:pointerWorld?{...pointerWorld}:null,
+      target:index>=0&&graph.wires[index]?{index,wire:deep(graph.wires[index]),
+        point:point?{...point}:null}:null,
+      displayed:displayedWireCandidate?{
+        index:displayedWireCandidate.index,
+        target:{...displayedWireCandidate.target},
+        route:displayedWireCandidate.route.map(p=>({...p}))}:null,
+      attempted:path?.map(p=>({...p}))||null,
+      components:graph.components.map(({id,type,x,y,rotation})=>({id,type,x,y,rotation})),
+      wires:deep(graph.wires),editorLayout:deep(graph.editorLayout)
+    };
+  }
+  function showRejectedWireCandidate(path,verdict,point){
+    // A validation failure during pointerdown must replace the old green
+    // preview immediately. Merely showing an error message leaves a stale
+    // green dot on-screen, making the same click look inexplicably rejected.
+    previewLayer.replaceChildren();
+    displayedWireCandidate=null;
+    if(path?.length>=2 && pathIsOrthogonal(path))svgEl('path',{
+      d:pointsToPath(path),class:'ce-wire ce-wire--preview is-invalid'
+    },previewLayer);
+    const section=verdict?.conflict;
+    if(section?.from&&section?.to){
+      svgEl('path',{d:pointsToPath([section.from,section.to]),
+        class:'ce-draft-overlap-conflict',fill:'none',stroke:'#c74b3c',
+        'stroke-width':Math.max(5,7/zoom),'stroke-linecap':'round',
+        'stroke-dasharray':`${4/zoom} ${3/zoom}`,'pointer-events':'none'},
+        previewLayer);
+    }
+    if(point)svgEl('circle',{cx:point.x,cy:point.y,r:9/zoom,
+      class:'ce-draft-target is-invalid','pointer-events':'none'},previewLayer);
+  }
   /** Insert a tap at the EXACT projected click location. Never reroute the
    * original path, never snap a point off its segment, never pre-create a node.
    */
-  function branchFromWire(index,point,attach=null,preparedPath=null){
+  function branchFromWire(index,point,attach=null,preparedPath=null,autoSharedJoin=false){
     if(submitting||index<0||index>=graph.wires.length||!point)return false;
     if(graph.components.length>=300||graph.wires.length>=1199){
       status("元件或连线达到上限，请先整理画布。","error");return false;
@@ -1512,7 +1980,26 @@ export const mount = async ctx => {
       status("请靠近导线选择接点位置。","error");return false;
     }
     const halves=splitPathAt(layout.points,projection.point,10);
-    if(!halves){status("接点距离线路端口过近。请在线段中间选择位置。","error");return false;}
+    if(!halves){
+      // A pin is a legal existing electrical endpoint. Do not demand a tiny
+      // decorative junction just because the user clicked 1-9 units away.
+      const terminals=wireEndpoints(source);
+      const near=terminals&&[
+        {endpoint:source.from,point:terminals.a},
+        {endpoint:source.to,point:terminals.b}
+      ].find(e=>Math.hypot(e.point.x-projection.point.x,e.point.y-projection.point.y)<10.01);
+      if(near){
+        if(attach){
+          if(sameEndpoint(attach,near.endpoint))return false;
+          const count=graph.wires.length;
+          connect(attach,near.endpoint);
+          return graph.wires.length>count;
+        }
+        handlePin(near.endpoint);return true;
+      }
+      status("请沿导线稍微远离接线柱，或直接点击接线柱。","info");
+      return false;
+    }
     if(attach){
       let verdict;
       if(preparedPath){
@@ -1533,8 +2020,17 @@ export const mount = async ctx => {
           if(fallback){attachPath=fallback;verdict={ok:true};}
         }
       }
-      if(!verdict?.ok){status((verdict?.message||"线路无效")+"；请调整走线路径后再连接。","error");return false;}
+      if(!verdict?.ok){
+        captureWireFailure('branch-attach',index,halves.point,attachPath,verdict);
+        showRejectedWireCandidate(attachPath,verdict,halves.point);
+        status((verdict?.message||"线路无效")+"；请调整走线路径后再连接。","error");
+        return false;
+      }
     }
+    // Keep the original netlist as an atomic rollback point. A wire split is
+    // not allowed to leave a decorative dot on a non-fork when the new branch
+    // happens to approach along the existing trunk.
+    const beforeSplit=attach?deep(graph):null;
     const id=freshId("junction"),oldKey=wireKey(source);
     const junction={id,type:"junction",x:halves.point.x-14,y:halves.point.y-14};
     const first={from:{...source.from},to:{comp:id,pin:"a"}};
@@ -1557,10 +2053,42 @@ export const mount = async ctx => {
         if(attachPath)insertWirePath(edge,sameEndpoint(outcome.from,attach)?attachPath:[...attachPath].reverse());
       }
     }
-    if(attach&&preparedPath){
+    // A directly clicked tap already has an exact, previewed target. Do not
+    // execute the expensive automatic-fanout optimizer for that ordinary
+    // click: it could move a perfectly good fork away from the cursor and
+    // make the click feel unresponsive. Shared-tail auto-joins still use it.
+    if(attach&&preparedPath&&autoSharedJoin){
       routeCache.clear();
       consolidateAutomaticFork(id);
     }
+    if(attach){
+      const forkOk=()=>{
+        routeCache.clear();
+        const base=ensureRoutes().map(x=>({points:x.points}));
+        const joint=nodeById().get(id);
+        if(!joint)return false;
+        const edges=junctionEdges(id),plans=new Map();
+        for(const {w,index} of edges)plans.set(wireKey(w),base[index]?.points);
+        return edges.length>=3&&junctionHasVisibleFork(id,junctionCentre(joint),plans,edges);
+      };
+      if(!forkOk()){
+        const layouts=ensureRoutes().map(x=>({points:x.points}));
+        const joint=nodeById().get(id);
+        const centre=joint&&junctionCentre(joint);
+        // Only a short local snap is permitted here. Never relocate an
+        // automatic connection half-way across the finished circuit.
+        const alternate=centre&&junctionMovePlan(id,centre,layouts,{snap:true});
+        if(!alternate||Math.hypot(alternate.point.x-centre.x,
+          alternate.point.y-centre.y)>36||!applyJunctionMove(id,alternate)||!forkOk()){
+          graph=beforeSplit;
+          routeCache.clear();
+          status('该接入角度无法形成真实分叉；请靠近主干另一侧或调整最后一段走线。','info');
+          renderPreview();return false;
+        }
+      }
+    }
+    if(attach)normalizeLocalCopper([wireKey(first),wireKey(second),
+      ...graph.wires.filter(w=>w.from.comp===id||w.to.comp===id).map(wireKey)]);
     intent("RESET");
     markChanged({resetState:false});
     if(!attach){intent("PIN",{comp:id,pin:"out"});startDraft({comp:id,pin:"out"});}
@@ -1843,6 +2371,18 @@ export const mount = async ctx => {
         return Math.hypot(at.x-centre.x,at.y-centre.y)<85;
       });
       if(anotherNearbyDevice)continue;
+      // A real T junction is usually part of a larger STATIONARY trunk.
+      // Moving the gate must not silently haul a distant branch along with it
+      // and generate long rectangular detours in that branch.  Only genuinely
+      // local junctions (short legs to every other fixed endpoint) may follow
+      // the moved device.  Larger junctions remain independently draggable.
+      const remoteLeg=junctionEdges(joint.id).some(({w:edge,index:edgeIndex})=>{
+        const neighbour=edge.from.comp===joint.id?edge.to:edge.from;
+        if(neighbour.comp===id)return false;
+        const original=layouts[edgeIndex]?.points;
+        return !pathIsOrthogonal(original)||pathDistance(original)>90;
+      });
+      if(remoteLeg)continue;
       if(!candidates.some(x=>x.id===joint.id))
         candidates.push({id:joint.id,origin:{x:joint.x,y:joint.y},distance});
     }
@@ -1913,6 +2453,64 @@ export const mount = async ctx => {
     }
     return planned;
   }
+  /** A component pin is NOT a remembered waypoint.  On every frame consider
+   * reconnecting the new pin to several stable portions of the pointer-down
+   * path, dropping obsolete corners left around the OLD pin position.
+   * This does not change electrical topology or any stationary remote route.
+   *
+   * Candidates are ordered only after geometric validation.  In particular,
+   * an old end stub must never be kept merely because reanchorPath() can
+   * create a legal (but visually doubled) U-shaped connector around it.
+   */
+  function componentPinReconnectCandidates(oldPath,newStart,newEnd,moveFrom,moveTo){
+    if(!pathIsOrthogonal(oldPath))return [];
+    const candidates=[];
+    const add=(route,preserve=0,kind='local')=>{
+      const clean=compactPath(route);
+      if(!pathIsOrthogonal(clean)||!sameXY(clean[0],newStart)||
+         !sameXY(clean.at(-1),newEnd))return;
+      if(candidates.some(c=>sameRoute(c.path,clean)))return;
+      candidates.push({path:clean,preserve,kind});
+    };
+    // Both endpoints of the wire travelled together.  Preserve its entire
+    // geometry exactly by translation rather than introducing new corners.
+    if(moveFrom&&moveTo){
+      const dx=newStart.x-oldPath[0].x,dy=newStart.y-oldPath[0].y;
+      if(sameXY({x:oldPath.at(-1).x+dx,y:oldPath.at(-1).y+dy},newEnd))
+        add(oldPath.map(p=>({x:p.x+dx,y:p.y+dy})),0,'translate');
+    }
+    if(moveFrom!==moveTo){
+      const reverse=moveTo;
+      const old=reverse?[...oldPath].reverse():oldPath;
+      const fresh=reverse?newEnd:newStart;
+      const final=reverse?newStart:newEnd;
+      const canonical=path=>reverse?[...path].reverse():path;
+      const connect=(a,b,via)=>via==='horizontal'?
+        [a,{x:b.x,y:a.y},b]:[a,{x:a.x,y:b.y},b];
+      // k identifies a still-meaningful OLD anchor.  Skipping 2 or more
+      // corners removes the old input-lead dogleg instead of painting around
+      // it.  The last anchor also provides a clean direct replacement.
+      const limit=Math.min(old.length-1,8);
+      const anchorIndices=new Set([1,2,3,4,limit]);
+      for(const k of [...anchorIndices].filter(k=>k<=limit).sort((a,b)=>a-b)){
+        const anchor=old[k],tail=old.slice(k+1);
+        for(const via of ['horizontal','vertical']){
+          add(canonical([...connect(fresh,anchor,via),...tail]),k,'preserve');
+        }
+        // Two-elbow connector: useful when the new pin moved diagonally and
+        // the stable remote trunk cannot be reached by a simple L shape.
+        if(k<=3){
+          const mx=Math.round((fresh.x+anchor.x)/24)*12;
+          const my=Math.round((fresh.y+anchor.y)/24)*12;
+          add(canonical([fresh,{x:mx,y:fresh.y},{x:mx,y:anchor.y},anchor,...tail]),k+2,'mid');
+          add(canonical([fresh,{x:fresh.x,y:my},{x:anchor.x,y:my},anchor,...tail]),k+2,'mid');
+        }
+      }
+      add(canonical(reanchorPath(old,fresh,final)||[]),4,'legacy');
+    }
+    return candidates;
+  }
+
   /** Incremental component translation/rotation, shared by drag preview and
    * pointerup. Only wires incident to the moved group and stationary wires
    * newly blocked by its physical glyph may change. All other stored routes
@@ -1959,14 +2557,28 @@ export const mount = async ctx => {
         respectsTerminalSides(points,start.side,end.side)&&
         !pathHitsObstacles(points,obstacles,2)&&
         unrelatedOverlap(points,occupied,ids[i])<0.01;
-      let chosen=null;
+      let chosen=null,bestScore=Infinity;
+      const consider=(raw,preserve=0)=>{
+        if(!raw)return;
+        const path=compactPath(raw);
+        if(!safe(path))return;
+        const length=pathDistance(path),turns=Math.max(0,path.length-2);
+        const originalTurns=pathIsOrthogonal(previous)?Math.max(0,compactPath(previous).length-2):0;
+        // Route quality dominates preservation of an obsolete endpoint stub.
+        // The small anchor penalty only breaks ties between equally clean
+        // routes, favoring the player's unchanged remote geometry.
+        const metrics=routeInteractionMetrics(path,occupied,ids[i]);
+        const score=length+turns*28+Math.max(0,turns-originalTurns)*12+
+          metrics.clarity*.20+metrics.repeatedCrossings*48+preserve*3;
+        if(score<bestScore-0.01){chosen=path;bestScore=score;}
+      };
       if(pathIsOrthogonal(previous)){
-        const delta={x:start.x-previous[0].x,y:start.y-previous[0].y};
-        const both=moved.has(wire.from.comp)&&moved.has(wire.to.comp)&&
-          sameXY({x:previous.at(-1).x+delta.x,y:previous.at(-1).y+delta.y},end);
-        const shifted=both?previous.map(p=>({x:p.x+delta.x,y:p.y+delta.y})):null;
-        const reanchored=shifted||reanchorPath(previous,start,end);
-        if(safe(reanchored))chosen=compactPath(reanchored);
+        const movedFrom=moved.has(wire.from.comp),movedTo=moved.has(wire.to.comp);
+        for(const option of componentPinReconnectCandidates(previous,start,end,movedFrom,movedTo))
+          consider(option.path,option.preserve);
+        // Legacy candidate stays as a fallback ONLY if it is actually clean.
+        // This may be appropriate for a carefully shaped manual detour.
+        consider(reanchorPath(previous,start,end),6);
       }
       if(!chosen){
         // The route may legitimately run well outside a crowded gate array.
@@ -2228,6 +2840,17 @@ export const mount = async ctx => {
     const edgeIndices=new Set(edges.map(e=>e.index));
     const stationary=graph.wires.flatMap((w,i)=>edgeIndices.has(i)?[]:
       occupiedSegments(baseLayouts[i]?.points||[],ids[i]));
+    // Baseline readability is fixed throughout this gesture. Compute it once
+    // per incident edge, not repeatedly for every branch candidate.
+    const baselineAppearance=edges.map(({index})=>
+      routeInteractionMetrics(baseLayouts[index]?.points||[],stationary,ids[index]));
+    const localReadabilityDelta=(index,route)=>{
+      const before=baselineAppearance[index];
+      const after=routeInteractionMetrics(route,stationary,ids[edges[index].index]);
+      // Keep the effect moderate: preserving the player's trunk and intended
+      // destination is more important than cosmetic cleanup of old crossings.
+      return Math.max(-220,Math.min(220,(after.score-before.score)*0.48));
+    };
     const valid=(local,points,occupied,at)=>{
       const {w}=edges[local];
       const far=w.from.comp===id?w.to:w.from;
@@ -2258,7 +2881,8 @@ export const mount = async ctx => {
         // accidentally gain a new contact with any other electrical network.
         if(!valid(index,candidate,copper,point)){validPlan=false;break;}
         plans.set(wireKey(w),candidate);
-        quality+=routeClarityPenalty(candidate,copper,net)*0.15;
+        quality+=routeClarityPenalty(candidate,copper,net)*0.12+
+          localReadabilityDelta(index,candidate);
         copper.push(...occupiedSegments(candidate,net));
       }
       if(!validPlan)continue;
@@ -2278,7 +2902,8 @@ export const mount = async ctx => {
           if(contacts.coincidence>0.1||
              contacts.contacts>originalMeets.contacts)continue;
           const clutter=routeClarityPenalty(path,copper,net);
-          const score=candidate.score+clutter*0.28;
+          const score=candidate.score+clutter*0.24+
+            localReadabilityDelta(index,path);
           if(!chosen||score<chosen.score)chosen={path,score};
         }
         if(!chosen){validPlan=false;break;}
@@ -2528,6 +3153,7 @@ export const mount = async ctx => {
       const originalSiblingOverlap=collinearOverlap(original,alreadyPlanned);
       const candidates=[];
       const seen=new Set();
+      const baselineAppearance=routeInteractionMetrics(original,stationary,ids[index]);
       const add=(outwards,kind,anchorDistance=0)=>{
         const route=compactPath(atStart?outwards:[...outwards].reverse());
         if(!pathIsOrthogonal(route)||!sameXY(route[0],atStart?at:fixed)||
@@ -2563,8 +3189,11 @@ export const mount = async ctx => {
         // is exactly the double copper / awkward kink users see when they
         // slide a fork along its existing trunk. Pre-existing overlap is
         // not charged, and ordinary perpendicular crossings cost nothing.
+        const afterAppearance=routeInteractionMetrics(route,stationary,ids[index]);
+        const visualDelta=Math.max(-160,Math.min(160,
+          (afterAppearance.score-baselineAppearance.score)*0.35));
         const score=change*2.5+Math.max(0,length-originalLength)*0.48+
-          addedTurns*85+tiny*13+newOverlap*0.35+
+          addedTurns*85+tiny*13+newOverlap*0.35+visualDelta+
           siblingRetrace*20+(siblingRetrace>8?650:0)+anchorDistance*0.06;
         candidates.push({route,score,kind});
       };
@@ -3058,7 +3687,6 @@ export const mount = async ctx => {
     a.every((p,i)=>sameXY(p,b[i]));
   function clearJunctionDragVisual(){
     if(junctionDragRaf){cancelAnimationFrame(junctionDragRaf);junctionDragRaf=0;}
-    if(junctionDragTimer){clearTimeout(junctionDragTimer);junctionDragTimer=0;}
     junctionDragLayer.replaceChildren();
     for(const layer of [wiresLayer,compsLayer])
       for(const element of layer.children)element.style.opacity='';
@@ -3103,6 +3731,11 @@ export const mount = async ctx => {
           applyJunctionMove(active.id,plan);
         if(applied){
           const transferred=didMerge?0:transferSiblingFanoutsToJunction(active.id);
+          const normalized=normalizeLocalCopper([
+            ...plan.paths.keys(),
+            ...graph.wires.filter(w=>w.from.comp===active.id||w.to.comp===active.id)
+              .map(wireKey)
+          ],{createForks:false,maxChanges:1});
           // Materialize the exact paths that the editor will draw AFTER the
           // graph changes. This includes any unavoidable reanchoring.
           const layouts=ensureRoutes();
@@ -3120,7 +3753,8 @@ export const mount = async ctx => {
               point:surviving?junctionCentre(surviving):plan.point,
               graph:deep(graph),layouts:layouts.map(x=>({points:deep(x.points)})),
               didMerge,mergeTargetId:plan.mergeTargetId||null,
-              transferred,topologyChanged:didMerge||plan.snapWireIndex>=0||transferred>0};
+              transferred,topologyChanged:didMerge||plan.snapWireIndex>=0||
+                transferred>0||normalized.topology};
           }
         }
       } finally {
@@ -3195,14 +3829,9 @@ export const mount = async ctx => {
       if(disposed||active?.kind!=='junction'||!active.moved||!active.desiredPoint)return;
       const key=junctionPreviewKey(active.desiredPoint);
       if(active.previewResult?.key!==key){
-        const elapsed=performance.now()-(active.lastJunctionSolve||-Infinity);
-        const pause=Math.max(0,32-elapsed);
-        if(pause>0 && !active.previewCache.has(key)){
-          if(!junctionDragTimer)junctionDragTimer=setTimeout(()=>{
-            junctionDragTimer=0;queueJunctionDragVisual();
-          },pause);
-          drawJunctionDragVisual();return;
-        }
+        // Coalesce arbitrary pointer event bursts into one exact solve for
+        // the newest grid cell PER FRAME. The old fixed 32ms delay made the
+        // pointer feel sticky even on a fast machine.
         active.previewResult=prepareJunctionDrag(active,active.desiredPoint);
         active.lastJunctionSolve=performance.now();
       }
@@ -3226,6 +3855,203 @@ export const mount = async ctx => {
       startPanX:panX,startPanY:panY,...extra};
     svg.setPointerCapture(e.pointerId);
   };
+  // Pure geometry validation for a wire SEGMENT drag. The persisted copper
+  // is never changed until the complete route is valid and the pointer lifts.
+  function repairDraggedTerminalLeads(raw,sourceSide,targetSide){
+    const list=[raw];
+    const vector=side=>side==='right'?{x:1,y:0}:side==='left'?{x:-1,y:0}:
+      side==='top'?{x:0,y:-1}:side==='bottom'?{x:0,y:1}:null;
+    const fixStart=(path,side)=>{
+      const axis=vector(side);
+      if(!axis||path.length<3)return [];
+      const first=path[0],second=path[1];
+      if(Math.abs(first.x-second.x)>0.01?axis.x*(second.x-first.x)>0:
+        axis.y*(second.y-first.y)>0)return [path];
+      const results=[];
+      for(const k of [2,3]){
+        if(k>=path.length)continue;
+        const anchor=path[k];
+        for(const length of [18,30,42]){
+          const lead={x:first.x+axis.x*length,y:first.y+axis.y*length};
+          const firstCorner={x:lead.x,y:anchor.y};
+          const secondCorner={x:anchor.x,y:lead.y};
+          for(const corner of [firstCorner,secondCorner]){
+            const clean=compactPath([first,lead,corner,anchor,...path.slice(k+1)]);
+            if(pathIsOrthogonal(clean)&&sameXY(clean[0],first)&&
+               sameXY(clean.at(-1),path.at(-1)))results.push(clean);
+          }
+        }
+      }
+      return results;
+    };
+    const startFixed=fixStart(raw,sourceSide);
+    for(const candidate of startFixed){
+      const reversed=fixStart([...candidate].reverse(),targetSide);
+      for(const r of reversed)list.push([...r].reverse());
+    }
+    // Deduplicate before expensive obstacle verification.
+    const seen=new Set();
+    return list.filter(p=>{const key=pointsToPath(p);if(seen.has(key))return false;
+      seen.add(key);return true;});
+  }
+  function segmentDragProposal(active,worldPoint){
+    const wire=graph.wires[active.index];
+    if(!wire)return {valid:false,points:null,delta:null};
+    const delta=eqAxisDelta(active.originPath,active.segment,active.startWorld,worldPoint);
+    if(delta===active.previewDelta && active.previewProposal)return active.previewProposal;
+    const shifted=shiftSegment(active.originPath,active.segment,delta);
+    const terminals=wireEndpoints(wire);
+    const occupied=(active.originalRoutes||[]).flatMap((route,i)=>
+      i===active.index?[]:occupiedSegments(route,active.networkIds[i]));
+    const obstacleShapes=physicalObstacles();
+    // A drag is a request to relocate a particular line segment, NOT an
+    // invitation to re-optimize it back into its old position. In particular,
+    // a terminal-lead repair must retain a visible run on the dragged lane.
+    const oldA=active.originPath[active.segment],oldB=active.originPath[active.segment+1];
+    const horizontal=Math.abs(oldA.y-oldB.y)<0.01;
+    const fixed=horizontal?'y':'x',vary=horizontal?'x':'y';
+    const lane=oldA[fixed]+delta;
+    const oldLength=Math.abs(oldB[vary]-oldA[vary]);
+    const keptLane=points=>delta===0||points?.slice(1).some((next,i)=>{
+      const first=points[i];
+      if(Math.abs(first[fixed]-lane)>0.01||Math.abs(next[fixed]-lane)>0.01)return false;
+      const amount=Math.max(0,Math.min(Math.max(first[vary],next[vary]),Math.max(oldA[vary],oldB[vary]))-
+        Math.max(Math.min(first[vary],next[vary]),Math.min(oldA[vary],oldB[vary])));
+      return amount>=Math.min(12,oldLength*.20);
+    });
+    const validPath=points=>pathIsOrthogonal(points)&&terminals&&keptLane(points)&&
+      sameXY(points[0],terminals.a)&&sameXY(points.at(-1),terminals.b)&&
+      respectsTerminalSides(points,terminals.a.side,terminals.b.side)&&
+      points.every(withinWorkspace)&&
+      !pathHitsObstacles(points,obstacleShapes,4)&&
+      unrelatedOverlap(points,occupied,active.networkIds[active.index])<0.01;
+    let points=shifted;
+    if(!validPath(points)&&pathIsOrthogonal(shifted)&&terminals){
+      // First/last segment drags often create a temporary 90-degree pin
+      // approach. This is repairable geometry, NOT an electrical error.
+      const options=repairDraggedTerminalLeads(shifted,terminals.a.side,terminals.b.side);
+      const workable=options.filter(validPath);
+      if(workable.length){
+        workable.sort((a,b)=>pathDistance(a)+Math.max(0,a.length-2)*22-
+          (pathDistance(b)+Math.max(0,b.length-2)*22));
+        points=workable[0];
+      }
+    }
+    const proposal={valid:Boolean(validPath(points)),points,delta};
+    active.previewDelta=delta;active.previewProposal=proposal;
+    return proposal;
+  }
+  function clearWireDragVisual(){
+    if(wireDragRaf){cancelAnimationFrame(wireDragRaf);wireDragRaf=0;}
+    wireDragLayer.replaceChildren();
+    for(const el of wiresLayer.querySelectorAll('[data-wire]'))el.style.opacity='';
+  }
+  function drawWireDragVisual(active,worldPoint){
+    const proposal=segmentDragProposal(active,worldPoint);
+    wireDragLayer.replaceChildren();
+    if(proposal.points&&pathIsOrthogonal(proposal.points)&&proposal.delta!==0){
+      for(const el of wiresLayer.querySelectorAll('[data-wire]')){
+        if(Number(el.dataset.wire)===active.index)el.style.opacity='.18';
+      }
+      svgEl('path',{d:pointsToPath(proposal.points),
+        class:`ce-wire ce-wire--segment-drag ${proposal.valid?'':'is-invalid'}`},wireDragLayer);
+    } else {
+      for(const el of wiresLayer.querySelectorAll('[data-wire]'))el.style.opacity='';
+    }
+    return proposal;
+  }
+  function queueWireDragVisual(){
+    if(typeof requestAnimationFrame!=='function'){
+      if(drag?.kind==='wire'&&drag.moved&&drag.pendingWorld)
+        drawWireDragVisual(drag,drag.pendingWorld);
+      return;
+    }
+    if(wireDragRaf)return;
+    wireDragRaf=requestAnimationFrame(()=>{
+      wireDragRaf=0;
+      if(!disposed&&drag?.kind==='wire'&&drag.moved&&drag.pendingWorld)
+        drawWireDragVisual(drag,drag.pendingWorld);
+    });
+  }
+  // Component drags keep their original routes frozen, but full-canvas SVG
+  // rebuilds and local searches are limited to one task per animation frame.
+  function clearComponentDragVisual(){
+    if(componentDragRaf){cancelAnimationFrame(componentDragRaf);componentDragRaf=0;}
+    componentDragLayer.replaceChildren();
+    for(const el of wiresLayer.querySelectorAll('[data-wire]'))el.style.opacity='';
+  }
+  function drawComponentDragVisual(active){
+    // Translation is a transform on the existing symbol group. Full symbol,
+    // grid, wire-hit, pin and label trees are NOT recreated per pointer frame.
+    const moved=new Set([active.id,...(active.followers||[]).map(f=>f.id)]);
+    for(const el of compsLayer.children){
+      if(!moved.has(el.dataset.component))continue;
+      const c=nodeById().get(el.dataset.component);
+      if(c)el.setAttribute('transform',`translate(${c.x} ${c.y})`);
+    }
+    const moving=new Set([active.id,...(active.activeFollowers||[]).map(f=>f.id)]);
+    const affected=active.previewPlan?.affected||new Set();
+    const changed=new Set();
+    graph.wires.forEach((w,i)=>{
+      if(moving.has(w.from.comp)||moving.has(w.to.comp)||affected.has(i))changed.add(i);
+    });
+    for(const el of wiresLayer.querySelectorAll('[data-wire]'))
+      el.style.opacity=changed.has(Number(el.dataset.wire))?
+        (active.previewPlan?.valid?'0':'.35'):'';
+    componentDragLayer.replaceChildren();
+    if(active.previewPlan?.valid){
+      for(const [key,path] of active.previewPlan.paths){
+        if(pathIsOrthogonal(path))svgEl('path',{d:pointsToPath(path),
+          class:'ce-wire ce-wire--component-drag',
+          'data-preview-wire-key':key},componentDragLayer);
+      }
+    }else{
+      const c=nodeById().get(active.id);
+      if(c){const {w,h}=dims(c);
+        svgEl('circle',{cx:c.x+w/2,cy:c.y+h/2,r:12,
+          class:'ce-component-drag-invalid'},componentDragLayer);
+      }
+    }
+  }
+  function updateComponentDrag(active,p){
+    const c=nodeById().get(active.id);
+    if(!c)return;
+    // Snap DISPLACEMENT, not absolute coordinates: imported components are
+    // often off the 12-unit lattice.  Releasing where the gesture began must
+    // recover the exact original position, not drift onto a nearby grid cell.
+    const targetX=active.origin.x+Math.round((p.x-active.dx-active.origin.x)/GRID_STEP)*GRID_STEP;
+    const targetY=active.origin.y+Math.round((p.y-active.dy-active.origin.y)/GRID_STEP)*GRID_STEP;
+    const {w,h}=dims(c);
+    c.x=Math.max(workspace.minX+COMPONENT_PADDING,Math.min(workspace.maxX-w-COMPONENT_PADDING,targetX));
+    c.y=Math.max(workspace.minY+COMPONENT_PADDING,Math.min(workspace.maxY-h-COMPONENT_PADDING,targetY));
+    const offset={x:c.x-active.origin.x,y:c.y-active.origin.y};
+    const safe=followersCanMove(active.followers||[],offset,c.id,active.originRoutes);
+    active.activeFollowers=safe?active.followers:[];
+    for(const f of active.followers||[]){
+      const joint=nodeById().get(f.id);if(!joint)continue;
+      joint.x=f.origin.x+(safe?offset.x:0);
+      joint.y=f.origin.y+(safe?offset.y:0);
+    }
+    const key=`${c.x}:${c.y}:${active.activeFollowers.map(f=>f.id).join(',')}`;
+    if(key!==active.previewKey){
+      active.previewKey=key;
+      active.previewPlan=planLocalComponentRoutes(active);
+    }
+    drawComponentDragVisual(active);
+  }
+  function queueComponentDragFrame(){
+    if(typeof requestAnimationFrame!=='function'){
+      if(drag?.kind==='component'&&drag.moved&&drag.pendingWorld)
+        updateComponentDrag(drag,drag.pendingWorld);
+      return;
+    }
+    if(componentDragRaf)return;
+    componentDragRaf=requestAnimationFrame(()=>{
+      componentDragRaf=0;
+      if(!disposed&&drag?.kind==='component'&&drag.moved&&drag.pendingWorld)
+        updateComponentDrag(drag,drag.pendingWorld);
+    });
+  }
   svg.addEventListener("pointerdown",e=>{
     if(submitting || e.button!==0)return;
     closeContextMenu();
@@ -3234,12 +4060,31 @@ export const mount = async ctx => {
     const component=e.target.closest?.("[data-component]");
     if(tapWireKey){
       const index=graph.wires.findIndex(w=>wireKey(w)===tapWireKey);
-      if(index>=0&&wireSnapAt(pointerWorld,index))branchFromWire(index,pointerWorld);
+      const hit=index>=0?wireSnapAt(pointerWorld,index):null;
+      if(hit)branchFromWire(index,hit.point);
       else status("请靠近选中的导线指定接点位置，按 Esc 可取消。","info");
       return;
     }
-    const snapped=wireStart?wiringSnapAt(pointerWorld,e.target,e.altKey):
+    let snapped=wireStart?wiringSnapAt(pointerWorld,e.target,e.altKey):
       {pin:e.altKey?null:pinSnapAt(pointerWorld,PIN_START_SNAP_PX,e.target),wire:null};
+    // The visible *validated* tap takes precedence over invisible, 17px-wide
+    // wire hit paths when the user clicks its green marker. Two conductors can
+    // overlap in hit area without sharing a net. Never silently switch from
+    // the wire shown in the preview to a different electrical conductor.
+    const visibleTap=wireStart&&!e.altKey&&displayedWireCandidate&&
+      displayedWireCandidate.changeSerial===changeSerial&&
+      displayedWireCandidate.from===endpointId(wireStart)&&
+      displayedWireCandidate.draftKey===JSON.stringify(draftPoints)&&
+      graph.wires[displayedWireCandidate.index]&&
+      wireKey(graph.wires[displayedWireCandidate.index])===displayedWireCandidate.wireKey&&
+      Math.hypot(pointerWorld.x-displayedWireCandidate.target.x,
+        pointerWorld.y-displayedWireCandidate.target.y)<=12*worldUnitsPerScreenPixel()
+      ?displayedWireCandidate:null;
+    if(visibleTap && !snapped.pin?.explicit){
+      snapped={pin:null,wire:{index:visibleTap.index,point:{...visibleTap.target},
+        distance:Math.hypot(pointerWorld.x-visibleTap.target.x,
+          pointerWorld.y-visibleTap.target.y)}};
+    }
     // Do not let a nearby pin belonging to another component steal a drag.
     const pin=snapped.pin&&(!component || wireStart ||
       snapped.pin.endpoint.comp===component.dataset.component)?snapped.pin:null;
@@ -3270,7 +4115,38 @@ export const mount = async ctx => {
     if(wireStart){
       if(snapped.wire){
         const index=snapped.wire.index;
-        if(graph.wires[index])branchFromWire(index,pointerWorld,wireStart);
+        if(graph.wires[index]){
+          // The last green target might still be on-screen while a costly hover
+          // computation for the new pointer position is waiting for its frame.
+          // Reuse the EXACT rendered route only if it refers to this conductor
+          // AND its projected tap; never silently connect a different net.
+          const previous=displayedWireCandidate;
+          const unit=worldUnitsPerScreenPixel();
+          const sameVisible=previous&&previous.index===index&&
+            previous.wireKey===wireKey(graph.wires[index])&&
+            previous.changeSerial===changeSerial&&
+            previous.from===endpointId(wireStart)&&
+            previous.draftKey===JSON.stringify(draftPoints)&&
+            Math.hypot(previous.target.x-snapped.wire.point.x,
+              previous.target.y-snapped.wire.point.y)<=12*unit&&
+            Math.hypot(previous.target.x-pointerWorld.x,
+              previous.target.y-pointerWorld.y)<=12*unit;
+          const chosen=sameVisible?previous.target:snapped.wire.point;
+          const proposal=sameVisible?
+            {route:previous.route,verdict:{ok:true}}:
+            draftProposalFor(chosen,'any',null,graph.wires[index],true);
+          if(proposal.verdict?.ok){
+            branchFromWire(index,chosen,wireStart,proposal.route);
+          }else{
+            // A previous green preview for another wire is not a promise that
+            // the currently clicked net is safe. Force the actual target to be
+            // painted immediately, including its red conflict indication.
+            hoverWire={index,point:{...chosen}};hoverEndpoint=null;
+            captureWireFailure('click-proposal',index,chosen,proposal.route,proposal.verdict);
+            showRejectedWireCandidate(proposal.route,proposal.verdict,chosen);
+            status(proposal.verdict?.message||'该接点需要调整引线后才能连接。','error');
+          }
+        }
       }else if(line){
         status("附近线路较密集，请靠近目标导线的直线段再连接。","info");
       }else if(component){
@@ -3288,7 +4164,7 @@ export const mount = async ctx => {
       const p=toWorld(e);
       const baseRoutes=ensureRoutes().map(layout=>({points:layout.points.map(q=>({...q}))}));
       beginGesture(e,"component",{id,dx:p.x-c.x,dy:p.y-c.y,
-        origin:{x:c.x,y:c.y,rotation:c.rotation||0},originLayout:deep(ensureEditorLayout()),
+        origin:{x:c.x,y:c.y,rotation:c.rotation||0},originLayout:deep(graph.editorLayout),
         originRoutes:baseRoutes,
         followers:componentFollowerCandidates(id,baseRoutes),activeFollowers:[]});
       render();return;
@@ -3301,7 +4177,11 @@ export const mount = async ctx => {
       intent("SELECT",{kind:"wire",index});
       if(projected){beginGesture(e,"wire",{index,segment:projected.index,
         startWorld:point,originPath:layout.points.map(p=>({...p})),
-        originLayout:deep(ensureEditorLayout())});}
+        originLayout:deep(graph.editorLayout),
+        // Snapshot the OTHER conductors for consistent clearance decisions.
+        originalRoutes:ensureRoutes().map(layout=>deep(layout.points)),
+        networkIds:electricalNetIds(),previewDelta:null,
+        previewPath:null,previewValid:false});}
       render();return;
     }
     const effect=intent("EMPTY");
@@ -3329,27 +4209,8 @@ export const mount = async ctx => {
     if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>6)drag.moved=true;
     if(drag.kind==="component"){
       if(!drag.moved)return;
-      const c=nodeById().get(drag.id);
-      if(c){
-        const p=toWorld(e);
-        Object.assign(c,restrictComponent(c,p.x-drag.dx,p.y-drag.dy));
-        const offset={x:c.x-drag.origin.x,y:c.y-drag.origin.y};
-        const safe=followersCanMove(drag.followers||[],offset,c.id,drag.originRoutes);
-        drag.activeFollowers=safe?drag.followers:[];
-        for(const f of drag.followers||[]){
-          const joint=nodeById().get(f.id);if(!joint)continue;
-          joint.x=f.origin.x+(safe?offset.x:0);
-          joint.y=f.origin.y+(safe?offset.y:0);
-        }
-        // Same local planner drives preview and release; no placeholder
-        // geometry that would jump to a different path on pointerup.
-        const previewKey=`${c.x}:${c.y}:${drag.activeFollowers.map(f=>f.id).join(',')}`;
-        if(previewKey!==drag.previewKey){
-          drag.previewKey=previewKey;
-          drag.previewPlan=planLocalComponentRoutes(drag);
-        }
-        render();
-      }
+      drag.pendingWorld=pointerWorld;
+      queueComponentDragFrame();
     }else if(drag.kind==="junction"){
       if(!drag.moved)return;
       const current=nodeById().get(drag.id);
@@ -3360,9 +4221,10 @@ export const mount = async ctx => {
     }else if(drag.kind==="wire"){
       if(!drag.moved)return;
       const w=graph.wires[drag.index];if(!w)return;
-      const delta=eqAxisDelta(drag.originPath,drag.segment,drag.startWorld,pointerWorld);
-      const adjusted=shiftSegment(drag.originPath,drag.segment,delta);
-      if(adjusted){insertWirePath(w,adjusted);render();}
+      // Never insert the candidate into editorLayout while the mouse is down.
+      // Failed/cancelled drags must preserve paths AND manualPaths byte-for-byte.
+      drag.pendingWorld=pointerWorld;
+      queueWireDragVisual();
     }else if(drag.moved){
       const matrix=svg.getScreenCTM();
       const scaleX=matrix?.a||1,scaleY=matrix?.d||1;
@@ -3381,8 +4243,20 @@ export const mount = async ctx => {
   }
   const finishGesture=(e,cancel=false)=>{
     if(!drag || drag.pointerId!==e.pointerId)return;
-    const active=drag;drag=null;
+    const active=drag;
+    // A pointerup can occur before the queued animation frame. Flush that
+    // final position synchronously so the saved path matches the last cursor.
+    if(active.kind==='component'&&componentDragRaf){
+      cancelAnimationFrame(componentDragRaf);componentDragRaf=0;
+    }
+    if(active.kind==='component'&&active.moved&&!cancel)
+      updateComponentDrag(active,toWorld(e));
+    if(active.kind==='wire'&&active.moved&&!cancel)
+      drawWireDragVisual(active,toWorld(e));
+    drag=null;
     if(active.kind==='junction')clearJunctionDragVisual();
+    if(active.kind==='wire')clearWireDragVisual();
+    if(active.kind==='component')clearComponentDragVisual();
     if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);
     if(active.kind==="component"){
       const c=nodeById().get(active.id);
@@ -3399,9 +4273,22 @@ export const mount = async ctx => {
           routeCache.clear();
           if(!cancel)status('该落点暂未找到不穿过元件的安全线路，已恢复原布局。可稍作调整或留出通道。','error');
         }else{
-          applyLocalComponentRoutes(active,plan);
-          markGeometryChanged();
-          status(`元件已移动，仅更新 ${plan.affected.size} 条受影响的导线，其余线路保持不变。`,'success');
+          const returned=Boolean(c&&sameXY(c,active.origin))&&
+            (active.followers||[]).every(f=>{
+              const node=nodeById().get(f.id);
+              return node&&sameXY(node,f.origin);
+            });
+          if(returned){
+            // No path updates, no new history entry, and no route reserialization.
+            graph.editorLayout=active.originLayout;
+            status('元件已回到原位置，原有手工布线完整保留。','info');
+          }else{
+            applyLocalComponentRoutes(active,plan);
+            const normalized=normalizeLocalCopper([...plan.paths.keys()],{createForks:false});
+            if(normalized.topology)markChanged({resetState:false});
+            else markGeometryChanged();
+            status(`元件已移动，仅更新 ${plan.affected.size} 条受影响的导线，其余线路保持不变。`,'success');
+          }
         }
         render();
       }else if(!cancel && c?.type==="input")toggleInput(c);
@@ -3446,23 +4333,21 @@ export const mount = async ctx => {
     }else if(active.kind==="wire"){
       if(active.moved){
         const wire=graph.wires[active.index];
-        if(cancel){graph.editorLayout=active.originLayout;routeCache.clear();}
-        else if(wire){
-          const points=ensureEditorLayout()[wireKey(wire)];
-          const obstacles=physicalObstacles();
-          const layoutNow=ensureRoutes(),nets=electricalNetIds();
-          const other=layoutNow.flatMap((o,i)=>
-            i===active.index?[]:occupiedSegments(o.points,nets[i]));
-          const net=nets[active.index];
-          if(!pathIsOrthogonal(points)||!points.every(withinWorkspace)||
-             pathHitsObstacles(points,obstacles,4)||
-             unrelatedOverlap(points,other,net)>0){
-            graph.editorLayout=active.originLayout;routeCache.clear();
-            status("线段必须留在画布内，且不能穿过元件或与另一独立电路重叠。已保留原线路。","error");
-          } else {
-            markGeometryChanged();
-            status("已调整导线折线；电气连接没有改变。","success");
-          }
+        // Proposal was computed against the unchanged pointer-down graph.
+        // There is nothing to roll back: no saved geometry was ever touched.
+        const proposal=active.previewProposal;
+        if(!cancel&&wire&&proposal?.valid&&proposal.delta!==0){
+          const oldKey=wireKey(wire);
+          insertWirePath(wire,proposal.points);
+          const normalized=normalizeLocalCopper([oldKey]);
+          if(normalized.topology){
+            // The previous selected wire index may now point at a completely
+            // different conductor after replacing 2 edges with 3.
+            intent('RESET');markChanged({resetState:false});scheduleSim();
+          }else markGeometryChanged();
+          status('已调整导线折线；电气连接没有改变。','success');
+        }else if(!cancel&&!proposal?.valid){
+          status('新线路会穿过元件或与其他电气网络重叠；原线路已完整保留。','error');
         }
         render();
       }
@@ -3518,6 +4403,22 @@ export const mount = async ctx => {
       const component=nodeById().get(switchTarget.dataset.component);
       if(component){e.preventDefault();toggleInput(component);return;}
     }
+    // Shortcut edits must not commit a half-moved graph. Undo/redo during a
+    // gesture cancels that gesture; rotation/deletion wait for pointer release.
+    if(drag && ((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase()))){
+      e.preventDefault();
+      if(drag.kind==='junction'){
+        const active=drag;drag=null;clearJunctionDragVisual();
+        if(svg.hasPointerCapture(active.pointerId))svg.releasePointerCapture(active.pointerId);
+        render();
+      }else if(drag.kind==='wire'||drag.kind==='component'){
+        finishGesture({pointerId:drag.pointerId},true);
+      }
+      return;
+    }
+    if(drag && (e.key==='Delete'||e.key==='Backspace'||e.key.toLowerCase()==='r')){
+      e.preventDefault();return;
+    }
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){
       e.preventDefault();restoreHistory(e.shiftKey?"redo":"undo");return;
     }
@@ -3528,6 +4429,11 @@ export const mount = async ctx => {
       e.preventDefault();directionBtn.click();return;
     }
     if(e.key==="Escape"){
+      if(drag?.kind==='wire'||drag?.kind==='component'){
+        finishGesture({pointerId:drag.pointerId},true);
+        status('已取消拖动，原有线路保持不变。','info');
+        e.preventDefault();return;
+      }
       if(drag?.kind==='junction'){
         const active=drag;drag=null;clearJunctionDragVisual();
         if(svg.hasPointerCapture(active.pointerId))svg.releasePointerCapture(active.pointerId);
@@ -3586,7 +4492,7 @@ export const mount = async ctx => {
     host.removeEventListener("pointerdown",onContextPointerDown,true);
     window.removeEventListener("resize",onContextViewportChange);
     if(previewRaf&&typeof cancelAnimationFrame==="function")cancelAnimationFrame(previewRaf);
-    clearJunctionDragVisual();
+    clearJunctionDragVisual();clearWireDragVisual();clearComponentDragVisual();
     window.removeEventListener("keydown",onKey);signal?.removeEventListener("abort",onAbort);}
   return {dispose, canLeave};
 };

@@ -528,6 +528,155 @@ export function routeClarityPenalty(points,occupied=[],net='',{
   }
   return penalty;
 }
+/** Readability of a LOCAL candidate against already drawn wires.
+ * This pure O(local segments * nearby segments) check is intentionally run
+ * only on whole candidates, never on every A* edge or during unrelated draws.
+ * A crossing never connects networks; paired crossings of the same foreign
+ * network are harder to read than a single clean perpendicular crossing.
+ */
+export function routeInteractionMetrics(points,occupied=[],net='',{computeClarity=true}={}){
+  if(!pathIsOrthogonal(points))
+    return {clarity:Infinity,crossings:Infinity,repeatedCrossings:Infinity,score:Infinity};
+  const crossings=new Map();
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],horizontal=eq(a.y,b.y);
+    for(const wire of occupied){
+      if(wire.net===net||horizontal===eq(wire.a.y,wire.b.y))continue;
+      const h=horizontal?{a,b}:{a:wire.a,b:wire.b};
+      const v=horizontal?{a:wire.a,b:wire.b}:{a,b};
+      const crossing={x:v.a.x,y:h.a.y};
+      if(!between(h.a.x,crossing.x,h.b.x)||
+         !between(v.a.y,crossing.y,v.b.y))continue;
+      // Split SVG segments can report the same junction twice: deduplicate.
+      const key=`${wire.net}:${norm(crossing.x)}:${norm(crossing.y)}`;
+      crossings.set(key,wire.net);
+    }
+  }
+  const perNet=new Map();
+  for(const foreign of crossings.values())
+    perNet.set(foreign,(perNet.get(foreign)||0)+1);
+  const repeats=[...perNet.values()].reduce((sum,n)=>sum+Math.max(0,n-1),0);
+  const clarity=computeClarity?routeClarityPenalty(points,occupied,net):0;
+  return {clarity,crossings:crossings.size,repeatedCrossings:repeats,
+    score:clarity+crossings.size*24+repeats*68};
+}
+/**
+ * Prefer a clear LOCAL channel when an automatically drawn wire is parallel
+ * to a DIFFERENT electrical network for a noticeable distance. Two blue/low
+ * wires are not necessarily the same net; net IDs, never paint color, decide.
+ *
+ * This is intentionally not another A* search: normal clear paths cost one
+ * segment scan and return unchanged. Crowded paths compare at most a bounded
+ * set of 2-bend orthogonal lanes, with the exact same safety predicate the
+ * editor uses for committing its preview. It NEVER changes endpoints/nets,
+ * and it does not apply to waypoints the player deliberately fixed.
+ */
+export function clarifyForeignParallel(points,occupied=[],net='',{
+  startSide='any',endSide='any',validate=null,maxGap=26,minRun=28,
+  forbiddenFirstRays=[]
+}={}){
+  if(!pathIsOrthogonal(points)||points.length<2)return points;
+  const first=points[0],last=points.at(-1);
+  const forbidden=new Set(forbiddenFirstRays);
+  const ray=(a,b)=>eq(a.y,b.y)?(b.x>a.x?'R':'L'):(b.y>a.y?'D':'U');
+  const badDeparture=route=>forbidden.has(ray(route[0],route[1]));
+  const bounds={minX:Math.min(...points.map(p=>p.x))-55,
+    maxX:Math.max(...points.map(p=>p.x))+55,
+    minY:Math.min(...points.map(p=>p.y))-55,
+    maxY:Math.max(...points.map(p=>p.y))+55};
+  const foreign=occupied.filter(s=>s.net!==net &&
+    Math.max(s.a.x,s.b.x)>=bounds.minX &&
+    Math.min(s.a.x,s.b.x)<=bounds.maxX &&
+    Math.max(s.a.y,s.b.y)>=bounds.minY &&
+    Math.min(s.a.y,s.b.y)<=bounds.maxY);
+  if(!foreign.length&&!badDeparture(points))return points;
+  const risk=routeClarityPenalty(points,foreign,net,
+    {maxGap,minRun,corners:false});
+  const overlap=unrelatedOverlap(points,foreign,net);
+  if(risk<12&&overlap<EPS&&!badDeparture(points))return points;
+  const measure=route=>{
+    if(!pathIsOrthogonal(route)||badDeparture(route))return Infinity;
+    const clash=unrelatedOverlap(route,foreign,net);
+    if(clash>EPS)return Infinity;
+    const metrics=routeInteractionMetrics(route,foreign,net,{computeClarity:false});
+    const nearby=routeClarityPenalty(route,foreign,net,
+      {maxGap,minRun,corners:false});
+    return pathLength(route)+Math.max(0,route.length-2)*24+
+      nearby*2.4+metrics.crossings*22+metrics.repeatedCrossings*56;
+  };
+  let best=points;
+  let bestScore=measure(points);
+  const occupiedCoords=(horizontal)=>foreign.filter(w=>
+    horizontal===eq(w.a.y,w.b.y)).map(w=>horizontal?w.a.y:w.a.x);
+  const unique=arr=>[...new Set(arr.filter(Number.isFinite).map(x=>
+    norm(Math.round(x/12)*12)))];
+  const mids=(a,b)=>[(a+b)/2,(2*a+b)/3,(a+2*b)/3];
+  // Explicitly include open channels beyond foreign parallel conductors; a
+  // lone centerline candidate often sits just 12 px from an existing trunk.
+  const xs=unique([...mids(first.x,last.x),first.x+24,first.x-24,
+    last.x+24,last.x-24,
+    ...occupiedCoords(false).flatMap(x=>[x-32,x+32])]);
+  const ys=unique([...mids(first.y,last.y),first.y+24,first.y-24,
+    last.y+24,last.y-24,
+    ...occupiedCoords(true).flatMap(y=>[y-32,y+32])]);
+  // Try closest useful channels first; keep computation bounded even with
+  // hundreds of wires in an advanced CPU level.
+  xs.sort((a,b)=>Math.abs(a-(first.x+last.x)/2)-Math.abs(b-(first.x+last.x)/2));
+  ys.sort((a,b)=>Math.abs(a-(first.y+last.y)/2)-Math.abs(b-(first.y+last.y)/2));
+  const tried=new Set([pointsToPath(points)]);
+  const consider=raw=>{
+    const route=compactPath(raw);
+    if(!pathIsOrthogonal(route)||!pointEq(route[0],first)||
+       !pointEq(route.at(-1),last)||
+       !respectsTerminalSides(route,startSide,endSide))return;
+    const key=pointsToPath(route);
+    if(tried.has(key))return;
+    tried.add(key);
+    const rating=measure(route);
+    if(rating>=bestScore-10)return;
+    if(validate && !validate(route))return;
+    best=route;bestScore=rating;
+  };
+  for(const x of xs.slice(0,14))
+    consider([first,{x,y:first.y},{x,y:last.y},last]);
+  for(const y of ys.slice(0,14))
+    consider([first,{x:first.x,y},{x:last.x,y},last]);
+  // A junction that already has left/right copper needs the *new* branch to
+  // leave vertically. Otherwise its black dot stays at a mere two-way bend.
+  // Escape a short distance before shifting to the clear foreign-net lane.
+  if(startSide==='any'){
+    for(const sign of [-1,1])for(const step of [18,36]){
+      const escapeY=first.y+sign*step;
+      for(const x of xs.slice(0,9))
+        consider([first,{x:first.x,y:escapeY},
+          {x,y:escapeY},{x,y:last.y},last]);
+      const escapeX=first.x+sign*step;
+      for(const y of ys.slice(0,9))
+        consider([first,{x:escapeX,y:first.y},
+          {x:escapeX,y},{x:last.x,y},last]);
+    }
+  }
+  // Same-level terminals sometimes need two escape stubs and a separate lane.
+  // Only sample these four-bend variants when a straight corridor is genuinely
+  // problematic; they must beat the current route by the same scoring margin.
+  if(best===points && overlap>EPS &&
+     Math.abs(first.y-last.y)<EPS &&
+     ['right','left','any'].includes(startSide)&&
+     ['right','left','any'].includes(endSide)){
+    const direction=startSide==='left'?-1:1;
+    const inbound=endSide==='right'?1:-1;
+    for(const y of ys.slice(0,6))
+      consider([first,{x:first.x+direction*30,y:first.y},
+        {x:first.x+direction*30,y},{x:last.x+inbound*30,y},
+        {x:last.x+inbound*30,y:last.y},last]);
+  }
+  // The score may prefer a slight detour, never a wholesale redraw of the
+  // wire. The change must also be meaningful, not a subpixel lane flicker.
+  if(best!==points && Number.isFinite(measure(points)) &&
+     bestScore>=measure(points)-12)return points;
+  return best;
+}
+
 function score(points,rects,occupied,net,policy={}){
   if(!pathIsOrthogonal(points))return null;
   let total=0,conflict=0,shared=0;
@@ -543,7 +692,12 @@ function score(points,rects,occupied,net,policy={}){
   if(policy.preferSparse)total+=routeCongestion(points,rects,occupied,net);
   // The segment-level A* already sees nearby parallel copper; the full
   // candidate scorer additionally sees where turns almost coincide.
+  const readability=routeInteractionMetrics(points,occupied,net,{computeClarity:false});
+  // Near-parallel proximity is already scored for each individual segment.
+  // Avoid double charging it here; only near-coincident corners and repeated
+  // foreign-net crossings need a whole-route comparison.
   total+=routeClarityPenalty(points,occupied,net,{parallel:false});
+  total+=readability.crossings*8+readability.repeatedCrossings*68;
   return {cost:total+Math.max(0,points.length-2)*19,conflict,shared};
 }
 const uniq=xs=>[...new Set(xs.filter(Number.isFinite).map(norm))].sort((a,b)=>a-b);
@@ -715,6 +869,21 @@ export function routeOrthogonal(start,end,rectangles=[],options={}){
     if(weighted<bestScore-EPS){best=whole;bestScore=weighted;bestShared=stat.shared;}
   };
   for(const candidate of candidates)consider(candidate);
+  // Midpoint and L-shaped candidates can land a bend just beside another
+  // conductor. Try only four inexpensive alternative elbow positions before
+  // resorting to A*. This is a bounded local refinement, not a new search.
+  const initialVisual=best?routeInteractionMetrics(best,occupied,net):null;
+  if(best&&occupied.length&&
+     (initialVisual.clarity>70||initialVisual.crossings>=2)){
+    for(const fraction of [1/3,2/3]){
+      // Match the editor's 12-unit drawing lattice rather than introducing
+      // sub-pixel thirds next to otherwise grid-aligned manual corners.
+      const xx=norm(Math.round((a.x+(b.x-a.x)*fraction)/12)*12);
+      const yy=norm(Math.round((a.y+(b.y-a.y)*fraction)/12)*12);
+      consider([a,{x:xx,y:a.y},{x:xx,y:b.y},b]);
+      consider([a,{x:a.x,y:yy},{x:b.x,y:yy},b]);
+    }
+  }
   // A safe route ALWAYS wins over a short unsafe fallback. For complex
   // layouts progressively look farther outside the component cluster.
   const clutter=best?routeClarityPenalty(best,occupied,net):0;
@@ -964,8 +1133,29 @@ export function junctionForkBranches(outward,newDot,axis,{maxAnchors=6}={}){
         add([at,elbow2,snap,...outward.slice(k)],k,'splice-branch');
       }
     }
+    // A common visual problem is keeping a remote old elbow just beside an
+    // existing lane. At the last stable bend, compare two balanced doglegs.
+    // These stay connected to the same terminal and never edit the netlist.
+    if(k>=max-1&&k>=1){
+      const perpendicular=axis==='h'?Math.abs(p.y-at.y):Math.abs(p.x-at.x);
+      const parallel=axis==='h'?Math.abs(p.x-at.x):Math.abs(p.y-at.y);
+      if(perpendicular>=50&&parallel>=60){
+        for(const ratio of [0.35,0.65]){
+          if(axis==='h'){
+            const level=norm(at.y+(p.y-at.y)*ratio);
+            add([at,{x:at.x,y:level},{x:p.x,y:level},p,
+              ...outward.slice(k+1)],k,'balanced-branch');
+          }else{
+            const lane=norm(at.x+(p.x-at.x)*ratio);
+            add([at,{x:lane,y:at.y},{x:lane,y:p.y},p,
+              ...outward.slice(k+1)],k,'balanced-branch');
+          }
+        }
+      }
+    }
   }
-  return result.sort((a,b)=>a.score-b.score).slice(0,12);
+  // Still bounded: editor performs safety checks only on this small set.
+  return result.sort((a,b)=>a.score-b.score).slice(0,18);
 }
 
 /** Length of collinear overlap with unrelated electrical nets. */
