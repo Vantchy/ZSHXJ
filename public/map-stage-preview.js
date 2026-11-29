@@ -1,3 +1,21 @@
+import './zshxj-local-map-tooltip.js?v=4';
+
+/*
+ * ZSHXJ presentation-only override:
+ * - Large map: no hover introduction. Local map: keep original introduction.
+ * - Local tooltip stays anchored ABOVE its location marker.
+ * This module is already imported by app.js, so there is no need to replace
+ * the user's index.html / app.js, previous cursor or transition changes.
+ */
+if (typeof document !== 'undefined' &&
+    !document.querySelector('link[data-zshxj-map-npc-cleanup]')) {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = new URL('./zshxj-map-npc-cleanup.css?v=3', import.meta.url).href;
+  link.dataset.zshxjMapNpcCleanup = '1';
+  document.head.appendChild(link);
+}
+
 import {questBookPlainTitle} from './quest-book-display.js';
 import {questPrerequisitesSatisfied} from './task-model.js';
 
@@ -8,7 +26,6 @@ const sceneDescriptions = {
   'mao-courtyard-day': '修补雨湿的借粮册，搭一个能记住状态的电路',
   'mao-ferry-dusk': '听渡伯击木，在一瞬间记下放粮的数量',
 };
-
 export function mapStagePreview(chapter, state, locationId) {
   const room = chapter?.locations?.find(location => location.id === locationId);
   if (!room) return null;
