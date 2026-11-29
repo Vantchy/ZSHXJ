@@ -3,6 +3,8 @@
  * Strictly orthogonal, segment-aware routing, with stable user-edited paths.
  * This file is independent of the reference platform's implementation.
  */
+import {segmentHitsPhysicalObstacle,pointHitsPhysicalObstacle} from './circuit-geometry.js';
+
 const EPS = 1e-6;
 const norm = x => Math.round(Number(x) * 100) / 100;
 const eq = (a,b) => Math.abs(a-b)<EPS;
@@ -91,10 +93,19 @@ export function crossesRect(a,b,rect){
   if(eq(a.y,b.y))return a.y>y0+EPS&&a.y<y1-EPS&&Math.max(a.x,b.x)>x0+EPS&&Math.min(a.x,b.x)<x1-EPS;
   return true;
 }
-const obstaclesClear=(a,b,rects)=>isStraight(a,b)&&rects.every(r=>!crossesRect(a,b,r));
+const obstacleSegmentClear=(a,b,r)=>r.parts?
+  !segmentHitsPhysicalObstacle(a,b,r,r.clearance??0):!crossesRect(a,b,r);
+const obstaclesClear=(a,b,rects)=>isStraight(a,b)&&rects.every(r=>obstacleSegmentClear(a,b,r));
+const obstaclePointClear=(p,r)=>r.parts?
+  !pointHitsPhysicalObstacle(p,r,r.clearance??0):
+  (p.x<=r.x+EPS||p.x>=r.x+r.w-EPS||p.y<=r.y+EPS||p.y>=r.y+r.h-EPS);
+/** A finished route is checked against the actual drawn symbol geometry. */
+export function pathHitsPhysicalComponents(points,obstacles,clearance=3){
+  return pathHitsObstacles(points,obstacles,clearance);
+} 
 export function pathHitsObstacles(points,rectangles,clearance=8){
   if(!pathIsOrthogonal(points))return true;
-  const rects=rectangles.map(r=>({x:r.x-clearance,y:r.y-clearance,w:r.w+2*clearance,h:r.h+2*clearance}));
+  const rects=expanded(rectangles,clearance);
   return points.slice(1).some((p,i)=>!obstaclesClear(points[i],p,rects));
 }
 
@@ -361,8 +372,8 @@ export function shiftSegment(points,index,delta){
  * visually ambiguous even when the two wires belong to the same electrical net.
  * Independent nets receive a prohibitive coincidence cost.
  */
-function segmentPenalty(a,b,occupied,ownNet){
-  let penalty=0,conflict=0,shared=0;
+function segmentPenalty(a,b,occupied,ownNet,policy={},obstacles=[]){
+  let penalty=0,conflict=0,shared=0,crossings=0;
   const horizontal=eq(a.y,b.y),amin=horizontal?Math.min(a.x,b.x):Math.min(a.y,b.y);
   const amax=horizontal?Math.max(a.x,b.x):Math.max(a.y,b.y);
   for(const segment of occupied){
@@ -378,7 +389,14 @@ function segmentPenalty(a,b,occupied,ownNet){
           penalty+=overlap*(sameNet?3.5:90);
           if(sameNet)shared+=overlap;else conflict+=overlap;
         }
-        else if(distance<12 && !sameNet)penalty+=overlap*9;
+        else if(distance<25){
+          // An almost-coincident lane is hard to distinguish from a shared
+          // conductor. This is only a SOFT aesthetic cost: crossing or a long
+          // detour may still be preferable, and it never changes connectivity.
+          const proximity=(25-distance)/25;
+          penalty+=overlap*proximity*proximity*(sameNet?2.5:4.2);
+          if(!sameNet&&distance<12)penalty+=overlap*5;
+        }
       }
     } else if(!sameNet){
       const h=horizontal?{a,b}:{a:c,b:d};
@@ -386,15 +404,46 @@ function segmentPenalty(a,b,occupied,ownNet){
       const xx=v.a.x,yy=h.a.y;
       if(between(h.a.x,xx,h.b.x)&&between(v.a.y,yy,v.b.y)){
         // A single clear crossing is better than a long coincident run.
-        if(![a,b,c,d].some(p=>eq(p.x,xx)&&eq(p.y,yy)))penalty+=19;
+        const onNewEnd=[a,b].some(p=>eq(p.x,xx)&&eq(p.y,yy));
+        const onExistingEnd=[c,d].some(p=>eq(p.x,xx)&&eq(p.y,yy));
+        // A* grid nodes often sit exactly at an existing conductor. Charging
+        // only segment-interior crossings makes grid-split crossings FREE and
+        // defeats density-based routing. Charge half to either adjacent edge.
+        {
+          crossings++;
+          // Sparse open areas tolerate a clean crossing. In a dense bundle,
+          // the same crossing encourages a route around the outside instead.
+          let crowd=0;
+          if(policy.adaptiveCrossings){
+            for(const other of occupied){
+              const lowX=Math.min(other.a.x,other.b.x)-50,
+                highX=Math.max(other.a.x,other.b.x)+50;
+              const lowY=Math.min(other.a.y,other.b.y)-50,
+                highY=Math.max(other.a.y,other.b.y)+50;
+              if(xx>=lowX&&xx<=highX&&yy>=lowY&&yy<=highY)crowd++;
+            }
+            for(const obstacle of obstacles){
+              if(xx>=obstacle.x-50&&xx<=obstacle.x+obstacle.w+50&&
+                 yy>=obstacle.y-50&&yy<=obstacle.y+obstacle.h+50)crowd+=1.5;
+            }
+          }
+          penalty+=(policy.adaptiveCrossings?6+Math.min(100,crowd*crowd*2.2):19)*
+            (onNewEnd?0.5:1);
+          // A geometrical T-touch to a FOREIGN conductor endpoint looks like
+          // a false electrical join and must not become a free grid shortcut.
+          if(onExistingEnd)penalty+=55;
+        }
       }
     }
   }
-  return {penalty,conflict,shared};
+  return {penalty,conflict,shared,crossings};
 }
-const expanded=(rectangles,clearance)=>rectangles.map(r=>({
-  x:norm(r.x-clearance),y:norm(r.y-clearance),w:norm(r.w+2*clearance),h:norm(r.h+2*clearance)
-}));
+const expanded=(rectangles,clearance)=>rectangles.map(r=>r.parts?
+  {...r,x:r.x-clearance,y:r.y-clearance,w:r.w+2*clearance,h:r.h+2*clearance,
+    clearance:(r.clearance??0)+clearance,
+    // Physical parts retain world coordinates. The padded bbox is for search.
+    physicalBounds:{x:r.x,y:r.y,w:r.w,h:r.h}}:
+  {x:norm(r.x-clearance),y:norm(r.y-clearance),w:norm(r.w+2*clearance),h:norm(r.h+2*clearance)});
 /** Soft congestion cost: prefer corridors with room for later branches.
  * It NEVER changes electrical topology and never overrides collision checks.
  * We use only parallel proximity: a clean perpendicular crossing is legal.
@@ -428,19 +477,73 @@ export function routeCongestion(points,rects=[],occupied=[],net='',clearance=0){
   }
   return penalty;
 }
+/** Aesthetic-only ambiguity between separate wires. Never short circuits.
+ * A corner within ~one grid step of another corner is harder to select and
+ * visually resembles an unintended join; long near-parallel runs have the
+ * same problem. Used to compare otherwise safe candidates only.
+ */
+export function routeClarityPenalty(points,occupied=[],net='',{
+  parallel=true,corners=true,maxGap=25,minRun=18
+}={}){
+  if(!pathIsOrthogonal(points))return Infinity;
+  let penalty=0;
+  if(parallel){
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],h=eq(a.y,b.y),axis=h?'x':'y',fixed=h?'y':'x';
+      const lo=Math.min(a[axis],b[axis]),hi=Math.max(a[axis],b[axis]);
+      for(const wire of occupied){
+        if(h!==eq(wire.a.y,wire.b.y))continue;
+        const gap=Math.abs(a[fixed]-wire.a[fixed]);
+        if(gap<EPS||gap>=maxGap)continue;
+        const overlap=Math.max(0,Math.min(hi,Math.max(wire.a[axis],wire.b[axis]))-
+          Math.max(lo,Math.min(wire.a[axis],wire.b[axis])));
+        if(overlap<minRun)continue;
+        const closeness=(maxGap-gap)/maxGap;
+        penalty+=overlap*closeness*closeness*(wire.net===net?2:3.5);
+      }
+    }
+  }
+  if(corners){
+    const angleMask=new Map(),positions=new Map();
+    const put=(p,bit)=>{
+      const key=`${norm(p.x)}:${norm(p.y)}`;
+      positions.set(key,p);angleMask.set(key,(angleMask.get(key)||0)|bit);
+    };
+    for(const wire of occupied){
+      const bit=eq(wire.a.y,wire.b.y)?1:2;
+      put(wire.a,bit);put(wire.b,bit);
+    }
+    const otherCorners=[...angleMask.keys()].filter(k=>angleMask.get(k)===3).map(k=>positions.get(k));
+    for(let i=1;i<points.length-1;i++){
+      const a=points[i-1],b=points[i],c=points[i+1];
+      if(eq(a.x,c.x)||eq(a.y,c.y))continue;
+      for(const p of otherCorners){
+        const distance=Math.hypot(p.x-b.x,p.y-b.y);
+        if(distance>=1.5&&distance<27){
+          const ratio=(27-distance)/27;
+          penalty+=95*ratio*ratio;
+        }
+      }
+    }
+  }
+  return penalty;
+}
 function score(points,rects,occupied,net,policy={}){
   if(!pathIsOrthogonal(points))return null;
   let total=0,conflict=0,shared=0;
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i];
     if(!obstaclesClear(a,b,rects))return null;
-    const occ=segmentPenalty(a,b,occupied,net);
+    const occ=segmentPenalty(a,b,occupied,net,policy,rects);
     if(policy.forbidForeignOverlap&&occ.conflict>EPS)return null;
     total+=manhattan(a,b)+occ.penalty;
     conflict+=occ.conflict;
     shared+=occ.shared;
   }
   if(policy.preferSparse)total+=routeCongestion(points,rects,occupied,net);
+  // The segment-level A* already sees nearby parallel copper; the full
+  // candidate scorer additionally sees where turns almost coincide.
+  total+=routeClarityPenalty(points,occupied,net,{parallel:false});
   return {cost:total+Math.max(0,points.length-2)*19,conflict,shared};
 }
 const uniq=xs=>[...new Set(xs.filter(Number.isFinite).map(norm))].sort((a,b)=>a-b);
@@ -450,39 +553,87 @@ class Heap {
   pop(){const a=this.a,first=a[0],last=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let j=i*2+1;if(j+1<a.length&&a[j+1].f<a[j].f)j++;if(a[j].f>=last.f)break;a[i]=a[j];i=j;}a[i]=last;}return first;}
   get length(){return this.a.length;}
 }
-function search(start,end,rects,occupied,net,policy={}){
-  const margin=20;
-  const xs=uniq([start.x,end.x,(start.x+end.x)/2,start.x-24,start.x+24,end.x-24,end.x+24,
-    ...rects.flatMap(r=>[r.x,r.x+r.w,r.x-margin,r.x+r.w+margin]),
-    ...occupied.flatMap(s=>[s.a.x,s.b.x,s.a.x-12,s.a.x+12,s.b.x-12,s.b.x+12])]);
-  const ys=uniq([start.y,end.y,(start.y+end.y)/2,start.y-24,start.y+24,end.y-24,end.y+24,
-    ...rects.flatMap(r=>[r.y,r.y+r.h,r.y-margin,r.y+r.h+margin]),
-    ...occupied.flatMap(s=>[s.a.y,s.b.y,s.a.y-12,s.a.y+12,s.b.y-12,s.b.y+12])]);
-  if(xs.length*ys.length>20000)return null;
+/** Sparse visibility grid with progressive search corridors. Large detours are
+ * allowed: a long open perimeter is preferable to a dense knot of crossings.
+ * The existing 20k-cell hard cutoff often returned an unsafe fallback even
+ * when a legal outer corridor existed. We progressively widen the search.
+ */
+function search(start,end,rects,occupied,net,policy={},corridor=360,leadDirections={}){
+  const minX=Math.min(start.x,end.x)-corridor,maxX=Math.max(start.x,end.x)+corridor;
+  const minY=Math.min(start.y,end.y)-corridor,maxY=Math.max(start.y,end.y)+corridor;
+  const near=r=>r.x<=maxX&&r.x+r.w>=minX&&r.y<=maxY&&r.y+r.h>=minY;
+  const shapeRects=rects.filter(near);
+  const nearCopper=occupied.filter(s=>
+    Math.max(s.a.x,s.b.x)>=minX&&Math.min(s.a.x,s.b.x)<=maxX&&
+    Math.max(s.a.y,s.b.y)>=minY&&Math.min(s.a.y,s.b.y)<=maxY);
+  const pad=18;
+  const anchorsX=[start.x,end.x,(start.x+end.x)/2,minX,maxX,start.x-24,start.x+24,end.x-24,end.x+24];
+  const anchorsY=[start.y,end.y,(start.y+end.y)/2,minY,maxY,start.y-24,start.y+24,end.y-24,end.y+24];
+  const obstacleXs=shapeRects.flatMap(r=>[r.x-pad,r.x,r.x+r.w,r.x+r.w+pad,
+    ...(r.guides||[]).map(x=>x-pad),...(r.guides||[]).map(x=>x+pad)]);
+  const obstacleYs=shapeRects.flatMap(r=>[r.y-pad,r.y,r.y+r.h,r.y+r.h+pad,
+    ...(r.yGuides||[]).map(y=>y-pad),...(r.yGuides||[]).map(y=>y+pad)]);
+  const copperXs=nearCopper.flatMap(s=>[s.a.x,s.b.x,s.a.x-12,s.a.x+12,s.b.x-12,s.b.x+12]);
+  const copperYs=nearCopper.flatMap(s=>[s.a.y,s.b.y,s.a.y-12,s.a.y+12,s.b.y-12,s.b.y+12]);
+  const insideX=x=>x>=minX-EPS&&x<=maxX+EPS,insideY=y=>y>=minY-EPS&&y<=maxY+EPS;
+  let xs=uniq([...anchorsX,...obstacleXs,...copperXs].filter(insideX));
+  let ys=uniq([...anchorsY,...obstacleYs,...copperYs].filter(insideY));
+  const maxCells=42000;
+  // Keep all obstacle geometry; thin only the optional copper guide grid.
+  if(xs.length*ys.length>maxCells){
+    xs=uniq([...anchorsX,...obstacleXs].filter(insideX));
+    ys=uniq([...anchorsY,...obstacleYs].filter(insideY));
+  }
+  // For extremely dense canvases, select closest key-coordinate guides.
+  if(xs.length*ys.length>maxCells){
+    const trim=(items,required,max)=>{
+      const keep=new Set(required.map(norm));
+      if(items.length<=max)return items;
+      const step=Math.ceil(items.length/Math.max(1,max-keep.size));
+      items.forEach((v,i)=>{if(i%step===0)keep.add(v);});
+      return uniq([...keep]);
+    };
+    xs=trim(xs,[start.x,end.x,minX,maxX],190);
+    ys=trim(ys,[start.y,end.y,minY,maxY],190);
+  }
+  if(xs.length*ys.length>52000)return null;
   const w=xs.length,h=ys.length,id=(i,j)=>j*w+i,xy=n=>({x:xs[n%w],y:ys[Math.floor(n/w)]});
   const valid=new Uint8Array(w*h);
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
     const p={x:xs[i],y:ys[j]};
-    if(rects.every(r=>p.x<=r.x+EPS||p.x>=r.x+r.w-EPS||p.y<=r.y+EPS||p.y>=r.y+r.h-EPS))valid[id(i,j)]=1;
+    if(shapeRects.every(r=>obstaclePointClear(p,r)))valid[id(i,j)]=1;
   }
   const from=id(xs.indexOf(norm(start.x)),ys.indexOf(norm(start.y)));
   const to=id(xs.indexOf(norm(end.x)),ys.indexOf(norm(end.y)));
   if(!valid[from]||!valid[to])return null;
   const distance=new Map(),parent=new Map(),heap=new Heap();
-  const key=(n,dir)=>n*3+dir;const startKey=key(from,0);
+  const key=(n,dir)=>n*3+dir,startKey=key(from,0);
   distance.set(startKey,0);heap.push({id:from,dir:0,k:startKey,g:0,f:manhattan(start,end)});
   let found=null,steps=0;
-  while(heap.length&&steps++<110000){
+  while(heap.length&&steps++<200000){
     const cur=heap.pop();if(cur.g!==distance.get(cur.k))continue;
     if(cur.id===to){found=cur.k;break;}
     const i=cur.id%w,j=Math.floor(cur.id/w),p=xy(cur.id);
     for(const [di,dj,dir] of [[-1,0,1],[1,0,1],[0,-1,2],[0,1,2]]){
       const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=w||jj>=h)continue;
       const next=id(ii,jj);if(!valid[next])continue;
-      const q=xy(next);if(!obstaclesClear(p,q,rects))continue;
-      const overlap=segmentPenalty(p,q,occupied,net);
+      const q=xy(next);if(!obstaclesClear(p,q,shapeRects))continue;
+      // A* minimizes its path to the end of a terminal stub, but a shorter
+      // arrival FROM the wrong side of that stub would be collapsed into a
+      // forbidden hairpin when the final pin lead is appended. Enforce lead
+      // approach during search, not only after the winning path is selected.
+      const dx=q.x-p.x,dy=q.y-p.y;
+      const against=(move,face)=>face&&
+        (face.x&&move.x*face.x<0&&!move.y ||
+         face.y&&move.y*face.y<0&&!move.x);
+      const withFace=(move,face)=>face&&
+        (face.x&&move.x*face.x>0&&!move.y ||
+         face.y&&move.y*face.y>0&&!move.x);
+      if(cur.id===from&&against({x:dx,y:dy},leadDirections.exit))continue;
+      if(next===to&&withFace({x:dx,y:dy},leadDirections.entry))continue;
+      const overlap=segmentPenalty(p,q,nearCopper,net,policy,shapeRects);
       if(policy.forbidForeignOverlap&&overlap.conflict>EPS)continue;
-      const crowd=policy.preferSparse?routeCongestion([p,q],rects,occupied,net):0;
+      const crowd=policy.preferSparse?routeCongestion([p,q],shapeRects,nearCopper,net):0;
       const g=cur.g+manhattan(p,q)+(cur.dir!==0&&cur.dir!==dir?19:0)+overlap.penalty+crowd;
       const k=key(next,dir);
       if(g>=(distance.get(k)??Infinity)-EPS)continue;
@@ -497,6 +648,22 @@ function search(start,end,rects,occupied,net,policy={}){
 const direction={left:{x:-1,y:0},right:{x:1,y:0},top:{x:0,y:-1},bottom:{x:0,y:1}};
 const inferSide=(a,b)=>Math.abs(a.x-b.x)>=Math.abs(a.y-b.y)?(a.x<=b.x?'right':'left'):(a.y<=b.y?'bottom':'top');
 const opposite={left:'right',right:'left',top:'bottom',bottom:'top'};
+/** True only when both terminal lead-outs face away from their symbols. */
+export function respectsTerminalSides(points,startSide='any',endSide='any'){
+  if(!pathIsOrthogonal(points))return false;
+  const first=points[0],second=points[1],last=points.at(-1),previous=points.at(-2);
+  const exitOk=side=>side==='any'||!side||
+    (side==='right'&&eq(first.y,second.y)&&second.x>first.x+EPS)||
+    (side==='left'&&eq(first.y,second.y)&&second.x<first.x-EPS)||
+    (side==='bottom'&&eq(first.x,second.x)&&second.y>first.y+EPS)||
+    (side==='top'&&eq(first.x,second.x)&&second.y<first.y-EPS);
+  const entryOk=side=>side==='any'||!side||
+    (side==='right'&&eq(last.y,previous.y)&&previous.x>last.x+EPS)||
+    (side==='left'&&eq(last.y,previous.y)&&previous.x<last.x-EPS)||
+    (side==='bottom'&&eq(last.x,previous.x)&&previous.y>last.y+EPS)||
+    (side==='top'&&eq(last.x,previous.x)&&previous.y<last.y-EPS);
+  return exitOk(startSide)&&entryOk(endSide);
+}
 
 /**
  * Route one pair of ports, considering other wires through options.occupied.
@@ -507,8 +674,9 @@ export function routeOrthogonal(start,end,rectangles=[],options={}){
   const clearance=options.clearance??14;
   const stubLength=Math.max(clearance+10,options.stubLength??30);
   const occupied=options.occupied||[],net=options.net??'';
-  const policy={preferSparse:options.preferSparse===true,
-    forbidForeignOverlap:options.forbidForeignOverlap===true};
+  const policy={preferSparse:options.preferSparse!==false,
+    forbidForeignOverlap:options.forbidForeignOverlap!==false,
+    adaptiveCrossings:options.adaptiveCrossings!==false};
   const sideA=start.side==='any'?null:(start.side||inferSide(start,end));
   const sideB=end.side==='any'?null:(end.side||opposite[inferSide(start,end)]);
   const da=sideA?direction[sideA]:null,db=sideB?direction[sideB]:null;
@@ -522,8 +690,6 @@ export function routeOrthogonal(start,end,rectangles=[],options={}){
     ['left','right'].includes(sideB));
   const bothVertical=Boolean(sideA&&sideB&&['top','bottom'].includes(sideA)&&
     ['top','bottom'].includes(sideB));
-  // Equal-length doglegs are common. Prefer the centred bend over a corner
-  // only 24–30 units from a pin. Collision and overlap scoring still decides.
   const candidates=[
     [a,b],
     ...(bothHorizontal?[middleX]:bothVertical?[middleY]:[]),
@@ -532,38 +698,44 @@ export function routeOrthogonal(start,end,rectangles=[],options={}){
     ...(!bothHorizontal?[middleX]:[]),
     ...(!bothVertical?[middleY]:[])
   ];
-  // Compare full visual turn counts, INCLUDING the two obligatory pin stubs.
-  // Otherwise a bend 30 units from an input seems cheaper than an identical
-  // two-bend route through the centre, merely because the stub's turn was
-  // excluded from the local A* score.
   const visualScore=(points,stat)=>stat.cost-
     Math.max(0,points.length-2)*19+
     Math.max(0,compactPath([start,...points,end]).length-2)*19;
-  let best=null,bestScore=Infinity,bestConflict=Infinity,bestShared=Infinity;
-  for(const candidate of candidates){
-    const points=compactPath(candidate),stat=score(points,rects,occupied,net,policy);
-    if(stat&&visualScore(points,stat)<bestScore-EPS){
-      best=points;bestScore=visualScore(points,stat);
-      bestConflict=stat.conflict;bestShared=stat.shared;
+  let best=null,bestScore=Infinity,bestShared=Infinity;
+  const consider=candidate=>{
+    const points=compactPath(candidate);
+    const whole=compactPath([start,...points,end]);
+    if(!pathIsOrthogonal(whole)||
+       !respectsTerminalSides(whole,sideA,sideB)||
+       !obstaclesClear(whole[0],whole[1],rects)||
+       !obstaclesClear(whole.at(-2),whole.at(-1),rects))return;
+    const stat=score(whole,rects,occupied,net,policy);
+    if(!stat)return;
+    const weighted=stat.cost;
+    if(weighted<bestScore-EPS){best=whole;bestScore=weighted;bestShared=stat.shared;}
+  };
+  for(const candidate of candidates)consider(candidate);
+  // A safe route ALWAYS wins over a short unsafe fallback. For complex
+  // layouts progressively look farther outside the component cluster.
+  const clutter=best?routeClarityPenalty(best,occupied,net):0;
+  const isDenseDetourWorthChecking=occupied.length>=4&&
+    bestScore>manhattan(start,end)+Math.max(70,manhattan(start,end)*0.24);
+  const isAmbiguousNearParallel=occupied.length>0&&clutter>125;
+  if(!best||bestShared>28||options.forceSearch||
+     isDenseDetourWorthChecking||isAmbiguousNearParallel){
+    const distance=manhattan(a,b);
+    const corridors=[120,280,550,1000,1800,3000];
+    for(const corridor of corridors){
+      const found=search(a,b,rects,occupied,net,policy,corridor,{exit:da,entry:db});
+      if(found)consider(found);
+      if(best&&corridor>=Math.min(550,Math.max(160,distance/3)))break;
     }
   }
-  // The ordinary candidates may be collision-free yet reuse another wire for
-  // a long distance. Try a grid detour then, not only on a different-net clash.
-  if(best===null||bestConflict>EPS||bestShared>32||options.forceSearch===true){
-    const found=search(a,b,rects,occupied,net,policy);
-    if(found){const stat=score(found,rects,occupied,net,policy);
-      if(stat&&visualScore(found,stat)<bestScore-EPS){
-        best=found;bestScore=visualScore(found,stat);
-        bestConflict=stat.conflict;bestShared=stat.shared;
-      }
-    }
-  }
-  const avoided=best!==null;
-  if(!best)best=[a,{x:a.x,y:b.y},b];
-  const points=compactPath([start,...best,end]);
-  // Endpoint stubs can never be treated as independent electrical branches.
-  const overlaps=points.slice(1).reduce((sum,p,i)=>sum+segmentPenalty(points[i],p,occupied,net).conflict,0);
-  return {points,path:pointsToPath(points),avoided,overlaps};
+  // Never export an unsafe fallback as a real, committable wire.
+  if(!best)return {points:[],path:'',avoided:false,overlaps:0,reason:'no-clear-route'};
+  const overlaps=best.slice(1).reduce((sum,p,i)=>
+    sum+segmentPenalty(best[i],p,occupied,net).conflict,0);
+  return {points:best,path:pointsToPath(best),avoided:true,overlaps};
 }
 /** Serialize a rendered route as occupied orthogonal segments for subsequent nets. */
 export function occupiedSegments(points,net){
@@ -632,6 +804,168 @@ export function junctionReanchorCandidates(outward,newJunction,{maxAnchors=7,max
     }
   }
   return results;
+}
+
+/**
+ * A junction is a FORK in a copper tree, not three independent route requests.
+ * Identify the pair of incident legs that leave a node in opposite directions
+ * and treat them as one uninterrupted trunk.  Moving the fork then SPLITS this
+ * trunk at the new location, rather than keeping an electrical detour via the
+ * abandoned dot (which creates the confusing rectangular loops).
+ *
+ * All supplied paths must be oriented from the OLD dot to their far terminals.
+ * The caller checks real obstacles / topology and may reject a candidate.
+ * No implicit electrical connections are made by this pure geometry helper.
+ */
+const forkDirection=points=>{
+  if(!pathIsOrthogonal(points))return null;
+  const at=points[0];
+  for(const p of points.slice(1)){
+    const dx=p.x-at.x,dy=p.y-at.y;
+    if(Math.abs(dx)+Math.abs(dy)>EPS)
+      return Math.abs(dx)>EPS?{axis:'h',sign:Math.sign(dx)}:
+        {axis:'v',sign:Math.sign(dy)};
+  }
+  return null;
+};
+export function junctionForkTrunks(outwardPaths,oldDot,desired,{
+  snapDistance=16,shoulder=34,preferredPair=null
+}={}){
+  if(!Array.isArray(outwardPaths)||outwardPaths.length<3||
+     !outwardPaths.every(p=>pathIsOrthogonal(p)&&pointEq(p[0],oldDot)))return [];
+  const dirs=outwardPaths.map(forkDirection),results=[];
+  const wanted=copyPoint(desired);
+  for(let i=0;i<outwardPaths.length;i++)for(let j=i+1;j<outwardPaths.length;j++){
+    const a=dirs[i],b=dirs[j];
+    if(!a||!b||a.axis!==b.axis||a.sign!==-b.sign)continue;
+    // During one pointer gesture, the main conductor is selected ONCE from
+    // the pointer-down snapshot. No intermediate preview may reclassify it.
+    if(preferredPair&&!(preferredPair[0]===i&&preferredPair[1]===j))continue;
+    // Running from the opposite end of leg i, across the old node and out j.
+    const oldTrunk=compactPath([...outwardPaths[i].slice().reverse(),
+      ...outwardPaths[j].slice(1)]);
+    if(!pathIsOrthogonal(oldTrunk))continue;
+    const dotOnTrunk=projectToPath(oldDot,oldTrunk);
+    if(!dotOnTrunk||dotOnTrunk.distance>EPS)continue;
+    const alternatives=[];
+    const consider=(base,segmentAtDot,repaired=false)=>{
+      const projection=projectToPath(wanted,base);
+      if(!projection)return;
+      if(projection.distance<=snapDistance){
+        // Keeping the trunk unchanged always outranks a small free shift.
+        alternatives.push({point:projection.point,trunk:base,
+          kind:repaired?'restore-trunk':'slide-trunk',deviation:projection.distance});
+      }
+      if(projection.distance<=EPS)return;
+      // A previously moved fork may have created a short U-shaped dogleg.
+      // On a later drag the old dot can lie OUTSIDE the new desired segment.
+      // If the dogleg was flattened (below), the nearest recovered segment
+      // becomes our new trunk baseline rather than tracing the old rectangle.
+      const at=segmentAtDot??projection.index,u=base[at],v=base[at+1];
+      if(!u||!v)return;
+      const horizontal=eq(u.y,v.y),axis=horizontal?'x':'y';
+      const forward=Math.sign(v[axis]-u[axis]);
+      const range=Math.abs(v[axis]-u[axis]);
+      const progress=(wanted[axis]-u[axis])*forward;
+      if(!(range>28&&progress>10&&progress<range-10))return;
+      const perpendicular=horizontal?Math.abs(wanted.y-u.y):Math.abs(wanted.x-u.x);
+      const spread=Math.max(shoulder,Math.min(124,perpendicular*0.72));
+      const distance=Math.min(spread,Math.max(8,progress-4),
+        Math.max(8,range-progress-4));
+      if(distance<8)return;
+      const first=horizontal?
+        {x:norm(wanted.x-forward*distance),y:u.y}:
+        {x:u.x,y:norm(wanted.y-forward*distance)};
+      const last=horizontal?
+        {x:norm(wanted.x+forward*distance),y:u.y}:
+        {x:u.x,y:norm(wanted.y+forward*distance)};
+      const up=horizontal?{x:first.x,y:wanted.y}:{x:wanted.x,y:first.y};
+      const down=horizontal?{x:last.x,y:wanted.y}:{x:wanted.x,y:last.y};
+      const trunk=compactPath([...base.slice(0,at+1),first,up,wanted,
+        down,last,...base.slice(at+1)]);
+      if(pathIsOrthogonal(trunk)&&projectToPath(wanted,trunk)?.distance<=EPS)
+        alternatives.push({point:wanted,trunk,
+          kind:repaired?'relocate-short-bump':'bend-trunk',deviation:0});
+    };
+    consider(oldTrunk,dotOnTrunk.index);
+    // Only recover a *short* rectangular dogleg whose lifted middle already
+    // contains the OLD junction. This is the shape our free-move method makes.
+    // The caller checks that replacing it with direct copper hits no symbol.
+    // Remote user-authored elbows and long detours are NEVER collapsed here.
+    for(let k=0;k<oldTrunk.length-3;k++){
+      const [u,v,w,z]=oldTrunk.slice(k,k+4);
+      const horizontal=eq(v.y,w.y);
+      const isDogleg=horizontal?
+        eq(u.x,v.x)&&eq(w.x,z.x)&&eq(u.y,z.y)&&!eq(u.y,v.y):
+        eq(u.y,v.y)&&eq(w.y,z.y)&&eq(u.x,z.x)&&!eq(u.x,v.x);
+      if(!isDogleg||manhattan(v,w)>160||
+         projectToPath(oldDot,[v,w])?.distance>EPS)continue;
+      const repaired=compactPath([...oldTrunk.slice(0,k),u,z,...oldTrunk.slice(k+4)]);
+      if(pathIsOrthogonal(repaired))consider(repaired,null,true);
+    }
+    // Prefer keeping the longest substantial trunk intact if multiple pairs
+    // of a four-way junction qualify. The old join cannot survive as a kink.
+    for(const alt of alternatives){
+      const split=splitPathAt(alt.trunk,alt.point,9);
+      if(!split)continue;
+      const paths=new Map([
+        [i,compactPath(split.before.slice().reverse())],
+        [j,compactPath(split.after)]
+      ]);
+      if(paths.size!==2||![...paths.values()].every(pathIsOrthogonal))continue;
+      results.push({...alt,paths,pair:[i,j],axis:a.axis,
+        originalLength:pathLength(oldTrunk),length:pathLength(alt.trunk)});
+    }
+  }
+  return results.sort((a,b)=>a.deviation-b.deviation||
+    b.originalLength-a.originalLength||a.length-b.length);
+}
+/**
+ * Keep a side branch attached to the NEW fork, preserving its far-end bends.
+ * The first exit must be perpendicular to the selected trunk.  Returning
+ * multiple local alternatives allows the caller to enforce physical safety
+ * without having to re-route all legs independently.
+ */
+export function junctionForkBranches(outward,newDot,axis,{maxAnchors=6}={}){
+  if(!pathIsOrthogonal(outward))return [];
+  const at=copyPoint(newDot),old=outward[0],result=[],seen=new Set();
+  const add=(points,k,kind)=>{
+    const path=compactPath(points);
+    if(!pathIsOrthogonal(path)||!pointEq(path[0],at)||
+       !pointEq(path.at(-1),outward.at(-1)))return;
+    const dir=forkDirection(path);
+    if(!dir||dir.axis===axis)return;
+    const signature=JSON.stringify(path);
+    if(seen.has(signature))return;
+    seen.add(signature);
+    const oldKink=path.slice(1,-1).some(p=>pointEq(p,old));
+    const length=pathLength(path),bends=Math.max(0,path.length-2);
+    // A bend through the old junction is usually an accidental rectangular
+    // detour.  Prefer to MOVE the first real elbow instead.
+    const copper=occupiedSegments(outward,'original');
+    const retained=collinearOverlap(path,copper);
+    const changed=length+pathLength(outward)-2*retained;
+    result.push({points:path,kind,anchorIndex:k,
+      score:changed*1.2+length*0.16+bends*24+(oldKink?320:0)});
+  };
+  const max=Math.min(outward.length-1,maxAnchors);
+  for(let k=1;k<=max;k++){
+    const p=outward[k];
+    // Directly extend the stem from the new dot to the k-th original point,
+    // using a first stroke perpendicular to the main trunk.
+    const elbow=axis==='h'?{x:at.x,y:p.y}:{x:p.x,y:at.y};
+    add([at,elbow,...outward.slice(k)],k,'move-branch-elbow');
+    if(k>1){
+      const p0=outward[k-1];
+      const projected=projectToPath(at,[p0,p]);
+      if(projected){
+        const snap=projected.point;
+        const elbow2=axis==='h'?{x:at.x,y:snap.y}:{x:snap.x,y:at.y};
+        add([at,elbow2,snap,...outward.slice(k)],k,'splice-branch');
+      }
+    }
+  }
+  return result.sort((a,b)=>a.score-b.score).slice(0,12);
 }
 
 /** Length of collinear overlap with unrelated electrical nets. */
