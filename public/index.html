@@ -15,11 +15,99 @@
   <!-- Shared typography, topbar alignment and color-only hover policy. -->
   <link rel="stylesheet" href="/ui-unified.css">
   <!-- First-chapter map, dialogue and teaching-board polish. -->
-  <link rel="stylesheet" href="/chapter-one-ui-fixes.css?v=7">
+  <link rel="stylesheet" href="/chapter-one-ui-fixes.css?v=8">
   <link rel="stylesheet" href="/official-components.css?v=1">
+  <link rel="stylesheet" href="/story-visual-feel.css?v=15">
 </head>
 <body>
   <div id="app"></div>
+  <svg class="jade-cursor-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <linearGradient id="jade-bronze" x1="0" y1="0" x2=".9" y2="1">
+        <stop stop-color="#f1dec1"/><stop offset=".23" stop-color="#c49b63"/><stop offset=".48" stop-color="#795738"/><stop offset=".64" stop-color="#3f2c22"/><stop offset=".8" stop-color="#926946"/><stop offset="1" stop-color="#bc8b58"/>
+      </linearGradient>
+      <linearGradient id="jade-stone-light" x1=".1" y1=".05" x2=".9" y2="1">
+        <stop stop-color="#fff6d9" stop-opacity=".66"/><stop offset=".27" stop-color="#fff6da" stop-opacity=".08"/><stop offset=".65" stop-color="#080b1a" stop-opacity=".12"/><stop offset="1" stop-color="#080a14" stop-opacity=".66"/>
+      </linearGradient>
+      <linearGradient id="jade-agate" x1="0" y1="0" x2=".86" y2="1">
+        <stop stop-color="#d4edec"/><stop offset=".27" stop-color="#6991a5"/><stop offset=".55" stop-color="#315572"/><stop offset="1" stop-color="#12263d"/>
+      </linearGradient>
+      <linearGradient id="jade-quartz" x1="0" y1="0" x2=".86" y2="1">
+        <stop stop-color="#eee0eb"/><stop offset=".28" stop-color="#a185a3"/><stop offset=".61" stop-color="#645073"/><stop offset="1" stop-color="#2b223f"/>
+      </linearGradient>
+      <linearGradient id="jade-sheen">
+        <stop stop-color="#fff5d3" stop-opacity="0"/><stop offset=".53" stop-color="#fff5d3" stop-opacity=".9"/><stop offset="1" stop-color="#fff5d3" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="jade-cinnabar" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#e4a78b"/><stop offset=".34" stop-color="#aa5848"/><stop offset="1" stop-color="#622a26"/>
+      </linearGradient>
+      <path id="jade-blade-outline" d="M7 7Q21 10 39 23L49 32Q42 36 34 36L24 44Q18 31 7 7Z"/>
+      <path id="jade-stone-outline" d="M10 9Q23 15 37 25L44 31 31 33 24 40Z"/>
+      <clipPath id="jade-stone-clip"><use href="#jade-stone-outline"/></clipPath>
+      <g id="jade-edge-light"><path d="M9 8Q22 12 38 24L47 31" fill="none" stroke="#fff3ce" stroke-linecap="round" stroke-width="1.65"/><path d="M10 11 23.8 41.5 29 37.4" fill="none" stroke="#d5c9ab" stroke-width="1.4"/></g>
+      <symbol id="jade-talk" viewBox="0 0 24 24"><path d="M3 5h18v11H11l-5 4v-4H3Z M7 10.5h10"/></symbol>
+      <symbol id="jade-place" viewBox="0 0 24 24"><path d="m12 2 8 9-8 11-8-11Z M12 8l3 3-3 4-3-4Z"/></symbol>
+      <symbol id="jade-gear" viewBox="0 0 24 24"><path d="M9 3h6v4l3 2h3v6h-3l-3 2v4H9v-4l-3-2H3V9h3l3-2Z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="jade-lock" viewBox="0 0 24 24"><path d="M6 10h12v11H6Z M8 10V7a4 4 0 0 1 8 0v3m-4 5v3"/></symbol>
+      <symbol id="jade-seal" viewBox="0 0 24 24"><path d="m12 2 10 10-10 10L2 12Z M7 12l5-5 5 5-5 5Z M12 3v4m0 10v4"/></symbol>
+    </defs>
+  </svg>
+  <template id="cursor-template">
+    <svg class="cursor-svg" viewBox="0 0 72 72" aria-hidden="true">
+      <g class="heel">
+        <path d="M28 34 40 28 45 34 42 41 49 48Q50.5 50 48 52L42 56Q40 57 38 55L30 46 26 45Z" fill="url(#jade-bronze)" stroke="#191513" stroke-width="2.8" stroke-linejoin="round"/>
+        <path d="m33 43 5-4 5 6-4 4-3-4 2-2m3 9 4-3" fill="none" stroke="#271c19" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="m39 54 3 .1 6-4" stroke="#ffe1a4" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+      </g>
+      <g class="fittings">
+        <g class="fitting fitting-top">
+          <path d="M31 25Q42 21 50 25L55 31 50 34 46 30 37 31Z" fill="url(#jade-bronze)" stroke="#191513" stroke-width="2.6" stroke-linejoin="round"/>
+          <path d="M40 24.5Q46 24 50 27l3 3" stroke="#f2d9a3" stroke-width="1.35" fill="none"/>
+        </g>
+        <g class="fitting fitting-bottom">
+          <path d="M22 34 31 34 33 45 37 48 34 54 28 51Q24 48 22 34Z" fill="url(#jade-bronze)" stroke="#191513" stroke-width="2.6" stroke-linejoin="round"/>
+          <path d="M24.5 38.5Q26 46 31 50" stroke="#ecc58b" stroke-width="1.25" fill="none"/>
+        </g>
+      </g>
+      <g class="blade">
+        <use href="#jade-blade-outline" fill="url(#jade-bronze)" stroke="#141311" stroke-width="3" stroke-linejoin="round"/>
+        <use class="stone-fill" href="#jade-stone-outline" fill="url(#jade-agate)"/>
+        <g clip-path="url(#jade-stone-clip)">
+          <g class="mineral">
+            <path class="agate-grain" d="M9 13Q23 30 46 25M11 18Q25 34 46 29M13 23Q30 38 45 35" stroke="#8fbbc7" stroke-opacity=".62" stroke-width="2.4" fill="none"/>
+            <path class="quartz-grain" d="M11 10 27 22 44 31 28 30 24 40 21 26Z" fill="#ddc4e3" opacity=".56"/>
+            <image class="mineral-image" y="-9" width="88" height="68" preserveAspectRatio="none"/>
+          </g>
+          <use href="#jade-stone-outline" fill="url(#jade-stone-light)" opacity=".7"/>
+          <path class="glint" d="M-14 4H3L31 43H14Z" fill="url(#jade-sheen)"/>
+        </g>
+        <path d="M10 9 27 27 44 31 31 33 24 40 27 27Z" fill="#eaf5f0" fill-opacity=".13"/>
+        <use href="#jade-stone-outline" stroke="#2a241f" stroke-width=".85" fill="none"/>
+        <use class="rim-light" href="#jade-edge-light"/>
+      </g>
+      <g class="tang">
+        <path d="m29 35 8-5 5 4-6 6-6 2-3-4Z" fill="url(#jade-bronze)" stroke="#211813" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="m29 37 5-3 2 2-4 2-1-1m4-3 2-1 2 1" fill="none" stroke="#2f211b" stroke-width="1.25" stroke-linecap="round"/>
+      </g>
+      <g class="intent">
+        <path d="M48 35 61 48 48 61 35 48Z" fill="url(#jade-bronze)" stroke="#191513" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="m48 39 9 9-9 9-9-9Z" fill="#223438" stroke="#d7bc8b" stroke-width="1.1"/>
+        <use class="intent-mark" href="#jade-place" x="41.3" y="41.3" width="13.4" height="13.4"/>
+      </g>
+      <g class="capture-ring">
+        <path d="M42 40Q53 36 57 46T49 59Q41 59 39 53" fill="none" stroke="#1a1714" stroke-width="6" stroke-linecap="round"/>
+        <path d="M42 40Q53 36 57 46T49 59Q41 59 39 53" fill="none" stroke="#dcb989" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="m44 48 5-5 5 5-5 5Z" fill="#6a9c99" stroke="#161f20" stroke-width="1.8"/>
+      </g>
+      <g class="seal-band">
+        <path d="M17 28 37 19 48 26 25 38Z" fill="url(#jade-cinnabar)" stroke="#231918" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="m22 29 15-7 4 3-8 4-2-2-4 2 2 2-4 2" fill="none" stroke="#f0c7a6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g class="edge-echo" fill="none" stroke="#ffdf9e" stroke-width="1.6" stroke-linecap="round">
+        <path d="M12 7Q23 9 39 20 M38 55l5 3 7-5"/>
+      </g>
+    </svg>
+  </template>
   <!-- Install the adapter before the app mounts its circuit editor. -->
   <script defer src="/circuit-desktop.js?v=2"></script>
   <script defer src="/circuit-level-intro.js?v=1"></script>
@@ -32,6 +120,6 @@
   <!-- NPC portrait adapter, also driven by the paragraph player. -->
   <script defer src="/npc-dialogue-characters.js?v=2"></script>
   <script defer src="/npc-dialogue-display.js?v=dialogue-integrated-5"></script>
-  <script type="module" src="/app.js?v=mao-20261124-v3"></script>
+  <script type="module" src="/app.js?v=story-visual-integration-16"></script>
 </body>
 </html>

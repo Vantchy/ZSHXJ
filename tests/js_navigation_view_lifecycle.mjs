@@ -206,6 +206,7 @@ assert.equal(roomSaveCount,1,'Room save still works after failed level GET');
 // A repeated attempt through the *actual room callback* succeeds.
 getLevel=()=>Promise.resolve({level:{title:'译码'}});
 const mountsBeforeRetry=editorMounts.length;
+ctx.cloudDescend=async callback=>callback();
 await recoveredRoom.onGoToLevel('ch1_binary_decoder',{});
 assert.equal(editorMounts.length,mountsBeforeRetry+1);
 assert.notEqual(ctx.viewGeneration,liveView,'Successful mount retires old room');
@@ -218,7 +219,6 @@ getLevel=async()=>{throw new Error('HTTP 503');};
 await assert.rejects(ctx.enterLevel('ch1','ch1_binary_decoder'), /HTTP 503/);
 assert.equal(ctx.viewGeneration,viewBeforeFailure);
 let exited=0;
-ctx.cloudDescend=async callback=>callback();
 ctx.showChapterMap=()=>{exited++;ctx.page('章节地图','chapter');};
 await exitRoom.onExit();
 assert.equal(exited,1,'Room can still exit after failed GET');

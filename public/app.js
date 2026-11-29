@@ -1,13 +1,15 @@
 /* ZSHXJ QUEST NAVIGATION V2 */
 /* 学生游戏入口：身份认证、章节导航、进度保存与个人成绩。 */
-import { cloudDescend } from "./transition.js?v=chapter-ui-4";
+import { cloudDescend, primeSceneArt } from "./transition.js?v=glide-2";
+import { mountStoryFeel } from "./story-feel.js";
 import {
   api, hasToken, setToken, clearToken, getAuthSnapshot, isAuthSnapshotCurrent,
   downloadCsv, asBase64,
 } from "./api.js";
-import { createRoom } from "./room.js?v=chapter-ui-7";
-import { createPannableMap } from "./map-viewport.js";
-import { mountActiveStoryLocators } from "./story-location-marker.js";
+import { createRoom } from "./room.js?v=chapter-ui-7-c038-3";
+import { createPannableMap } from "./map-viewport.js?v=cinnabar-caption-clearance";
+import { mountActiveStoryLocators } from "./story-location-marker.js?v=cinnabar";
+import { mapStagePreview } from "./map-stage-preview.js";
 import { getChapterOneRegion } from "./chapter-one-region-maps.js";
 import { resolveMengjinStageLocation, resolveMengjinDefaultLocation } from "./mengjin-stage-route.js";
 import {enterRoomLocation, captureRoomLocationPosition} from "./room-location-position.js";
@@ -30,6 +32,7 @@ import { mergeRevisionedProgress, StaleOperationError } from "./progress-read-gu
 import { renderAdmin, renderTeacher } from "./management.js";
 import { alertDialog, confirmDialog } from "./dialog.js";
 const root = document.getElementById("app");
+const storyFeel = mountStoryFeel(root);
 // Shared UI requests keep the existing app router and callbacks.
 window.addEventListener("zshxj:ui-home-request", () => showHome());
 window.addEventListener("zshxj:ui-settings-request", () => showSettings());
@@ -434,7 +437,20 @@ function showPlaceholder(title) {
   page(title, "placeholder"); el("p", "待开发", root); button("返回主界面", root, showHome);
 }
 function showSettings() {
-  page("设置", "settings"); el("p", "设置选项暂未开放。", root); button("返回主界面", root, showHome);
+  page("设置", "settings");
+  const panel = el("section", undefined, root);
+  panel.className = "story-feel-settings";
+  for (const [label, read, update] of [
+    ["玉锋光标", storyFeel.cursorEnabled, storyFeel.setCursor],
+    ["环境声与互动音效", storyFeel.soundEnabled, storyFeel.setSound],
+  ]) {
+    const option = button(label, panel, () => {
+      update(!read());
+      option.setAttribute("aria-pressed", String(read()));
+    });
+    option.setAttribute("aria-pressed", String(read()));
+  }
+  button("返回主界面", root, showHome);
 }
 /* Map landmarks are image-relative points. 0..1 coordinates keep city
    buttons attached to the actual artwork at every zoom and viewport size. */
@@ -457,7 +473,7 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   brand.className = 'room-brand';
   mountNavigationPath(topbar, type, (destination) => {
     if (destination === 'world') cloudDescend(showMap, {
-      enter: {el: () => document.querySelector('.map-camera-scene'), from: 0.94},
+      enter: {el: () => document.querySelector('.map-camera-scene')},
     });
   }, {chapterLabel:regionName?.replace(/（.*）$/, '') || '小地图'});
   const wallet = el('strong', undefined, topbar);
@@ -611,7 +627,7 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
       closeMapTaskPanel();
       await cloudDescend(()=>showRoom(hudChapter.id,location.id),{
         exit:{el:()=>document.querySelector('.map-camera-scene'),to:1.20},
-        enter:{el:()=>document.querySelector('.room-stage'),from:.98,hold:.28},
+        enter:{el:()=>document.querySelector('.room-stage')},
       });
     });
     go.className='room-quest-go';go.disabled=!accessible;
@@ -624,13 +640,23 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   }
 
   const markerList = Array.isArray(markers) ? markers : (marker ? [marker] : []);
-  mapDispose = createPannableMap({
+  const camera = createPannableMap({
     host: root, imageUrl: source, width, height, alt: label,
-    focus, markers: markerList, contentBounds,
-  }).dispose;
-  // The locator is a REAL image in the same panning coordinate space as the
-  // map markers. Do not use ::before or alter the absolute-positioned buttons.
+    focus, markers: markerList, contentBounds, terrainHighlights: true,
+  });
+  mapDispose = camera.dispose;
   mountActiveStoryLocators(root, markerList);
+  const currentMarker = markerList.find(item => item.currentLocator);
+  if (currentMarker) {
+    primeSceneArt(currentMarker.previewArt);
+    const activeLocation = hudChapter?.locations?.find(item =>
+      item.id === resolveMengjinDefaultLocation(hudState));
+    const control = button('定位当前关卡', mapTaskBody, () => camera.focusMarker(currentMarker.id));
+    control.className = 'room-map-taskbar-locate';
+    control.title = '将地图镜头移到当前关卡';
+    control.setAttribute('aria-label', `定位当前关卡：${activeLocation?.roomTitle ||
+      activeLocation?.name || currentMarker.label}`);
+  }
 }
 
 function regionIdForChapterOneLocation(locationId) {
@@ -671,42 +697,61 @@ function activeSpotIdForRegion(regionId, locationId) {
   return 'mengjin-river-gate';
 }
 function showMap() {
-  const worldMarkers = WORLD_MAP_SITES.map((site) => ({
-    ...site,
-    visual: 'circle-label',
-    className: 'scene-gate--world-location',
-    ariaLabel: `地点：${site.label}`,
-    onActivate: (trigger) => {
-      const region = getChapterOneRegion(site.id);
-      if (region) {
-        // Only ten authored first-chapter regions have map assets. Displaying a
-        // region does not claim that its story hotspots have been published.
-        cloudDescend(() => showChapterMap('ch1', region.id), {
-          exit: {el: () => document.querySelector('.map-camera-scene'),
-            origin: worldMapTransformOrigin(site), to: 1.42},
-          fade: () => [...document.querySelectorAll('.scene-gate')],
-          // Region images are the user's exact, unextended artwork. Do not
-          // scale them below cover during arrival or expose an empty border.
-          enter: {el: () => document.querySelector('.map-camera-scene'), from: 1},
-        });
-        return;
+  const currentRegion = activeChapterOneRegionId();
+  const chapter = chapters.find(item => item.id === 'ch1');
+  const state = chapterState('ch1');
+  const worldMarkers = WORLD_MAP_SITES.map(site => {
+    const region = getChapterOneRegion(site.id);
+    let preview = null;
+    if (region?.hotspots?.length) {
+      if (site.id === currentRegion) {
+        preview = mapStagePreview(chapter, state, resolveMengjinDefaultLocation(state));
+      } else {
+        const stages = region.hotspots.map(spot =>
+          mapStagePreview(chapter, state, resolveMengjinStageLocation(chapter, state, spot))).filter(Boolean);
+        preview = stages.find(stage => !stage.locked) || stages[0];
       }
-      // An unfinished location never remains selected after click/tap.
-      // On desktop, suppress :hover until the pointer leaves the button,
-      // then restore normal hover. On touch, :active ends on release.
-      if (trigger && !trigger.classList.contains('is-hover-suppressed')) {
-        trigger.classList.add('is-hover-suppressed');
-        const restoreHover = () => {
-          trigger.classList.remove('is-hover-suppressed');
-          trigger.removeEventListener('pointerleave', restoreHover);
-          trigger.removeEventListener('focus', restoreHover);
-        };
-        trigger.addEventListener('pointerleave', restoreHover);
-        trigger.addEventListener('focus', restoreHover);
-      }
-      trigger?.blur?.();
-    },
-  }));
+    }
+    return {
+      ...site,
+      visual: 'circle-label',
+      className: 'scene-gate--world-location',
+      currentLocator: site.id === currentRegion,
+      cursorUnavailable: !region,
+      preview,
+      previewArt: region?.imageUrl,
+      onPreview: () => primeSceneArt(region?.imageUrl),
+      ariaLabel: `地点：${site.label}`,
+      onActivate: (trigger) => {
+        if (region) {
+          primeSceneArt(region.imageUrl);
+          // Only ten authored first-chapter regions have map assets. Displaying a
+          // region does not claim that its story hotspots have been published.
+          cloudDescend(() => showChapterMap('ch1', region.id), {
+            exit: {el: () => document.querySelector('.map-camera-scene'),
+              origin: worldMapTransformOrigin(site), to: 1.42},
+            fade: () => [...document.querySelectorAll('.scene-gate')],
+            enter: {el: () => document.querySelector('.map-camera-scene')},
+          });
+          return;
+        }
+        // An unfinished location never remains selected after click/tap.
+        // On desktop, suppress :hover until the pointer leaves the button,
+        // then restore normal hover. On touch, :active ends on release.
+        if (trigger && !trigger.classList.contains('is-hover-suppressed')) {
+          trigger.classList.add('is-hover-suppressed');
+          const restoreHover = () => {
+            trigger.classList.remove('is-hover-suppressed');
+            trigger.removeEventListener('pointerleave', restoreHover);
+            trigger.removeEventListener('focus', restoreHover);
+          };
+          trigger.addEventListener('pointerleave', restoreHover);
+          trigger.addEventListener('focus', restoreHover);
+        }
+        trigger?.blur?.();
+      },
+    };
+  });
   mountMapScene({
     type: 'world', source: '/assets/scenes/world-map-grand.png',
     width: WORLD_MAP_IMAGE_SIZE.width, height: WORLD_MAP_IMAGE_SIZE.height,
@@ -739,45 +784,51 @@ function showChapterMap(chapterId, regionId = 'mengjin') {
     const session = getAuthSnapshot();
     const mapView = viewGeneration;
     try {
-      await progressQueue.whenIdle(chapterId, session);
-      if (!stillOnView(mapView, session)) return;
-      let current = requireChapter(chapterId);
-      let locationId = resolveMengjinStageLocation(current, chapterState(chapterId), spot);
-      let destination = current.locations?.find(item => item.id === locationId);
-      if (!destination) {
-        // Keep the V12.1 route-recovery behavior after a new Python checkout:
-        // refresh deployed chapter data instead of silently swallowing clicks.
-        await loadGame();
+      await cloudDescend(async () => {
+        await progressQueue.whenIdle(chapterId, session);
         if (!stillOnView(mapView, session)) return;
-        current = requireChapter(chapterId);
-        locationId = resolveMengjinStageLocation(current, chapterState(chapterId), spot);
-        destination = current.locations?.find(item => item.id === locationId);
-      }
-      if (!stillOnView(mapView, session)) return;
-      if (!current.canEnter || !current.implemented) {
-        throw new Error('请使用学生账号进入已开放的第一章。');
-      }
-      if (!destination) {
-        throw new Error(`孟津场景「${locationId}」不在当前 Python 服务返回的章节列表中。`
-          + '新版前端与旧版章节定义不一致；请确认将覆盖包根目录的 chapters.py 覆盖到'
-          + '正在运行的 server.py 所在目录，并彻底停止旧服务、从该目录重启。'
-          + '此次进入已取消，不会跳到旧测试房间。');
-      }
-      if (destination.entryPrerequisites?.length &&
-          !questPrerequisitesSatisfied(current, chapterState(chapterId),
-            {id:'map-destination', prerequisites:destination.entryPrerequisites})) {
-        throw new Error('尚未完成进入此场景所需的前置任务。');
-      }
-      await cloudDescend(() => showRoom(chapterId, destination.id), {
+        let current = requireChapter(chapterId);
+        let locationId = resolveMengjinStageLocation(current, chapterState(chapterId), spot);
+        let destination = current.locations?.find(item => item.id === locationId);
+        if (!destination) {
+          // Recover the deployed chapter data rather than silently swallowing a click.
+          await loadGame();
+          if (!stillOnView(mapView, session)) return;
+          current = requireChapter(chapterId);
+          locationId = resolveMengjinStageLocation(current, chapterState(chapterId), spot);
+          destination = current.locations?.find(item => item.id === locationId);
+        }
+        if (!current.canEnter || !current.implemented) {
+          throw new Error('请使用学生账号进入已开放的第一章。');
+        }
+        if (!destination) {
+          throw new Error(`孟津场景「${locationId}」不在当前 Python 服务返回的章节列表中。`
+            + '新版前端与旧版章节定义不一致；请确认将覆盖包根目录的 chapters.py 覆盖到'
+            + '正在运行的 server.py 所在目录，并彻底停止旧服务、从该目录重启。'
+            + '此次进入已取消，不会跳到旧测试房间。');
+        }
+        if (destination.entryPrerequisites?.length &&
+            !questPrerequisitesSatisfied(current, chapterState(chapterId),
+              {id:'map-destination', prerequisites:destination.entryPrerequisites})) {
+          throw new Error('尚未完成进入此场景所需的前置任务。');
+        }
+        primeSceneArt(destination.background);
+        return showRoom(chapterId, destination.id);
+      }, {
         exit: {el: () => document.querySelector('.map-camera-scene'),
                origin:`${spot.x * 100}% ${spot.y * 100}%`, to:1.42},
         fade: () => [...document.querySelectorAll('.scene-gate')],
-        enter: {el: () => document.querySelector('.room-stage'), from:.95, hold:.35},
+        enter: {el: () => document.querySelector('.room-stage')},
       });
     } finally { openingSpot = false; }
   }
+  const activeRegion = activeChapterOneRegionId();
+  const activeSpot = activeRegion === region.id
+    ? activeSpotIdForRegion(region.id, resolveMengjinDefaultLocation(chapterState(chapterId))) : null;
+  const mapState = chapterState(chapterId);
   const markers = (region.hotspots || []).map((spot, index) => {
-    const currentRoom = resolveMengjinStageLocation(chapter, chapterState(chapterId), spot);
+    const currentRoom = resolveMengjinStageLocation(chapter, mapState, spot);
+    const previewArt = chapter.locations?.find(location => location.id === currentRoom)?.background;
     const night = spot.id === 'mengjin-river-gate' &&
       currentRoom === 'mengjin-diviner-residence';
     const yanwei = spot.id === 'yanwei-workshop-dot';
@@ -785,19 +836,27 @@ function showChapterMap(chapterId, regionId = 'mengjin') {
     const yanweiNight = yanwei && currentRoom === 'yanwei-riverside-night';
     const taosi = spot.id === 'taosi-old-academy-dot';
     const taosiOpen = taosi && chapterState(chapterId)?.tasks?.side?.['mengjin-school-lower']?.status === 'submitted';
+    const taosiName = currentRoom === 'taosi-old-academy-night' ? '夜制与非' :
+      currentRoom === 'taosi-old-academy-return' ? '重归旧学舍' : '子时算稿';
     const school = spot.id === 'mengjin-inner-court';
     const schoolOpen = school && chapterState(chapterId)?.tasks?.side?.['mengjin-diviner-mainline']?.status === 'submitted';
     return {
       id: spot.id || `${region.id}-spot-${index + 1}`,
       x: spot.x, y: spot.y,
       visual: 'circle-dot', className: 'scene-gate--chapter-entry',
+      currentLocator: spot.id === activeSpot,
+      preview: mapStagePreview(chapter, mapState, currentRoom),
+      previewArt,
+      onPreview: () => primeSceneArt(previewArt),
+      cursorUnavailable: !spot.locationId || (yanwei && !yanweiOpen) ||
+        (taosi && !taosiOpen) || (school && !schoolOpen),
       label: yanwei ? (!yanweiOpen ? '嫣沩 · 水畔工坊（陶寺后开放）' : yanweiNight ? '嫣沩 · 水畔工坊（夜）' : '嫣沩 · 水畔工坊（日）') :
-        taosi ? (taosiOpen ? '陶寺 · 器派旧学舍' : '器派旧学舍（孟津学舍后开放）') :
+        taosi ? (taosiOpen ? `陶寺 · ${taosiName}` : '器派旧学舍（孟津学舍后开放）') :
         night ? '河门 · 贞人居所（夜）' : school ?
         (schoolOpen ? '内城 · 授业学舍' : '内城 · 授业学舍（夜访后开放）') :
         spot.label || `${region.title}入口`,
       ariaLabel: yanwei ? (!yanweiOpen ? '请先完成陶寺算稿前三页' : yanweiNight ? '进入嫣沩夜景·子时第五与六关' : '进入嫣沩日景·子时第四关') :
-        taosi ? (taosiOpen ? '进入陶寺器派旧学舍·子时算稿' : '请先完成孟津学舍的知识交接') :
+        taosi ? (taosiOpen ? `进入陶寺器派旧学舍 · ${taosiName}` : '请先完成孟津学舍的知识交接') :
         night ? '进入孟津贞人居所·第二场夜景' : school ?
         (schoolOpen ? '进入孟津授业学舍' : '授业学舍尚未解锁，请先完成夜访贞人') :
         spot.ariaLabel || `${region.title}剧情入口`,
@@ -809,7 +868,7 @@ function showChapterMap(chapterId, regionId = 'mengjin') {
     width:region.width, height:region.height,
     markers, focus:{x:.5,y:.5}, regionName:region.title, chapterId,
     back: () => cloudDescend(showMap, {
-      enter: {el: () => document.querySelector('.map-camera-scene'), from:.94},
+      enter: {el: () => document.querySelector('.map-camera-scene')},
     }),
     backLabel:'返回大地图', temporarySample:null,
   });
@@ -875,11 +934,10 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       state.flags.completedLocations.push(location.id);
     }
     captureRoomLocationPosition(state, location.id);
-    await saveChapter(chapterId, state, "exit_room", roomSession);
-    if (!stillOnView(roomView, roomSession)) return;
-    await loadGame();
-    if (!stillOnView(roomView, roomSession)) return;
-    await cloudDescend(() => {
+    await cloudDescend(async () => {
+      await saveChapter(chapterId, state, "exit_room", roomSession);
+      if (!stillOnView(roomView, roomSession)) return;
+      await loadGame();
       if (!stillOnView(roomView, roomSession)) return;
       if (destination === 'world') showMap();
       else showChapterMap(chapterId, location.id==='mao-jingbo-peach-return' ? 'jingbo' :
@@ -891,9 +949,7 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
         location.id.startsWith('yin-zhenxun-') ? 'zhenxun' :
         location.id.startsWith('yin-jingbo-') ? 'jingbo' : 'mengjin');
     }, {
-      // Small region art has no overscan; a reduced entry scale would expose
-      // an empty edge after the previous room was replaced.
-      enter: {el: () => document.querySelector('.map-camera-scene'), from: 1},
+      enter: {el: () => document.querySelector('.map-camera-scene')},
     });
   }
   const host = page(`${chapter.spaceTitle || chapter.title} · ${location.name}`, "room");
@@ -953,7 +1009,9 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       catch (error) { console.warn("电路任务进度暂未同步：", error); }
       if (!stillOnView(roomView, roomSession)) return;
       reconcileMountedRoomTasks();
-      await showLevel(chapterId, firstLevelId);
+      await cloudDescend(() => {
+        if (stillOnView(roomView, roomSession)) return showLevel(chapterId, firstLevelId);
+      }, {durationMs: 480});
     },
     onVisitStoryAct: async (review) => {
       if (!stillOnView(roomView,roomSession)) return;
@@ -989,7 +1047,9 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
           throw error;
         }
         if (!stillOnView(roomView,roomSession)) return;
-        return showLevel(chapterId,replayStep.targetId);
+        return cloudDescend(() => {
+          if (stillOnView(roomView, roomSession)) return showLevel(chapterId,replayStep.targetId);
+        }, {durationMs: 480});
       }
 
       // 原有对白、教学题板回顾保持原样。
@@ -997,11 +1057,14 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
           !(review.catalogEntryId || review.catalogBoardId)) {
         throw new Error('缺少对白或题板回顾目标，无法切换场景。');
       }
-      return showRoom(chapterId,review.locationId,{
-        questId:review.questId,
-        ...(review.catalogBoardId ? {catalogBoardId:review.catalogBoardId} :
-          {catalogEntryId:review.catalogEntryId}),
-      });
+      return cloudDescend(() => {
+        if (!stillOnView(roomView, roomSession)) return;
+        return showRoom(chapterId,review.locationId,{
+          questId:review.questId,
+          ...(review.catalogBoardId ? {catalogBoardId:review.catalogBoardId} :
+            {catalogEntryId:review.catalogEntryId}),
+        });
+      }, {durationMs: 530});
     },
     onGoToLevel: async (levelId, navigation = {}) => {
       if (!stillOnView(roomView, roomSession)) return;
@@ -1054,7 +1117,9 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       catch (error) { console.warn('电路任务进度暂未同步：', error); }
       if (!stillOnView(roomView, roomSession)) return;
       reconcileMountedRoomTasks();
-      await showLevel(chapterId, levelId);
+      await cloudDescend(() => {
+        if (stillOnView(roomView, roomSession)) return showLevel(chapterId, levelId);
+      }, {durationMs: 480});
     },
     onExit: () => exitRoomTo('chapter'),
     onWorldMap: () => exitRoomTo('world'),
@@ -1220,8 +1285,11 @@ async function showLevel(chapterId, selectedLevelId) {
         const restored = readQuestReturnContext(latestState.questReturn, {
           chapterId, levelId:selectedLevelId, locations:chapter.locations,
         });
-        await showRoom(chapterId,
-          resolveReturnLocation(latestState, chapter, selectedLevelId), restored);
+        await cloudDescend(() => {
+          if (activePlugin !== lifetime || !stillOnView(levelView, levelSession)) return;
+          return showRoom(chapterId,
+            resolveReturnLocation(latestState, chapter, selectedLevelId), restored);
+        }, {durationMs: 500});
       } finally {
         exitingLevel = false;
       }
