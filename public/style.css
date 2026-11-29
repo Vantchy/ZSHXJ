@@ -2417,6 +2417,35 @@ body:has(#app.page--map) { overflow:hidden; }
 /* A fresh cursor cell is being solved. Never display an approximate wire. */
 .ce-junction-drag-dot.is-pending { opacity:.62; stroke-dasharray:2.4 1.6; }
 
+/* Drag integrity: committed wire states are never confused with transient
+   placement previews. In particular a stored geometry warning is RED/SOLID,
+   not the blue dashed trace that used to look like ordinary moved copper. */
+.ce-wire.has-obstacle:not(.ce-wire--preview):not(.ce-wire--segment-drag) {
+  stroke: #bf5e50 !important;
+  stroke-dasharray: none !important;
+}
+/* Segment moves preview only the proposed route. A safe candidate is solid;
+   only an invalid candidate is red/dashed, and can never be committed. */
+.ce-segment-drag-overlay { pointer-events:none; }
+.ce-segment-drag-overlay .ce-wire--segment-drag {
+  fill:none;stroke:var(--ce-selected,#2b8399)!important;
+  stroke-width:3!important;stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:none!important;opacity:1;pointer-events:none;
+}
+.ce-segment-drag-overlay .ce-wire--segment-drag.is-invalid {
+  stroke:#c3574d!important;stroke-dasharray:6 5!important;
+}
+
+/* Component drag uses a tiny overlay, never a full SVG rebuild per event. */
+.ce-component-drag-overlay { pointer-events:none; }
+.ce-component-drag-overlay .ce-wire--component-drag {
+  stroke:var(--ce-selected,#2b8399)!important;stroke-width:2.8!important;
+  stroke-dasharray:none!important;fill:none;stroke-linejoin:round;pointer-events:none;
+}
+.ce-component-drag-invalid {
+  fill:rgba(194,73,61,.15);stroke:#bf5e50;stroke-width:2;pointer-events:none;
+}
+
 /* World-map geography outside the painted original is for cloud wipes only.
    When imagery is still loading the fallback is parchment, never black. */
 #app.page--map.map--world .map-viewport {background:#c8b18a;}

@@ -156,7 +156,15 @@ export function assessDraftPath(points,obstacles=[],otherSegments=[],ownNet=null
       if(Math.abs(a[axis]-c[axis])>EPS)continue;
       const overlap=Math.min(Math.max(a[vary],b[vary]),Math.max(c[vary],d[vary]))-
                     Math.max(Math.min(a[vary],b[vary]),Math.min(c[vary],d[vary]));
-      if(overlap>EPS)return {ok:false,message:'与另一独立电气网络的导线重叠，请调整走线'};
+      if(overlap>EPS){
+        const low=Math.max(Math.min(a[vary],b[vary]),Math.min(c[vary],d[vary]));
+        const high=Math.min(Math.max(a[vary],b[vary]),Math.max(c[vary],d[vary]));
+        // Keep the precise conflicting span for the preview layer. It is not
+        // evidence of an electrical connection and is never written to graph.
+        const at=value=>ah?{x:value,y:a.y}:{x:a.x,y:value};
+        return {ok:false,message:'与另一独立电气网络的导线重叠，请调整走线',
+          conflict:{from:at(low),to:at(high)}};
+      }
     }
   }
   return {ok:true,message:''};
