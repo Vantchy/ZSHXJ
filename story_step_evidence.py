@@ -1,9 +1,16 @@
-"""Validate new ordered-story step evidence without altering old evidence."""
+"""Check ordered-story evidence without changing the existing circuit proof.
+
+The teaching-board answer checker itself authorizes strict {boardId,skipped:true}
+for real teaching boards. A circuit level cannot use that mechanism.
+"""
 from __future__ import annotations
 from story_board_rules import valid_board_answers
 
-
-def validate_ordered_evidence(definition: dict | None, progress: dict, previous: dict | None = None) -> None:
+def validate_ordered_evidence(
+    definition: dict | None,
+    progress: dict,
+    previous: dict | None = None
+) -> None:
     if not isinstance(definition, dict) or (definition.get('completion') or {}).get('requireAllSteps') is not True:
         return
     if not isinstance(progress, dict) or not isinstance(progress.get('steps'), dict):
@@ -38,7 +45,7 @@ def validate_ordered_evidence(definition: dict | None, progress: dict, previous:
             board_id = condition.get('boardId')
             if board_id and (evidence.get('boardId') != board_id or
                              not valid_board_answers(board_id, evidence.get('boardAnswers'))):
-                raise ValueError(f'教学题板没有通过服务端校验：{step_id}')
+                raise ValueError(f'教学题板未完成或跳过数据无效：{step_id}')
         elif kind == 'level-completed':
             if (not isinstance(condition.get('levelId'), str) or
                     evidence.get('levelId') != condition.get('levelId') or

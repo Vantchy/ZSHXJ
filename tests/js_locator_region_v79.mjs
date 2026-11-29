@@ -52,7 +52,7 @@ for(const [statuses,expected] of stageCases){
   assert.equal(resolveMengjinDefaultLocation(state),expected);
 }
 
-// The marker SVG-like ornament belongs to the *actual map button dot*.
+// The current-stage seal belongs to the map button's dot.
 class Element {
   constructor(name,id='') {
     this.name=name;this.children=[];this.dataset={markerId:id};
@@ -85,10 +85,10 @@ let count=mountActiveStoryLocators(host,[
 assert.equal(count,1);
 assert.equal(firstDot.children.length,0);
 assert.equal(secondDot.children.length,1);
-assert.equal(secondDot.children[0].name,'img');
-assert.equal(secondDot.children[0].style.position,'absolute');
-assert.equal(secondDot.children[0].style.left,'50%');
-assert.equal(secondDot.children[0].src,'/assets/ui/locator-turquoise-mask-v79.png');
+assert.equal(secondDot.children[0].name,'span');
+assert.equal(secondDot.children[0].textContent,'今');
+assert.equal(secondDot.children[0].getAttribute('aria-hidden'),'true');
+assert.equal(second.getAttribute('aria-current'),'location');
 assert.equal(second.style.left,'59.3%','must not modify the map camera coordinate');
 assert.equal(mountActiveStoryLocators(host,[{id:'mengjin-river-gate',currentLocator:true}]),0,
  'idempotent: no duplicate ornament');

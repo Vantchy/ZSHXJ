@@ -1,40 +1,60 @@
-"""Server-side answer checks for Mengjin narrative teaching boards.
+"""Server-side answer checks for ZSHXJ narrative teaching boards.
 
-The client never reports a trusted pass flag. A completed ordered step carries
-its actual input; this module checks it against the *server's* deployed rules.
-The existing per-student revisioned progress transaction remains authoritative.
+The 2026 story UI allows explicitly skipping a teaching quiz.
+An intentional skip is a valid *story board action*, never a passed question
+and never a passed official electrical circuit examination.
+
+This module preserves the normal verified-answer rules of the updated main.
 """
 import json
 from pathlib import Path
 
 RULES = json.loads((Path(__file__).resolve().parent / 'public' /
                     'scene-activities' / 'mengjin-teaching-boards.json').read_text(encoding='utf-8'))
-
-
-# The edited 25-question catalog is checked against the actual selected
-# indices, while the original rules for other/future boards remain intact.
 REVIEWED_QUIZ = json.loads((Path(__file__).resolve().parent / 'public' /
     'scene-activities' / 'revised-teaching-quiz.json').read_text(encoding='utf-8'))
-assert REVIEWED_QUIZ.get('schemaVersion')==2
-assert len(REVIEWED_QUIZ['boards'])==14
+assert REVIEWED_QUIZ.get('schemaVersion') == 2
+assert len(REVIEWED_QUIZ['boards']) == 14
 
+def _known_teaching_board(board_id):
+    """Allow bypass only for real author-defined learning boards."""
+    if not isinstance(board_id, str) or not board_id:
+        return False
+    if board_id in REVIEWED_QUIZ['boards']:
+        return True
+    if board_id in (RULES.get('jade', {}).get('id'),
+                    RULES.get('diviner', {}).get('id')):
+        return True
+    for group in ('school', 'taosi', 'yanwei', 'yin'):
+        for item in RULES.get(group, {}).values():
+            if isinstance(item, dict) and item.get('id') == board_id:
+                return True
+    return False
 
 def valid_board_answers(board_id, answers):
-    revised=REVIEWED_QUIZ['boards'].get(board_id)
+    # Strict two-field action: boardId is checked against the server's own
+    # catalog, so arbitrary IDs / wrong boards / forged extra flags fail.
+    if isinstance(answers, dict) and set(answers) == {'boardId', 'skipped'}:
+        return (answers.get('skipped') is True and
+                answers.get('boardId') == board_id and
+                _known_teaching_board(board_id))
+
+    revised = REVIEWED_QUIZ['boards'].get(board_id)
     if revised is not None:
-        if not isinstance(answers,dict) or set(answers)!={'schemaVersion','boardId','choices'}:
+        if not isinstance(answers, dict) or set(answers) != {'schemaVersion', 'boardId', 'choices'}:
             return False
-        if type(answers.get('schemaVersion')) is not int or answers['schemaVersion']!=2:
+        if type(answers.get('schemaVersion')) is not int or answers['schemaVersion'] != 2:
             return False
-        if answers['boardId']!=board_id:
+        if answers['boardId'] != board_id:
             return False
-        choices=answers['choices']
-        expected=revised['questions']
-        return (isinstance(choices,list) and len(choices)==len(expected) and
-                all(type(choice) is int and 0<=choice<4 and choice==question['correct']
-                    for choice,question in zip(choices,expected)))
+        choices = answers['choices']
+        expected = revised['questions']
+        return (isinstance(choices, list) and len(choices) == len(expected) and
+                all(type(choice) is int and 0 <= choice < 4 and choice == question['correct']
+                    for choice, question in zip(choices, expected)))
     if not isinstance(answers, dict):
         return False
+
     jade = RULES['jade']
     if board_id == jade['id']:
         villages = jade['villages']
@@ -102,85 +122,90 @@ def valid_board_answers(board_id, answers):
         spec = taosi['representation']
         categories = answers.get('categories')
         relations = answers.get('relations')
-        if set(answers) != {'categories','relations','counterexample'} or not isinstance(categories,dict) or not isinstance(relations,dict):
+        if (set(answers) != {'categories', 'relations', 'counterexample'} or
+                not isinstance(categories, dict) or not isinstance(relations, dict)):
             return False
-        expected_types = {item['key']:item['expectedType'] for item in spec['items']}
-        expected_relations = {item['key']:item['expectedRelation'] for item in spec['items']}
+        expected_types = {item['key']: item['expectedType'] for item in spec['items']}
+        expected_relations = {item['key']: item['expectedRelation'] for item in spec['items']}
         return (categories == expected_types and relations == expected_relations
                 and answers['counterexample'] == spec['counterexample'])
     if board_id == taosi.get('direction', {}).get('id'):
         spec = taosi['direction']
         edges = answers.get('edges')
-        return (set(answers) == {'edges','order','ringConclusion'} and
-                isinstance(edges,list) and edges == spec['edges'] and
+        return (set(answers) == {'edges', 'order', 'ringConclusion'} and
+                isinstance(edges, list) and edges == spec['edges'] and
                 answers.get('order') == spec['order'] and
                 answers.get('ringConclusion') == spec['ringConclusion'])
     if board_id == taosi.get('oneway', {}).get('id'):
         spec = taosi['oneway']
-        return (set(answers) == {'forward','reverse','maxStages','tradeoff'} and
+        return (set(answers) == {'forward', 'reverse', 'maxStages', 'tradeoff'} and
                 answers.get('forward') == spec['forward'] and
                 answers.get('reverse') == spec['reverse'] and
                 type(answers.get('maxStages')) is int and
-                answers['maxStages'] == (spec['sourceStrength'] - spec['minimumReadable']) // spec['lossPerStage'] and
+                answers['maxStages'] ==
+                    (spec['sourceStrength'] - spec['minimumReadable']) // spec['lossPerStage'] and
                 answers.get('tradeoff') == spec['tradeoff'])
-
     if board_id == taosi.get('handoff', {}).get('id'):
         spec = taosi['handoff']
-        return (set(answers) == {'source','obstacle','firstTask'} and
+        return (set(answers) == {'source', 'obstacle', 'firstTask'} and
                 answers.get('source') == spec['source'] and
                 answers.get('obstacle') == spec['obstacle'] and
                 answers.get('firstTask') == spec['firstTask'])
     yanwei = RULES.get('yanwei', {})
     if board_id == yanwei.get('backflow', {}).get('id'):
-        spec=yanwei['backflow']
-        blocked=answers.get('blocked')
-        # Test both downstream disturbances with the *remaining* directed graph.
-        if (set(answers) != {'blocked','diagnosis','perturbationPassed'} or
-                not isinstance(blocked,list) or
-                not all(isinstance(edge,str) for edge in blocked) or
-                len(blocked)!=len(spec['reverseEdges']) or
-                set(blocked)!=set(spec['reverseEdges']) or
+        spec = yanwei['backflow']
+        blocked = answers.get('blocked')
+        if (set(answers) != {'blocked', 'diagnosis', 'perturbationPassed'} or
+                not isinstance(blocked, list) or
+                not all(isinstance(edge, str) for edge in blocked) or
+                len(blocked) != len(spec['reverseEdges']) or
+                set(blocked) != set(spec['reverseEdges']) or
                 answers.get('diagnosis') != spec['diagnosis'] or
                 answers.get('perturbationPassed') is not True):
             return False
-        edges=spec['forwardEdges'] + [edge for edge in spec['reverseEdges'] if edge not in blocked]
-        graph={}
+        edges = spec['forwardEdges'] + [edge for edge in spec['reverseEdges'] if edge not in blocked]
+        graph = {}
         for edge in edges:
-            start,end=edge.split('>');graph.setdefault(start,[]).append(end)
+            start, end = edge.split('>')
+            graph.setdefault(start, []).append(end)
         for start in spec['disturbanceSources']:
-            frontier=[start];seen=set()
+            frontier = [start]
+            seen = set()
             while frontier:
-                at=frontier.pop()
-                if at in seen:continue
+                at = frontier.pop()
+                if at in seen:
+                    continue
                 seen.add(at)
-                if at in spec['protectedNodes']:return False
-                frontier.extend(graph.get(at,[]))
+                if at in spec['protectedNodes']:
+                    return False
+                frontier.extend(graph.get(at, []))
         return True
     if board_id == yanwei.get('cascade', {}).get('id'):
-        spec=yanwei['cascade']
-        expected_ticks=list(range(1,len(spec['chain'])))
-        return (set(answers)=={'start','stableTicks','fanoutLoads','fanoutConclusion'} and
-                answers.get('start')=='A=1' and
-                isinstance(answers.get('stableTicks'),list) and
-                len(answers['stableTicks'])==len(expected_ticks) and
+        spec = yanwei['cascade']
+        expected_ticks = list(range(1, len(spec['chain'])))
+        return (set(answers) == {'start', 'stableTicks', 'fanoutLoads', 'fanoutConclusion'} and
+                answers.get('start') == 'A=1' and
+                isinstance(answers.get('stableTicks'), list) and
+                len(answers['stableTicks']) == len(expected_ticks) and
                 all(type(value) is int for value in answers['stableTicks']) and
-                answers['stableTicks']==[x*spec['timePerStage'] for x in expected_ticks] and
+                answers['stableTicks'] == [x * spec['timePerStage'] for x in expected_ticks] and
                 type(answers.get('fanoutLoads')) is int and
-                answers['fanoutLoads']==spec['fanoutLimit'] and
-                answers.get('fanoutConclusion')=='within-limit')
+                answers['fanoutLoads'] == spec['fanoutLimit'] and
+                answers.get('fanoutConclusion') == 'within-limit')
     if board_id == yanwei.get('merge', {}).get('id'):
-        spec=yanwei['merge']
-        tried=answers.get('tried')
-        return (set(answers)=={'tried','targetOutputs','missingStructure'} and
-                isinstance(tried,list) and all(isinstance(item,str) for item in tried) and
-                len(tried)==len(spec['candidates']) and
-                set(tried)==set(spec['candidates']) and
-                isinstance(answers.get('targetOutputs'),list) and
-                len(answers['targetOutputs'])==len(spec['inputs']) and
-                all(type(value) is int and value in (0,1) for value in answers['targetOutputs']) and
-                answers['targetOutputs']==spec['targetOutputs'] and
-                answers.get('missingStructure')==spec['missingStructure'])
-    if board_id == RULES.get('yin',{}).get('expansion',{}).get('id'):
+        spec = yanwei['merge']
+        tried = answers.get('tried')
+        return (set(answers) == {'tried', 'targetOutputs', 'missingStructure'} and
+                isinstance(tried, list) and
+                all(isinstance(item, str) for item in tried) and
+                len(tried) == len(spec['candidates']) and
+                set(tried) == set(spec['candidates']) and
+                isinstance(answers.get('targetOutputs'), list) and
+                len(answers['targetOutputs']) == len(spec['inputs']) and
+                all(type(value) is int and value in (0, 1) for value in answers['targetOutputs']) and
+                answers['targetOutputs'] == spec['targetOutputs'] and
+                answers.get('missingStructure') == spec['missingStructure'])
+    if board_id == RULES.get('yin', {}).get('expansion', {}).get('id'):
         from yin_carry_rules import valid_expansion_answers
         return valid_expansion_answers(answers)
     return False

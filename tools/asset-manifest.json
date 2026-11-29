@@ -4,6 +4,72 @@
   "naming_convention": "English lowercase kebab-case with semantic names",
   "active_assets": [
     {
+      "from": "夏朝五算主/03_全身立绘/丑_全身立绘.png",
+      "to": "/assets/room/actors/figure-chou.webp",
+      "sha256": "bc41712608b1755da8fe8d6794f1176b57c216817d0c2bccd6a9f996874f58f3",
+      "size": 78624
+    },
+    {
+      "from": "夏朝五算主/03_全身立绘/亥_全身立绘.png",
+      "to": "/assets/room/actors/figure-hai.webp",
+      "sha256": "ac2c2ebf5a1119144dc4dfe7cf86b03a8a60d9011d161c50b9982e23c4487773",
+      "size": 65422
+    },
+    {
+      "from": "夏朝五算主/03_全身立绘/卯_全身立绘.png",
+      "to": "/assets/room/actors/figure-mao.webp",
+      "sha256": "42a964150acb3487aeead9d65b095b7473bfda4b37b59186ffa9c409b7129d5a",
+      "size": 49060
+    },
+    {
+      "from": "夏朝五算主/03_全身立绘/寅_全身立绘.png",
+      "to": "/assets/room/actors/figure-yin.webp",
+      "sha256": "d3db91aef27909e9bdbe5a429d109b8de30a2c453029a170224bf97ad970dc3c",
+      "size": 67568
+    },
+    {
+      "from": "夏朝五算主/03_全身立绘/子_全身立绘.png",
+      "to": "/assets/room/actors/figure-zi.webp",
+      "sha256": "aa7ecaae5f717cc6fa865def24fa394c2958a5ec470919c09d52bf91269c07f6",
+      "size": 71712
+    },
+    {
+      "from": "夏朝五算主/06_行走动画/丑_行走_正面8帧.png",
+      "to": "/assets/room/actors/walk-chou.webp",
+      "sha256": "88c1456acce3f767625385f18de39ece08e902ba627eee47dad8c647ecdb12db",
+      "size": 240474
+    },
+    {
+      "from": "夏朝五算主/06_行走动画/亥_行走_正面8帧.png",
+      "to": "/assets/room/actors/walk-hai.webp",
+      "sha256": "f31b50fd07607a67cf1ccc2b4b7e93f29cc0306bbbbc0a10803194e2e29edab1",
+      "size": 218764
+    },
+    {
+      "from": "夏朝五算主/06_行走动画/卯_行走_正面8帧.png",
+      "to": "/assets/room/actors/walk-mao.webp",
+      "sha256": "0306409b29a5e97c8d330cc7940b5bf40ff827f52c7915c3d4b53aba171bda58",
+      "size": 192734
+    },
+    {
+      "from": "夏朝五算主/06_行走动画/寅_行走_正面8帧.png",
+      "to": "/assets/room/actors/walk-yin.webp",
+      "sha256": "11dcae009885aaf87d3b4827c50b41722a5ed190c060486f2ec960b1c84e9723",
+      "size": 239222
+    },
+    {
+      "from": "夏朝五算主/06_行走动画/子_行走_正面8帧.png",
+      "to": "/assets/room/actors/walk-zi.webp",
+      "sha256": "2d2e276198ed2ad4ac716b4da550b21d1eae317108e661680e5104a2395f1425",
+      "size": 226980
+    },
+    {
+      "from": "C-033 玉锋光标工房 / mineral-atlas.png",
+      "to": "/assets/ui/cursor-mineral-atlas.png",
+      "sha256": "c999d830c3dc07d115fe03b1a6b426c9fdff773b8a5b47e9c4ccc886654b404c",
+      "size": 2014400
+    },
+    {
       "from": "本次选择性移植包 / 铸算华夏纪 V2.14",
       "to": "/assets/leaderboard/dragon-background.png",
       "sha256": "8388cdb54164641e3ec2700e30b48d095a603b34747e785891832ebd3972a6f8",

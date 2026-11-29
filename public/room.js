@@ -1,6 +1,6 @@
 /* ZSHXJ QUEST NAVIGATION V2 */
 /* 房间交互、任务与对话状态由页面协调；镜头及调查物分别由独立模块负责。 */
-import { createRoomWorld, ROOM_WORLD_WIDTH } from "./room-world.js";
+import { createRoomWorld, ROOM_WORLD_WIDTH } from "./room-world.js?v=3";
 import {createRoomActors, closestActor, actorForQuest, sceneQuestsAtLocation} from "./room-actors.js";
 import { findRoomObject, createItemInspector } from "./room-interactions.js";
 import { mountNavigationPath } from "./navigation-path.js?v=chapter-ui-5";
@@ -147,6 +147,7 @@ export function createRoom({
   const stage = node('main', undefined, host);
   stage.className = 'room-stage' + (storyPreview ? ' room-stage--story-preview' : '') +
     (soloNarration ? ' room-stage--solo-narration' : '');
+  stage.setAttribute('data-visual-location', location.id);
   if (soloNarration && !document.querySelector('link[data-taosi-scene]')) {
     const css=document.createElement('link');css.rel='stylesheet';
     css.href='/taosi-scene.css?v=1';css.dataset.taosiScene='true';
@@ -158,20 +159,21 @@ export function createRoom({
     note.setAttribute('aria-label', '剧情预览，教学题板尚未制作，不产生通关成绩');
   }
   stage.setAttribute('aria-label', `${location.name || chapter.room} · 房间场景`);
+  const atmosphere = node('div', undefined, stage);
+  atmosphere.className = 'room-atmosphere';
+  atmosphere.setAttribute('aria-hidden', 'true');
   const canvas = node('canvas', undefined, stage);
   canvas.width = 1600; canvas.height = 900;
   canvas.className = 'room-canvas';
   canvas.setAttribute('aria-label', '点击地面寻路，WASD 或方向键移动，E 与人物交谈');
   const scene = createRoomWorld({
     stage, background: location.background, npcName: location.npc || chapter.npc,
+    playerName: location.soloPlayerName ||
+      (location.id === 'taosi-old-academy-return' ? '丑' : '亥'),
     npcPlacements:actors, getPlayerX: () => state.position.x,
     onNpcClick: actorId => {
       if (boardOpen || dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
-      const actor = actors.find(item => item.id === actorId);
-      if (!actor) return;
-      if (near(actor)) return interact(actor.id);
-      else { setActiveActor(actor.id); tapTarget = actor.x;
-        tapInteract = {type:'npc', actorId:actor.id}; }
+      return approachActor(actors.find(item => item.id === actorId));
     },
   });
   if (soloNarration) {
@@ -390,6 +392,9 @@ function openBagPanel() {
 }
 
   const line = node('p', '', stage); line.className = 'room-status';
+  const approachButton = control('', stage, () => approachActor(activeActor));
+  approachButton.className = 'room-approach';
+  approachButton.hidden = true;
   line.setAttribute('aria-live', 'polite');
   const commands = node('nav', undefined, stage);
   commands.className = 'room-commands room-control-pad';
@@ -885,6 +890,24 @@ function openBagPanel() {
       : near() || nearObject() ? '按 E 交谈 / 调查'
       : 'WASD / 方向键移动，E 交谈；触屏点击地面行走';
     if (line.textContent !== hint) line.textContent = hint;
+    const metrics = scene.metrics();
+    const actorScreenX = activeActor ? scene.screenX(activeActor.x) : 0;
+    const offscreen = actorScreenX < 16 || actorScreenX > metrics.viewportWidth - 16;
+    approachButton.hidden = !sceneHere || soloNarration || !activeActor || !offscreen ||
+      near(activeActor) || tapTarget != null || dialogOpen || boardOpen || !taskPanel.hidden;
+    if (!approachButton.hidden) approachButton.textContent = `走近${activeActor.name}`;
+  }
+  function approachActor(actor) {
+    if (!actor || dialogOpen || boardOpen || !taskPanel.hidden ||
+        sceneBusy || actionBusy || questMutationPending) return;
+    if (near(actor)) return interact(actor.id);
+    setActiveActor(actor.id);
+    // Same authored actor anchor and interaction range, with room to stand
+    // beside the actor when arriving from either direction.
+    const side = Math.sign(state.position.x - actor.x);
+    const spacing = Math.min(DISTANCE * .65, 84);
+    tapTarget = Math.min(WIDTH - 35, Math.max(35, actor.x + side * spacing));
+    tapInteract = {type:'npc', actorId:actor.id};
   }
   function move(delta) {
     if (!running || dialogOpen) return;
@@ -1652,10 +1675,7 @@ function openBagPanel() {
       Math.abs(cssX - scene.screenX(actor.x)) < 42 &&
       cssY > bounds.height * .45 && cssY < bounds.height * .85);
     if (clickedActor) {
-      if (sceneBusy || actionBusy || questMutationPending) return;
-      if (near(clickedActor)) interact(clickedActor.id);
-      else { setActiveActor(clickedActor.id); tapTarget = clickedActor.x;
-        tapInteract = {type:'npc', actorId:clickedActor.id}; }
+      approachActor(clickedActor);
       return;
     }
     const teachingX = currentTeachingStation();

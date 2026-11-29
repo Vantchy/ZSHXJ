@@ -15,7 +15,7 @@ class DirectLevelEntryTests(unittest.TestCase):
 
         self.assertIn("onStartLevel: async () =>", room)
         self.assertIn("const firstLevelId = chapter.levels?.[0]?.id;", room)
-        self.assertIn("await showLevel(chapterId, firstLevelId);", room)
+        self.assertRegex(room, r"await cloudDescend\([\s\S]*?return showLevel\(chapterId, firstLevelId\);")
         self.assertNotIn("showLevelList(", room)
         self.assertIn(
             "The room's circuit entrance leads directly to this chapter's first formal",

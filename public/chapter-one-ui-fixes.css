@@ -16,18 +16,17 @@
    Keep label colors unchanged and never apply a brightness filter to text. */
 #app.page--map.map--world .scene-gate--world-location:not(.is-hover-suppressed):is(:hover,:focus-visible,:active) .scene-gate__dot,
 #app.page--map.map--chapter .scene-gate--chapter-entry:is(:hover,:focus-visible,:active) .scene-gate__dot {
-  /* The original theme's :hover:not(:disabled) rule has higher specificity.
-     Use explicit priorities only for the inner disk, leaving labels untouched. */
-  border-color:#d6c184!important;
-  background-color:#b8a15c!important;
+  /* Fallback palette, before the story map supplies its own pigment. */
+  border-color:#d6c184;
+  background-color:#b8a15c;
   box-shadow:inset 0 0 0 1px rgba(243,225,161,.39),
              0 0 9px 2px rgba(199,173,108,.43),
-             0 0 17px 4px rgba(188,165,109,.22)!important;
+             0 0 17px 4px rgba(188,165,109,.22);
 }
 #app.page--map.map--world .scene-gate--world-location:not(.is-hover-suppressed):is(:hover,:focus-visible,:active) .scene-gate__dot::after,
 #app.page--map.map--chapter .scene-gate--chapter-entry:is(:hover,:focus-visible,:active) .scene-gate__dot::after {
-  background-color:#c9b06b!important;
-  box-shadow:inset 0 0 0 1px rgba(230,207,151,.25)!important;
+  background-color:#c9b06b;
+  box-shadow:inset 0 0 0 1px rgba(230,207,151,.25);
 }
 /* Keep the previously approved world-label highlight exactly as-is. */
 #app.page--map.map--world .scene-gate--world-location:not(.is-hover-suppressed):is(:hover,:focus-visible,:active) .scene-gate__label {

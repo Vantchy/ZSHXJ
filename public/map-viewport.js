@@ -1,4 +1,5 @@
 import {mapMarkerPercent, mapCameraLayout} from './map-camera-geometry.js';
+import {mountTerrainHighlights} from './map-terrain.js?v=cinnabar-caption-clearance';
 /**
  * Full-bleed map camera. One image coordinate system owns both artwork and
  * hotspots. Mouse/touch drag and arrow keys alter only the camera offset.
@@ -42,7 +43,7 @@ function kiteMarkerSvg() {
 
 export function createPannableMap({host, imageUrl, width, height,
   alt = '地图', focus = {x: .5, y: .5}, markers = [],
-  contentBounds = null}) {
+  contentBounds = null, terrainHighlights = false}) {
   const viewport = document.createElement('section');
   viewport.className = 'map-viewport';
   viewport.setAttribute('role', 'region');
@@ -73,19 +74,22 @@ export function createPannableMap({host, imageUrl, width, height,
     trigger.style.left = `calc(${position.x}% + ${marker.offsetX || 0}px)`;
     trigger.style.top = `calc(${position.y}% + ${marker.offsetY || 0}px)`;
     trigger.setAttribute('aria-label', marker.ariaLabel || marker.label);
+    if (marker.preview?.description) trigger.setAttribute('aria-description', marker.preview.description);
     if (trigger.dataset) trigger.dataset.markerId = marker.id || '';
     else trigger.setAttribute('data-marker-id', marker.id || '');
+    if (marker.cursorUnavailable) trigger.setAttribute('data-cursor-unavailable', 'true');
     if (marker.visual === 'circle-label' || marker.visual === 'circle-dot') {
-      // Shared concentric marker artwork. circle-dot has no visible text;
-      // the button's aria-label still describes its action to screen readers.
+      // The pigment is the visible part of the button; the larger target
+      // and the accessible label still belong to the original map entrance.
       const dot = document.createElement('span');
       dot.className = 'scene-gate__dot';
       dot.setAttribute('aria-hidden', 'true');
-      // World locations (circle-label) carry the kite-and-ring artwork;
-      // chapter entrances (circle-dot) keep the plain red dot.
-      if (marker.visual === 'circle-label') dot.innerHTML = kiteMarkerSvg();
+      const ink = document.createElement('span');
+      ink.className = 'scene-gate__ink';
+      dot.append(ink);
       trigger.append(dot);
       if (marker.visual === 'circle-label') {
+        if (marker.x >= .9) trigger.setAttribute('data-label-side', 'left');
         const label = document.createElement('span');
         label.className = 'scene-gate__label';
         label.textContent = marker.label;
@@ -93,6 +97,10 @@ export function createPannableMap({host, imageUrl, width, height,
       }
     } else {
       trigger.textContent = marker.label;
+    }
+    if (marker.onPreview) {
+      trigger.addEventListener('pointerenter', marker.onPreview, {once: true});
+      trigger.addEventListener('focus', marker.onPreview, {once: true});
     }
     trigger.addEventListener('click', () => marker.onActivate?.(trigger));
     scene.append(trigger);
@@ -119,6 +127,7 @@ export function createPannableMap({host, imageUrl, width, height,
 
   function paint() {
     scene.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    terrain?.positionSign();
   }
   function setCamera(nextX, nextY) {
     x = clamp(nextX, layoutInfo.minX, layoutInfo.maxX);
@@ -229,6 +238,7 @@ export function createPannableMap({host, imageUrl, width, height,
   function onWindowBlur() {
     stopKeyboardPan();
     clearDrag(null,true);
+    terrain?.suspend();
   }
   function onVisibilityChange() {
     if(document.hidden)onWindowBlur();
@@ -267,6 +277,7 @@ export function createPannableMap({host, imageUrl, width, height,
       if(Math.hypot(event.clientX-active.originX,event.clientY-active.originY)<5)return;
       active.moved=true;
       viewport.classList.add('is-panning');
+      terrain?.suspend();
       if(active.fromButton){
         // A landmark remains clickable unless it becomes an intentional drag.
         active.captured=capture(active.id);
@@ -312,16 +323,32 @@ export function createPannableMap({host, imageUrl, width, height,
   window.addEventListener('blur', onWindowBlur);
   window.addEventListener('resize', layout);
   document.addEventListener?.('visibilitychange', onVisibilityChange);
+  const terrain = terrainHighlights ? mountTerrainHighlights({
+    viewport, scene, art, markers, width, height, contentBounds,
+  }) : null;
   const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(layout) : null;
   observer?.observe(viewport);
   layout();
   viewport.focus?.({preventScroll: true});
   return {
+    focusMarker(id) {
+      const marker = markers.find(item => item.id === id);
+      if (disposed || !marker || !layoutInfo) return false;
+      stopKeyboardPan();
+      const at = mapMarkerPercent(marker, width, height, contentBounds);
+      setCamera(viewportWidth / 2 - (sceneWidth * at.x / 100 + (marker.offsetX || 0)),
+        viewportHeight / 2 - (sceneHeight * at.y / 100 + (marker.offsetY || 0)));
+      Array.from(scene.querySelectorAll(".scene-gate")).find(button =>
+        button.getAttribute("data-marker-id") === id)?.focus?.({preventScroll: true});
+      terrain?.focus(id);
+      return true;
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
       clearDrag(null,true);
       observer?.disconnect();
+      terrain?.dispose();
       viewport.removeEventListener('dragstart', onNativeDragStart, true);
       viewport.removeEventListener('selectstart', onNativeSelectStart, true);
       viewport.removeEventListener('click', onClickCapture, true);

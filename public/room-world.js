@@ -9,13 +9,33 @@ export const ROOM_OBJECT_X = 960;
 const ART_ASPECT = 1942 / 809;
 const TRACK_RATE = 3.1;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+// The profile varies visual height and stride within the same calibrated room.
+// Files use the authored full-body stance and normal (not fast) walk artwork.
+const CAST = {
+  亥:{role:"hai", still:"figure-hai.webp", walk:"walk-hai.webp", height:300, stride:70, breath:".010", rest:"4.3s"},
+  子:{role:"zi", still:"figure-zi.webp", walk:"walk-zi.webp", height:280, stride:57, breath:".015", rest:"3.1s"},
+  丑:{role:"chou", still:"figure-chou.webp", walk:"walk-chou.webp", height:305, stride:78, breath:".007", rest:"5.1s"},
+  寅:{role:"yin", still:"figure-yin.webp", walk:"walk-yin.webp", height:314, stride:82, breath:".009", rest:"3.9s"},
+  卯:{role:"mao", still:"figure-mao.webp", walk:"walk-mao.webp", height:281, stride:62, breath:".006", rest:"5.4s"},
+};
+function dress(element, name) {
+  const art = Object.hasOwn(CAST, name) ? CAST[name] : null;
+  if (!art) return null;
+  element.setAttribute("data-visual-actor", art.role);
+  element.style?.setProperty?.("--actor-still", `url("/assets/room/actors/${art.still}")`);
+  element.style?.setProperty?.("--actor-walk", `url("/assets/room/actors/${art.walk}")`);
+  element.style?.setProperty?.("--actor-art-height", `${art.height}px`);
+  element.style?.setProperty?.("--actor-rest-length", art.rest);
+  element.style?.setProperty?.("--actor-rest-rise", art.breath);
+  return art;
+}
 function element(tag, className, parent) {
   const e = document.createElement(tag);
   e.className = className;
   parent.append(e);
   return e;
 }
-export function createRoomWorld({stage, background, npcName, npcPlacements = null,
+export function createRoomWorld({stage, background, npcName, npcPlacements = null, playerName = null,
                                  getPlayerX, onNpcClick = () => {}}) {
   const world = element('div', 'room-world', stage);
   const picture = element('img', 'room-world-picture', world);
@@ -35,6 +55,10 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
     element('span', 'room-actor-shadow', npc).setAttribute('aria-hidden', 'true');
     const body = element('span', 'room-actor-body', npc);
     body.setAttribute('aria-hidden', 'true');
+    if (!dress(npc, entry.name) && playerName) {
+      // Preserve the original nameplate for identities without authored art.
+      npc.setAttribute("data-visual-prompt", "");
+    }
     const sign = element('span', 'room-actor-nameplate', npc);
     const plaque = element('img', 'room-actor-nameplate-art', sign);
     plaque.src = '/assets/room/npc-nameplate.png';
@@ -51,6 +75,11 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   player.setAttribute('aria-label', '可移动角色');
   element('span', 'room-actor-shadow', player).setAttribute('aria-hidden', 'true');
   element('span', 'room-actor-body', player).setAttribute('aria-hidden', 'true');
+  const playerArt = dress(player, playerName);
+  let previousPlayerX = getPlayerX();
+  let lastMove = -1000;
+  let travelled = 0, stride = 0;
+  let gait = "idle";
   let w = 0, h = 0, sceneW = 0, units = 1, cameraX = 0;
   let artAspect = ART_ASPECT;
   let activeNpcId = placements[0].id;
@@ -103,6 +132,34 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
     layout();
     const target = cameraGoal(playerX);
     if (player.style) player.style.left = `${playerX * units}px`;
+    if (playerArt) {
+      const displacement = playerX - previousPlayerX;
+      const now = performance.now();
+      previousPlayerX = playerX;
+      if (!inDialogue && Math.abs(displacement) > .02) {
+        if (now - lastMove >= 185) travelled = stride = 0;
+        lastMove = now;
+        travelled += Math.abs(displacement);
+        stride += Math.abs(displacement);
+        // The first and last drawn poses are weight transfers. Exclude them
+        // from the continuous cycle so it never stalls between the two feet.
+        const phase = travelled < playerArt.stride * .085
+          ? 0 : 1 + Math.floor(travelled / playerArt.stride * 6) % 6;
+        player.style.setProperty("--actor-frame", `${phase * 100 / 7}%`);
+        player.style.setProperty("--actor-direction", displacement < 0 ? "-1" : "1");
+        if (stride >= playerArt.stride / 2) {
+          stride %= playerArt.stride / 2;
+          stage.dispatchEvent?.(new Event("zshxj:room-step", {bubbles:true}));
+        }
+      }
+      const sinceMove = now - lastMove;
+      const next = inDialogue ? "idle" : sinceMove < 88 ? "walk" : sinceMove < 185 ? "settle" : "idle";
+      if (next !== gait) {
+        gait = next;
+        player.setAttribute("data-actor-gait", gait);
+        if (gait === "settle") player.style.setProperty("--actor-frame", "100%");
+      }
+    }
     const factor = 1 - Math.exp(-TRACK_RATE * clamp(delta, 0, .06));
     cameraX += (target - cameraX) * factor;
     if (Math.abs(target - cameraX) < .1) cameraX = target;

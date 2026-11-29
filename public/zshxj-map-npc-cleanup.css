@@ -1,0 +1,123 @@
+/*
+ * ZSHXJ / PearCrown main + previous map/NPC cleanup patch
+ * v3: large-map intro hidden, small-map intro anchored above its marker.
+ * Small horizontal NPC plaque, preserving precise head alignment.
+ * Dialogue body: still paginated, no scroll bars.
+ */
+
+/* Large/world map: no hover introduction. Keep gold highlights and marker labels. */
+#app.page--map.map--world .map-terrain-labels {
+  display: none !important;
+}
+
+/* Local/chapter map: restore PearCrown's own title and quest-preview text.
+ * This is the SAME existing tooltip, not a second/fake copy. */
+#app.page--map.map--chapter .map-terrain-labels {
+  display: block !important;
+}
+
+/* Local tooltip: pin to the map DOT, not to the changing mouse direction.
+ * Its real left/top are supplied as stable CSS variables by the companion
+ * local-map-tooltip.js. Original inline left/top cannot override !important. */
+#app.page--map.map--chapter .map-terrain__name[data-zshxj-anchor-fixed="yes"] {
+  left: var(--zshxj-fixed-tooltip-left) !important;
+  top: var(--zshxj-fixed-tooltip-top) !important;
+  transition: opacity .22s ease !important;
+}
+
+/*
+ * Every illustrated NPC has --actor-art-height set by room-world.js.
+ * Fallback uses the exact same standing-figure height as story-visual-feel.css.
+ * Head detection can refine both values by scanning the transparent figure
+ * image; CSS fallback works before that asset loads.
+ *
+ * Both variables are in displayed CSS pixels relative to the actor's FOOT.
+ * No special cases for a character's name or room are necessary.
+ */
+#app.page--room.page--room
+.room-actor--npc[data-visual-actor]:not([data-visual-prompt])
+> .room-actor-nameplate {
+  position: absolute !important;
+  z-index: 5;
+  left: calc(50% + var(--zshxj-head-offset-x, 0px)) !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: calc(
+    var(--zshxj-head-rise,
+      calc(var(--actor-art-height, 300px) * var(--room-actor-scale, 1))
+    ) + 8px
+  ) !important;
+  transform: translateX(-50%) !important;
+  transform-origin: center bottom;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(30,22,15,.22));
+}
+
+/*
+ * Real illustrated NPCs: adopt the SMALL HORIZONTAL prompt plaque used by
+ * Mao's later placeholder NPCs (PearCrown story-visual-feel.css).
+ * Do not adjust left / bottom / transform from the head-alignment rule above.
+ * The original room/npc-nameplate.png art is still used.
+ */
+#app.page--room.page--room .room-actor--npc[data-visual-actor]:not([data-visual-prompt])
+> .room-actor-nameplate {
+  display: grid !important;
+  place-items: center !important;
+  width: max-content !important;
+  min-width: 62px !important;
+  max-width: max-content !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 9px !important;
+  white-space: nowrap !important;
+}
+#app.page--room.page--room .room-actor--npc[data-visual-actor]:not([data-visual-prompt])
+> .room-actor-nameplate .room-actor-nameplate-art {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: fill;
+}
+#app.page--room.page--room .room-actor--npc[data-visual-actor]:not([data-visual-prompt])
+> .room-actor-nameplate .room-actor-nameplate-letters {
+  position: relative !important;
+  inset: auto !important;
+  display: block !important;
+  writing-mode: horizontal-tb !important;
+  text-orientation: mixed !important;
+  white-space: nowrap !important;
+  font-size: 13px !important;
+  line-height: 1.2 !important;
+  letter-spacing: .04em !important;
+}
+
+/* Missing portraits keep the existing small ground plaque unchanged. */
+
+/*
+ * The game previously used overflow:auto on the dialogue text,
+ * producing an ugly right-hand scrollbar. Content now arrives in
+ * page-sized chunks from dialogue-player.js, so hidden is safe here.
+ */
+#app.page--room .room-dialogue .npc-dialogue-line,
+#app.page--room .room-dialogue p.npc-dialogue-line:first-child {
+  overflow: hidden !important;
+  overflow-y: hidden !important;
+  overflow-x: hidden !important;
+  scrollbar-width: none !important;
+  overscroll-behavior: none;
+}
+#app.page--room .room-dialogue .npc-dialogue-line::-webkit-scrollbar {
+  display: none !important;
+}
+
+/* Choice list does not change its underlying click/keyboard behavior.
+ * Hide its scrollbar, while leaving it scrollable if there are many choices.
+ */
+#app.page--room .npc-dialogue-options {
+  scrollbar-width: none !important;
+}
+#app.page--room .npc-dialogue-options::-webkit-scrollbar {
+  display: none !important;
+}
