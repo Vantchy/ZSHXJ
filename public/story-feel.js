@@ -12,6 +12,7 @@
  * - native cursor remains in text inputs and precision circuit workspaces.
  */
 import "./cursor-visual.js";
+import {installNpcOnlyInteraction} from "./zshxj-npc-interaction-guard.js?v=1";
 import { createSound } from "./story-sound.js";
 
 const CURSOR_KEY = "zshxj.visual.c038.cursor";
@@ -37,11 +38,80 @@ function installCursorCSS() {
   style.id = styleId;
   style.textContent = `
     /* The real cursor artwork remains PearCrown's original SVG + PNG. */
-    html.jade-pointer-running,
-    html.jade-pointer-running body,
-    html.jade-pointer-running body * {
+    /*
+     * A landing page has empty margins outside #app. The native cursor must
+     * already be hidden when the player ARRIVES on the cover, not only after
+     * a later pointermove/animation-frame update.
+     *
+     * zshxj-jade-enabled tracks the actual saved toggle + fine mouse input.
+     * For other screens jade-pointer-running is removed when native text or
+     * circuit surfaces need their normal pointer.
+     *
+     * :has(#app...) makes this rule more specific than the cover/controls'
+     * cursor:pointer!important declarations, including body/html margins,
+     * page pseudo-elements, links, clickable SVG and overlays.
+     */
+    html.zshxj-jade-enabled:has(#app.page--landing),
+    html.zshxj-jade-enabled:has(#app.page--landing) *,
+    html.zshxj-jade-enabled:has(#app.page--landing) *::before,
+    html.zshxj-jade-enabled:has(#app.page--landing) *::after,
+    html.jade-pointer-running:has(#app),
+    html.jade-pointer-running:has(#app) *,
+    html.jade-pointer-running:has(#app) *::before,
+    html.jade-pointer-running:has(#app) *::after {
       cursor: none !important;
     }
+
+    /*
+     * Single-piece, quiet Jade pointer:
+     * - unchanged original stone blade + bronze heel/tang materials
+     * - no moving arms, broken-apart fittings, diamond or half-ring
+     * - tiny brightness cue on hover, whole icon shrinks on press
+     */
+    #jade-game-pointer .cursor-svg {
+      transform-origin: 9.722222% 9.722222% !important; /* SVG tip 7/72 */
+      transition: transform 105ms ease-out !important;
+      animation: none !important;
+    }
+    #jade-game-pointer .cursor-svg[data-state="simple-press"],
+    #jade-game-pointer .cursor-svg[data-state="dragging"] {
+      transform: scale(.86) !important;
+    }
+    #jade-game-pointer .cursor-svg :is(
+      .blade,.heel,.tang,.fittings,.fitting,.fitting-top,.fitting-bottom,
+      .intent,.capture-ring,.seal-band,.edge-echo) {
+      transform: none !important;
+      transition: none !important;
+      animation: none !important;
+    }
+    #jade-game-pointer .cursor-svg :is(
+      .fittings,.fitting,.intent,.capture-ring,.seal-band,.edge-echo) {
+      display: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+    }
+    /* Remove older per-part squashing/rotating from the author's hover,
+       moving, pressed, release and dragging CSS, including its selectors
+       that target data-context rather than data-state. */
+    #jade-game-pointer .cursor-svg :is(.blade,.heel,.tang) {
+      filter: none !important;
+    }
+    #jade-game-pointer .cursor-svg[data-context="hover"] .blade,
+    #jade-game-pointer .cursor-svg[data-context="interactive"] .blade {
+      filter: brightness(1.08) !important;
+    }
+    #jade-game-pointer .cursor-svg[data-context="disabled"] :is(.blade,.heel,.tang) {
+      filter: grayscale(.55) brightness(.83) !important;
+    }
+    #jade-game-pointer .cursor-svg .mineral,
+    #jade-game-pointer .cursor-svg .glint {
+      transform: none !important;
+      transition: none !important;
+    }
+    #jade-game-pointer .cursor-svg .glint { opacity: .14 !important; }
+    #jade-game-pointer .cursor-svg .rim-light { opacity: .83 !important; }
+    #jade-game-pointer .cursor-svg .quartz-grain,
+    #jade-game-pointer .cursor-svg .agate-grain { transition: none !important; }
     #jade-game-pointer {
       pointer-events: none !important;
       z-index: 9000 !important;
@@ -87,6 +157,7 @@ function modeFor(location) {
 
 export function mountStoryFeel(root) {
   installCursorCSS();
+  installNpcOnlyInteraction(root);
   const sound = createSound();
   let soundEnabled = read(SOUND_KEY, true);
   let cursorEnabled = read(CURSOR_KEY, true);
@@ -94,6 +165,13 @@ export function mountStoryFeel(root) {
 
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
+  // Unlike jade-pointer-running this flag does not flicker during a frame,
+  // transition or landing-page empty-space hover.
+  function syncEnabledClass() {
+    document.documentElement.classList.toggle(
+      "zshxj-jade-enabled", Boolean(cursorEnabled && finePointer.matches));
+  }
+  syncEnabledClass();
   const template = document.getElementById("cursor-template");
   const layer = document.createElement("div");
   layer.id = "jade-game-pointer";
@@ -103,6 +181,7 @@ export function mountStoryFeel(root) {
   const art = template && window.ZshxjCursorVisual?.mount(layer, template);
 
   let decorated = null;
+  let decoratedCursor = null;
   let pointer = null;
   let pendingFrame = 0;
   let pressed = false;
@@ -112,9 +191,25 @@ export function mountStoryFeel(root) {
   let area = "";
   let material = null;
 
-  function clearTarget() {
+  function restoreTarget() {
+    if (!decorated) return;
+    // Some buttons apply cursor:pointer!important directly on the element;
+    // no stylesheet can override inline-important declarations. Temporarily
+    // hide that single hit target while Jade is visible, then restore exactly.
+    if (decoratedCursor &&
+        decorated.style?.getPropertyValue("cursor") === "none" &&
+        decorated.style?.getPropertyPriority("cursor") === "important") {
+      // Do not undo a deliberate cursor change made by the game meanwhile.
+      const {value,priority} = decoratedCursor;
+      if (value) decorated.style.setProperty("cursor", value, priority);
+      else decorated.style.removeProperty("cursor");
+    }
     decorated?.classList.remove("jade-cursor-target");
     decorated = null;
+    decoratedCursor = null;
+  }
+  function clearTarget() {
+    restoreTarget();
     layer.hidden = true;
     document.documentElement.classList.remove("jade-pointer-running");
   }
@@ -157,7 +252,8 @@ export function mountStoryFeel(root) {
   }
 
   function inspect(hit) {
-    if (!hit || !document.body.contains(hit) ||
+    if (!hit ||
+        (hit !== document.documentElement && !document.body.contains(hit)) ||
         hit.closest?.(nativeSurface)) return null;
 
     // The old transition overlays are attached to body, outside #app.
@@ -212,9 +308,16 @@ export function mountStoryFeel(root) {
     }
 
     if (hit !== decorated) {
-      decorated?.classList.remove("jade-cursor-target");
+      restoreTarget();
       decorated = hit;
       decorated?.classList?.add("jade-cursor-target");
+      if (decorated?.style) {
+        decoratedCursor = {
+          value: decorated.style.getPropertyValue("cursor"),
+          priority: decorated.style.getPropertyPriority("cursor"),
+        };
+        decorated.style.setProperty("cursor", "none", "important");
+      }
     }
     const choice = /night|diviner/.test(area) ? "blue" : "purple";
     if (choice !== material) {
@@ -222,20 +325,14 @@ export function mountStoryFeel(root) {
       material = choice;
     }
 
-    const recentlyReleased = !reduceMotion.matches && now - releasedAt < 250;
-    const moving = !reduceMotion.matches && now - lastMove < 70;
-    const state = intent.dragging ? "dragging" : pressed ? "pressed" :
-      recentlyReleased ? "release" :
-      moving && intent.context === "default" ? "moving" : "default";
-
+    // No moving/release state and no sub-part movements. Hover is only
+    // a slight, static brightness cue handled by CSS.
+    const state = pressed || intent.dragging ? "simple-press" : "default";
     art.setState(state, intent.context, intent.kind);
     art.position(x, y, 34);
-    art.light(state, moving ? .38 : 0,
-      recentlyReleased ? 1 - (now - releasedAt) / 250 : 0,
-      pointer.direction);
+    art.light("default", 0, 0, pointer.direction);
     layer.hidden = false;
     document.documentElement.classList.add("jade-pointer-running");
-    if (recentlyReleased || moving) request();
   }
 
   function request() {
@@ -275,12 +372,9 @@ export function mountStoryFeel(root) {
     if (event.pointerType !== "mouse" || !pressed) return;
     remember(event);
     pressed = false;
-    const hit = document.elementFromPoint(pointer.x, pointer.y);
-    const intent = inspect(hit);
-    if (intent && !intent.dragging && !reduceMotion.matches && cursorEnabled) {
-      art?.release(intent.context);
-      releasedAt = performance.now();
-    }
+    // No rebound, no release halo. CSS returns scale(.82) to scale(1).
+    art?.stopRelease();
+    releasedAt = -1000;
     request();
   }, {passive: true});
 
@@ -326,6 +420,7 @@ export function mountStoryFeel(root) {
   overlays.observe(document.body, {childList: true});
 
   finePointer.addEventListener?.("change", () => {
+    syncEnabledClass();
     if (!finePointer.matches) reset();
     else request();
   });
@@ -337,6 +432,7 @@ export function mountStoryFeel(root) {
     setCursor(value) {
       cursorEnabled = Boolean(value);
       save(CURSOR_KEY, cursorEnabled);
+      syncEnabledClass();
       if (!cursorEnabled) reset();
       else request();
     },
