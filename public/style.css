@@ -1594,12 +1594,20 @@ body:has(#app.page--auth),
 body:has(#app.page--home) {
   min-height: 100dvh;
   background-color: #b29a76;
-  background-image: url("/assets/scenes/landing-landscape.png");
+  background-image: url("/assets/scenes/landing-tall.png");
   background-repeat: no-repeat;
-  background-position: center center;
+  background-position: center bottom;
   background-size: cover;
   background-attachment: fixed;
 }
+@media (max-aspect-ratio: 4/5) {
+        body:has(#app.page--landing),
+        body:has(#app.page--auth),
+        body:has(#app.page--home) {
+          background-image: url("/assets/scenes/landing-landscape.png");
+          background-position: center center;
+        }
+      }
 body:has(#app.page--auth) { display: grid; place-items: center; }
 body:has(#app.page--auth)::before {
   content: "";
