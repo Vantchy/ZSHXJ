@@ -143,3 +143,131 @@
     transition:none!important;
   }
 }
+
+
+/* Antique jade Q&A ink, 2026-11
+ * Only jade boards are reskinned. Tortoise-shell questions retain their
+ * original photo, dark ink and game mechanics.
+ *
+ * NO text stroke, NO thick black lettering outline, NO dark rectangle
+ * or dark halo behind the writing. Legibility is provided by real contrast,
+ * tidy brush typography and restrained shallow-incision lighting only.
+ */
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade {
+  background-image:url("/assets/teaching-boards/jade-unified-antique.png")!important;
+  background-size:100% 100%!important;
+  background-position:center!important;
+  background-repeat:no-repeat!important;
+  aspect-ratio:1122 / 1402!important;
+  width:min(560px,91vw,calc(80dvh - 64px))!important;
+  height:auto!important;
+  transform:translate(-50%,-50%)!important;
+  --jade-write-x:13%!important;
+  --jade-write-y:19%!important;
+  --jade-write-w:74%!important;
+  --jade-write-h:62%!important;
+  --antique-ink:#F2DEB6;
+  --antique-small:#EBD6AE;
+}
+
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade .mj-jade-quiz-page {
+  background:transparent!important;
+  color:var(--antique-ink)!important;
+}
+
+/* A centered brush-written paragraph: ~10-11 Chinese characters per line.
+   The original JS fitQuestion() and page overflow protection are retained. */
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade .mj-jade-quiz-question {
+  align-self:center!important;
+  width:max-content!important;
+  max-width:min(100%,10.8em)!important;
+  margin:0 auto!important;
+  font-family:"Zhaohua Typewriter","KaiTi","STKaiti","Kaiti SC",
+              "Noto Serif CJK SC",serif!important;
+  font-size:var(--jade-question-size,20px)!important;
+  font-weight:600!important;
+  letter-spacing:.025em!important;
+  line-height:1.43!important;
+  text-align:center!important;
+  overflow-wrap:anywhere;
+  white-space:normal!important;
+  color:var(--antique-ink)!important;
+  -webkit-text-stroke:0!important;
+  /* Slight warm incision shading only—not a black outline. */
+  text-shadow:0 1px 1px rgba(62,40,25,.45),
+              0 -1px 0 rgba(255,241,207,.20)!important;
+}
+
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade .mj-jade-quiz-options {
+  align-self:center!important;
+  width:84%!important;
+  max-width:100%!important;
+  margin:0 auto!important;
+  column-gap:clamp(8px,.8cqw,12px)!important;
+  row-gap:clamp(4px,.55cqw,8px)!important;
+}
+
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade
+:is(.mj-jade-quiz-option,.mj-jade-quiz-confirm,.mj-jade-quiz-feedback) {
+  font-family:"Zhaohua Typewriter","KaiTi","STKaiti","Kaiti SC",
+              "Noto Serif CJK SC",serif!important;
+  font-weight:600!important;
+  letter-spacing:.008em!important;
+  color:var(--antique-small)!important;
+  -webkit-text-stroke:0!important;
+  text-shadow:0 1px 1px rgba(62,40,25,.42),
+              0 -1px 0 rgba(255,241,207,.16)!important;
+}
+
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade .mj-jade-quiz-footer {
+  align-self:center!important;
+  width:84%!important;
+  margin:0 auto!important;
+  min-height:clamp(21px,2.5cqw,29px)!important;
+}
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade
+  .mj-jade-quiz-option:not(:disabled):is(:hover,:focus-visible),
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade
+  .mj-jade-quiz-option.is-selected,
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade
+  .mj-jade-quiz-confirm:not(:disabled):is(:hover,:focus-visible) {
+  color:#F8C681!important;
+  -webkit-text-stroke:0!important;
+  text-shadow:0 1px 1px rgba(69,36,16,.50)!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade .mj-jade-quiz-feedback.is-wrong {
+  color:#F2B6A4!important;
+}
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade .mj-jade-quiz-feedback.is-correct {
+  /* √回答正确 uses the exact same ink, without a different green treatment. */
+  color:var(--antique-ink)!important;
+  -webkit-text-fill-color:var(--antique-ink)!important;
+  -webkit-text-stroke:0!important;
+  text-shadow:0 1px 1px rgba(62,40,25,.45),
+              0 -1px 0 rgba(255,241,207,.20)!important;
+}
+/* Skip remains an understated neutral action; never gold on hover. */
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade
+  .mj-jade-quiz-skip,
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade
+  .mj-jade-quiz-skip:is(:hover,:focus-visible,:active) {
+  color:var(--antique-small)!important;
+  -webkit-text-fill-color:var(--antique-small)!important;
+  -webkit-text-stroke:0!important;
+  text-shadow:0 1px 1px rgba(62,40,25,.40)!important;
+}
+#app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade
+  :is(button):focus-visible {
+  outline:1px solid rgba(244,211,154,.65)!important;
+  outline-offset:2px!important;
+}
+@media(max-width:480px),(max-height:550px) {
+  #app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade
+    .mj-jade-quiz-question {
+    max-width:min(100%,11em)!important;
+    line-height:1.33!important;
+    letter-spacing:0!important;
+  }
+}

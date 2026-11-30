@@ -1,0 +1,36 @@
+/* ZSHXJ｜Native jade knife cursor.
+ *
+ * IMPORTANT: This file MUST load as an external stylesheet.
+ * server.py sends CSP `style-src 'self'`; inline <style> is blocked.
+ *
+ * Unlike the previous implementation, we never draw a second pointer. This
+ * is the browser cursor itself, with the original 50x50 RGBA knife PNG.
+ *
+ * The fallback is `none`, not the OS pointer, during asset preload.
+ */
+html[data-zshxj-knife="purple"]:not([data-zshxj-knife-down="1"]):not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3),
+html[data-zshxj-knife="purple"]:not([data-zshxj-knife-down="1"]):not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3) *,
+html[data-zshxj-knife="purple"]:not([data-zshxj-knife-down="1"]):not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3) *::before,
+html[data-zshxj-knife="purple"]:not([data-zshxj-knife-down="1"]):not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3) *::after {
+  cursor: url("/assets/ui/jade-knife-purple.png") 5 5, none !important;
+}
+html[data-zshxj-knife="purple"][data-zshxj-knife-down="1"]:not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3),
+html[data-zshxj-knife="purple"][data-zshxj-knife-down="1"]:not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3) *,
+html[data-zshxj-knife="purple"][data-zshxj-knife-down="1"]:not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3) *::before,
+html[data-zshxj-knife="purple"][data-zshxj-knife-down="1"]:not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3) *::after {
+  cursor: url("/assets/ui/jade-knife-purple-pressed.png") 5 5, none !important;
+}
+html[data-zshxj-knife="blue"]:not([data-zshxj-knife-down="1"]):not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3),
+html[data-zshxj-knife="blue"]:not([data-zshxj-knife-down="1"]):not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3) *,
+html[data-zshxj-knife="blue"]:not([data-zshxj-knife-down="1"]):not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3) *::before,
+html[data-zshxj-knife="blue"]:not([data-zshxj-knife-down="1"]):not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3) *::after {
+  cursor: url("/assets/ui/jade-knife-blue.png") 5 5, none !important;
+}
+html[data-zshxj-knife="blue"][data-zshxj-knife-down="1"]:not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3),
+html[data-zshxj-knife="blue"][data-zshxj-knife-down="1"]:not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3) *,
+html[data-zshxj-knife="blue"][data-zshxj-knife-down="1"]:not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3) *::before,
+html[data-zshxj-knife="blue"][data-zshxj-knife-down="1"]:not(#__jade_sp_1):not(#__jade_sp_2):not(#__jade_sp_3) *::after {
+  cursor: url("/assets/ui/jade-knife-blue-pressed.png") 5 5, none !important;
+}
+/* If an earlier runtime created an SVG follower, ensure it cannot compete. */
+#jade-game-pointer { display: none !important; pointer-events: none !important; }
