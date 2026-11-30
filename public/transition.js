@@ -172,6 +172,18 @@ export function cloudDescend(swap, options = {}) {
       touched.length = 0;
     }
 
+    // enter.from may be "fit": shrink the incoming scene until the WHOLE
+    // scene (e.g. the full world-map canvas, which extends beyond the
+    // navigable core) fits the viewport, then zoom back to 1 from there.
+    function resolveEnterFrom(enterEl) {
+      if (options.enter?.from === "fit" && enterEl) {
+        const w = enterEl.offsetWidth, h = enterEl.offsetHeight;
+        if (w > 0 && h > 0) return Math.min(1, innerWidth / w, innerHeight / h);
+        return 1;
+      }
+      return options.enter?.from ?? .94;
+    }
+
     const exitEl = resolveElement(options.exit?.el);
     const exitTo = options.exit?.to ?? 1.45;
     if (exitEl && options.exit) {
@@ -189,6 +201,7 @@ export function cloudDescend(swap, options = {}) {
 
     let enterEl = null;
     let swapped = false;
+    let ascendLayer = null;
 
     function drawFog(progress,density) {
       if (!ctx) return;
@@ -213,9 +226,121 @@ export function cloudDescend(swap, options = {}) {
       ctx.globalAlpha=1;
     }
 
-    const start=performance.now();
     const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+
+    /** Ascent variant (home -> world map): the tall entry artwork pans up
+     *  from its bottom-aligned framing to the cloud sea at its top, fog
+     *  closes over the last stretch, the view swaps, and the usual descent
+     *  settle clears into the new scene. options.ascend = {src, durationMs};
+     *  options.durationMs times the descent half. */
+    async function runAscend() {
+      // The shared fog overlay normally leaves the fixed header strip
+      // uncovered. During an ascent that strip would stay unfogged (a hard
+      // horizontal edge) and the incoming top bar would pop in at the swap
+      // while everything below is still white. Cover the full viewport for
+      // this variant so the header fogs and clears with the rest.
+      overlay.style.top = "0px";
+      canvas.height = Math.max(2, Math.ceil(innerHeight * scale));
+      const ascendMs = options.ascend.durationMs ?? 1050;
+      ascendLayer = document.createElement("div");
+      ascendLayer.style.cssText =
+        "position:fixed;inset:0;z-index:5400;overflow:hidden;pointer-events:none;";
+      const img = document.createElement("img");
+      img.alt = "";
+      img.setAttribute("aria-hidden", "true");
+      img.style.cssText =
+        "position:absolute;left:0;top:0;max-width:none;pointer-events:none;";
+      img.src = options.ascend.src;
+      ascendLayer.append(img);
+      document.body.append(ascendLayer);
+      try {
+        await Promise.race([
+          img.decode?.() ?? Promise.resolve(),
+          new Promise(resolve => setTimeout(resolve, 900)),
+        ]);
+      } catch { /* framing falls back to the defaults below */ }
+      const iw = img.naturalWidth || 1672;
+      const ih = img.naturalHeight || 1500;
+      const vw = innerWidth, vh = innerHeight;
+      const s = Math.max(vw / iw, vh / ih);
+      const w = Math.ceil(iw * s), h = Math.ceil(ih * s);
+      img.style.width = `${w}px`;
+      img.style.height = `${h}px`;
+      const x = Math.round((vw - w) / 2);
+      const yStart = Math.round(vh - h);
+      img.style.transform = `translate3d(${x}px, ${yStart}px, 0)`;
+
+      const aStart = performance.now();
+      while (true) {
+        const now = await nextFrame();
+        const p = clamp01((now - aStart) / ascendMs);
+        // Liftoff easing: starts at a brisk pace and keeps accelerating
+        // (velocity 0.65x -> 1.35x of average) instead of the gentle
+        // smoothstep used elsewhere; the fog swallows the abrupt end.
+        const e = p * (.65 + .35 * p);
+        const y = yStart * (1 - e);
+        img.style.transform = `translate3d(${x}px, ${Math.round(y)}px, 0)`;
+        const density = smoothstep((p - .5) / .5);
+        veil.style.opacity = String(density);
+        drawFog(.5 + p * .5, density);
+        if (p >= 1) break;
+      }
+      veil.style.opacity = "1";
+      await swap();
+      swapped = true;
+      ascendLayer.remove();
+      ascendLayer = null;
+      if (options.enter) {
+        enterEl = resolveElement(options.enter.el);
+        if (enterEl) {
+          touch(enterEl);
+          enterEl.style.transformOrigin = options.enter.origin || "50% 50%";
+          enterEl.style.scale = String(resolveEnterFrom(enterEl));
+          // Do not start the descent reveal until the incoming scene's own
+          // artwork can actually paint; on a slow first load the fog would
+          // otherwise clear onto an empty (dark) scene and the zoom would
+          // play unseen. Capped so a stuck image never traps the transition.
+          const sceneImg = enterEl.querySelector?.("img");
+          if (sceneImg) {
+            // "load" alone is not enough: the bytes can be in while the
+            // bitmap is still unpainted, and the fog would clear onto a
+            // dark scene. decode() resolves only once this element's
+            // bitmap is ready to paint. Capped so it can never trap the
+            // transition.
+            await Promise.race([
+              (sceneImg.decode?.() ?? Promise.resolve()).catch(() => {}),
+              new Promise(resolve => setTimeout(resolve, 2000)),
+            ]);
+          }
+        }
+      }
+      const hold = clamp01(options.enter?.hold ?? 0);
+      const dStart = performance.now();
+      while (true) {
+        const now = await nextFrame();
+        const p = clamp01((now - dStart) / durationMs);
+        const density = 1 - smoothstep(clamp01((p - hold) / .55));
+        veil.style.opacity = String(density);
+        drawFog(1 - p * .3, density);
+        if (enterEl && options.enter) {
+          const from = resolveEnterFrom(enterEl);
+          // The zoom deliberately lags the fog: it only starts once the
+          // fog has thinned enough to see the scene (p .2) and runs to the
+          // end, so the wide "fit" framing is actually visible instead of
+          // passing behind full fog.
+          const zoomP = clamp01((p - .2) / .8);
+          enterEl.style.scale = String(from + (1 - from) * smoothstep(zoomP));
+        }
+        if (p >= 1) break;
+      }
+    }
+
+    const start=performance.now();
     try {
+      if (options.ascend?.src) {
+        await runAscend();
+        return;
+      }
       while (true) {
         const now = await nextFrame();
         const progress = clamp01((now-start)/durationMs);
@@ -232,7 +357,7 @@ export function cloudDescend(swap, options = {}) {
           const hold=clamp01(options.enter?.hold ?? 0);
           density=1-smoothstep((half-hold)/Math.max(.001,1-hold));
           if(enterEl && options.enter) {
-            const from=options.enter.from ?? .94;
+            const from=resolveEnterFrom(enterEl);
             enterEl.style.scale=String(from+(1-from)*smoothstep(half));
           }
         }
@@ -248,7 +373,7 @@ export function cloudDescend(swap, options = {}) {
             if(enterEl) {
               touch(enterEl);
               enterEl.style.transformOrigin=options.enter.origin || "50% 50%";
-              enterEl.style.scale=String(options.enter.from ?? .94);
+              enterEl.style.scale=String(resolveEnterFrom(enterEl));
             }
           }
         }
@@ -257,6 +382,7 @@ export function cloudDescend(swap, options = {}) {
     } finally {
       // A failed navigation must never leave a fullscreen layer in place.
       restoreAll();
+      ascendLayer?.remove();
       overlay.remove();
     }
   };

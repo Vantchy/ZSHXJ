@@ -1,6 +1,6 @@
 /* ZSHXJ QUEST NAVIGATION V2 */
 /* 学生游戏入口：身份认证、章节导航、进度保存与个人成绩。 */
-import { cloudDescend, primeSceneArt } from "./transition.js?v=glide-2";
+import { cloudDescend, primeSceneArt } from "./transition.js?v=glide-3";
 import { mountStoryFeel } from "./story-feel.js";
 import {
   api, hasToken, setToken, clearToken, getAuthSnapshot, isAuthSnapshotCurrent,
@@ -232,6 +232,7 @@ function saveChapter(chapterId, state, checkpoint, ownerSession = getAuthSnapsho
 /** 进入屏只负责视觉和导航；不参与账号认证。 */
 function showLanding() {
   page("铸算 · 华夏纪", "landing");
+  primeSceneArt("/assets/scenes/landing-tall.png");
   const enter = button("点击进入游戏", root, () => {
     if (me) showHome();
     else showAuth("login");
@@ -371,6 +372,7 @@ function managementContext() {
 function showHome() {
   if (me?.role === "admin") return renderAdmin(managementContext(), "overview");
   page("主界面", "home");
+  primeSceneArt("/assets/scenes/world-map-grand.png");
   const role = { student: "学生", teacher: "教师", admin: "管理员" }[me.role] || me.role;
   el("p", `${me.displayName}（${role}）`, root);
   if (me.role === "student") {
@@ -380,7 +382,12 @@ function showHome() {
     el("span", `第一章 · 正式关卡已完成 ${completedLevels}/4`, summary);
     el("strong", `铜钱 ${gameProfile.balance || 0}`, summary);
     el("small", `已收集器物 ${progressCount}`, summary);
-    button("开始", root, showMap);
+    button("开始", root, () => cloudDescend(showMap, {
+        ascend: { src: "/assets/scenes/landing-tall.png", durationMs: 1050 },
+        fade: () => [...root.children],
+        enter: { el: () => document.querySelector(".map-camera-scene"), from: "fit", hold: 0.08 },
+        durationMs: 1400,
+      }));
     button("成绩", root, showMyScores);
     button("成就", root, () => showPlaceholder("成就"));
   }

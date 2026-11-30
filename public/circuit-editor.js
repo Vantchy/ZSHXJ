@@ -30,7 +30,7 @@ export const mount = async ctx => {
   const {container, api, chapter, level, state, saveProgress, exit, signal} = ctx;
   const levelId = level.id;
   // Lets players verify that a hard reload actually loaded this repair.
-  if(typeof window!=='undefined')window.__ZSHXJWireFixVersion='2026-11-29-foreign-lanes-v5';
+  if(typeof window!=='undefined')window.__ZSHXJWireFixVersion='2026-11-29-component-fork-v6';
   const registryReply = await api("GET", "/api/circuit/components");
   if (signal?.aborted) return;
   container.setAttribute('data-level-description', level.description || '');
@@ -1575,7 +1575,8 @@ export const mount = async ctx => {
    * Both preserve terminal nets, existing exterior geometry and remote wires.
    * The result is a single atomic edit within the caller's history action.
    */
-  function normalizeLocalCopper(touchedKeys,{createForks=true,maxChanges=3}={}){
+  function normalizeLocalCopper(touchedKeys,{createForks=true,maxChanges=3,
+    maxJunctionShift=280,allowNearParallel=true}={}){
     const watched=new Set(touchedKeys||[]);
     if(!watched.size)return {changes:0,topology:false};
     const out={changes:0,topology:false};
@@ -1650,7 +1651,7 @@ export const mount = async ctx => {
           let left=legOut(first,i,common),right=legOut(second,j,common);
           if(!left||!right)continue;
           let fork=sharedOutgoingFork(left,right);
-          if(!fork){
+          if(!fork&&allowNearParallel){
             const pulledRight=pullNearPrefix(left,right);
             const pulledLeft=pulledRight?null:pullNearPrefix(right,left);
             if(pulledRight){
@@ -1738,7 +1739,7 @@ export const mount = async ctx => {
         for(let a=0;a<3;a++)for(let b=a+1;b<3;b++){
           let firstLeg=outward[a],secondLeg=outward[b];
           let overlap=sharedOutgoingFork(firstLeg,secondLeg);
-          if(!overlap){
+          if(!overlap&&allowNearParallel){
             const movedSecond=pullNearPrefix(firstLeg,secondLeg);
             const movedFirst=movedSecond?null:pullNearPrefix(secondLeg,firstLeg);
             if(movedSecond){
@@ -1749,7 +1750,7 @@ export const mount = async ctx => {
               if(found){firstLeg=movedFirst;overlap=found;}
             }
           }
-          if(!overlap||overlap.length<24||overlap.length>280||
+          if(!overlap||overlap.length<24||overlap.length>maxJunctionShift||
              !withinWorkspace(overlap.point))continue;
           const first=splitPathAt(firstLeg,overlap.point,10);
           const second=splitPathAt(secondLeg,overlap.point,10);
@@ -1844,7 +1845,8 @@ export const mount = async ctx => {
       render();return;
     }
     applyLocalComponentRoutes(active,plan);
-    normalizeLocalCopper([...plan.paths.keys()],{createForks:false});
+    // Component proposals already include any safe, local junction repair.
+    // A second unpreviewed normalization here would jump the dot after click.
     markChanged({resetState:false});
     status(`已旋转 ${component.id}，仅检查并更新 ${plan.affected.size} 条相连或被遮挡的导线。`,"success");
     render();scheduleSim();
@@ -1881,7 +1883,8 @@ export const mount = async ctx => {
           const edge={from:outcome.from,to:outcome.to};
           graph.wires.push(edge);
           insertWirePath(edge,sameEndpoint(outcome.from,join.attach)?join.prefix:[...join.prefix].reverse());
-          normalizeLocalCopper([wireKey(edge)]);
+          normalizeLocalCopper([wireKey(edge)],{
+            maxChanges:1,maxJunctionShift:36});
           intent("WIRE_DONE");markChanged();
           status("已连到现有汇流点，未增加重复节点或重合导线。","success");
           render();scheduleSim();return;
@@ -1895,9 +1898,13 @@ export const mount = async ctx => {
       const oriented=sameEndpoint(from,a)?newPath:[...newPath].reverse();
       insertWirePath(newWire,oriented);
     }
-    normalizeLocalCopper([wireKey(newWire)]);
+    const localTidy=normalizeLocalCopper([wireKey(newWire)],{
+      allowNearParallel:draftPoints.length<=1,maxChanges:1,
+      maxJunctionShift:36});
     intent("WIRE_DONE");markChanged();
-    status("连线已建立。多根线可以连接同一端子；若多个输出发生驱动冲突，模拟器将给出警告。","success");
+    status(localTidy.changes?
+      '连线已建立，并在本次连接附近整理了公共主干和真实分叉。':
+      '连线已建立。多根线可以连接同一端子；若多个输出发生驱动冲突，模拟器将给出警告。',"success");
     render();scheduleSim();
   }
   /** A freshly AUTO-created fork may start at the end of a 12-18-unit wide
@@ -2088,7 +2095,8 @@ export const mount = async ctx => {
       }
     }
     if(attach)normalizeLocalCopper([wireKey(first),wireKey(second),
-      ...graph.wires.filter(w=>w.from.comp===id||w.to.comp===id).map(wireKey)]);
+      ...graph.wires.filter(w=>w.from.comp===id||w.to.comp===id).map(wireKey)],
+      {maxChanges:1,maxJunctionShift:36});
     intent("RESET");
     markChanged({resetState:false});
     if(!attach){intent("PIN",{comp:id,pin:"out"});startDraft({comp:id,pin:"out"});}
@@ -2511,6 +2519,111 @@ export const mount = async ctx => {
     return candidates;
   }
 
+  /** A move of a DEVICE must not turn a genuine junction into a decorative
+   * bend.  This routine works on the complete, pointer-down COPPER geometry,
+   * but proposes only a small change to the three legs touching a junction.
+   * It neither changes netlist topology nor edits any unrelated wire.
+   *
+   * Most positions need no work at all. If two outgoing legs now occupy the
+   * same visible prefix, move the dot to their TRUE divergence, joining the
+   * untouched third leg through the old shared copper. The result is included
+   * in the preview, so mouse-up cannot suddenly relocate an invisible dot.
+   */
+  function reconcileComponentForks(active,basePlan){
+    if(!basePlan?.valid||!basePlan.affected?.size)return basePlan;
+    const incident=new Set();
+    for(const index of basePlan.affected){
+      const w=graph.wires[index];if(!w)continue;
+      for(const ep of [w.from,w.to]){
+        if(nodeById().get(ep.comp)?.type==='junction')incident.add(ep.comp);
+      }
+    }
+    if(!incident.size)return basePlan;
+    const paths=new Map(basePlan.paths),moves=new Map();
+    const current=(w,i)=>paths.get(wireKey(w))||active.originRoutes?.[i]?.points;
+    const {ids,endpointNet}=electricalNets();
+    const physical=physicalObstacles();
+    const pointDirection=(a,b)=>Math.abs(a.x-b.x)>.01?
+      (b.x>a.x?'R':'L'):(b.y>a.y?'D':'U');
+    for(const id of incident){
+      const node=nodeById().get(id),edges=junctionEdges(id);
+      if(!node||edges.length!==3||moves.has(id))continue;
+      const centre=junctionCentre(node);
+      const outgoing=edges.map(({w,index})=>{
+        const path=current(w,index);
+        if(!pathIsOrthogonal(path))return null;
+        return w.from.comp===id?path:[...path].reverse();
+      });
+      if(outgoing.some(path=>!path))continue;
+      // Do not change an already valid fork, even for a slightly shorter line.
+      const seen=new Set(outgoing.map(path=>pointDirection(path[0],path[1])));
+      const oldLegOverlap=outgoing.some((path,i)=>outgoing.some((other,j)=>
+        j>i&&collinearOverlap(path,occupiedSegments(other,'own'))>.01));
+      if(seen.size===3&&!oldLegOverlap)continue;
+      let best=null;
+      for(let a=0;a<3;a++)for(let b=a+1;b<3;b++){
+        const overlap=sharedOutgoingFork(outgoing[a],outgoing[b]);
+        // A junction should not spontaneously fly hundreds of pixels when a
+        // gate moves. Larger moves remain an explicit junction gesture.
+        if(!overlap||overlap.length>72||!withinWorkspace(overlap.point))continue;
+        const first=splitPathAt(outgoing[a],overlap.point,10);
+        const second=splitPathAt(outgoing[b],overlap.point,10);
+        if(!first||!second||!sameRoute(first.before,second.before))continue;
+        const other=3-a-b,third=compactPath([
+          ...first.before.slice().reverse(),...outgoing[other].slice(1)]);
+        const legs=[first.after,second.after,third],rewrites=new Map();
+        if(legs.some(path=>!pathIsOrthogonal(path)))continue;
+        const directions=new Set(legs.map(path=>pointDirection(path[0],path[1])));
+        if(directions.size!==3)continue;
+        if(legs.some((path,i)=>legs.some((other,j)=>j>i&&
+          collinearOverlap(path,occupiedSegments(other,'own'))>.01)))continue;
+        let good=true;
+        for(let k=0;k<3;k++){
+          const {w}=edges[k],candidate=compactPath(w.from.comp===id?
+            (k===a?legs[0]:k===b?legs[1]:legs[2]):
+            [...(k===a?legs[0]:k===b?legs[1]:legs[2])].reverse());
+          const otherEndpoint=w.from.comp===id?w.to:w.from;
+          const otherComp=nodeById().get(otherEndpoint.comp),otherPin=pinLookup(otherEndpoint);
+          const anchor=otherComp&&otherPin&&getPinPoint(otherComp,otherPin);
+          if(!pathIsOrthogonal(candidate)||!anchor||
+            !sameXY(w.from.comp===id?candidate[0]:candidate.at(-1),overlap.point)||
+            !sameXY(w.from.comp===id?candidate.at(-1):candidate[0],anchor)||
+            !candidate.every(withinWorkspace)||
+            pathHitsObstacles(candidate,physical,2)){
+            good=false;break;
+          }
+          const from=w.from.comp===id?{...overlap.point,side:'any'}:
+            getPinPoint(nodeById().get(w.from.comp),pinLookup(w.from));
+          const to=w.to.comp===id?{...overlap.point,side:'any'}:
+            getPinPoint(nodeById().get(w.to.comp),pinLookup(w.to));
+          if(!respectsTerminalSides(candidate,from.side,to.side)){
+            good=false;break;
+          }
+          rewrites.set(wireKey(w),candidate);
+        }
+        if(!good)continue;
+        const ownNet=endpointNet({comp:id,pin:'out'});
+        const stationary=graph.wires.flatMap((w,i)=>
+          edges.some(e=>e.index===i)?[]:
+          occupiedSegments(current(w,i)||[],ids[i]));
+        if([...rewrites.values()].some(path=>
+          unrelatedOverlap(path,stationary,ownNet)>.01))continue;
+        if(graph.components.some(c=>c.type==='junction'&&c.id!==id&&
+          Math.hypot(c.x+14-overlap.point.x,c.y+14-overlap.point.y)<10))continue;
+        if(!best||overlap.length>best.distance)
+          best={point:overlap.point,routes:rewrites,distance:overlap.length};
+      }
+      if(best){
+        moves.set(id,{x:best.point.x-14,y:best.point.y-14});
+        for(const [key,path] of best.routes)paths.set(key,path);
+      }
+    }
+    if(!moves.size)return basePlan;
+    const affected=new Set(basePlan.affected);
+    for(const [id] of moves)for(const e of junctionEdges(id))affected.add(e.index);
+    return {...basePlan,paths,affected,junctionMoves:moves};
+  }
+
   /** Incremental component translation/rotation, shared by drag preview and
    * pointerup. Only wires incident to the moved group and stationary wires
    * newly blocked by its physical glyph may change. All other stored routes
@@ -2558,6 +2671,10 @@ export const mount = async ctx => {
         !pathHitsObstacles(points,obstacles,2)&&
         unrelatedOverlap(points,occupied,ids[i])<0.01;
       let chosen=null,bestScore=Infinity;
+      const junctionPeers=[wire.from,wire.to].filter(end=>
+        nodes.get(end.comp)?.type==='junction').map(end=>({
+          end,peers:junctionEdges(end.comp).filter(e=>e.index!==i)
+        }));
       const consider=(raw,preserve=0)=>{
         if(!raw)return;
         const path=compactPath(raw);
@@ -2568,14 +2685,59 @@ export const mount = async ctx => {
         // The small anchor penalty only breaks ties between equally clean
         // routes, favoring the player's unchanged remote geometry.
         const metrics=routeInteractionMetrics(path,occupied,ids[i]);
+        let forkPenalty=0;
+        for(const {end,peers} of junctionPeers){
+          const actual=wire.from.comp===end.comp?path:[...path].reverse();
+          for(const leg of peers){
+            const original=arranged.get(wireKey(leg.w))||old[leg.index]?.points;
+            if(!pathIsOrthogonal(original))continue;
+            const outgoing=leg.w.from.comp===end.comp?original:[...original].reverse();
+            if(!sameXY(actual[0],outgoing[0]))continue;
+            const a=actual[1],b=outgoing[1],origin=actual[0];
+            if((a.x>origin.x+.01&&b.x>origin.x+.01)||
+               (a.x<origin.x-.01&&b.x<origin.x-.01)||
+               (a.y>origin.y+.01&&b.y>origin.y+.01)||
+               (a.y<origin.y-.01&&b.y<origin.y-.01))forkPenalty+=650;
+            forkPenalty+=collinearOverlap(actual,occupiedSegments(outgoing,'own'))*10;
+          }
+        }
         const score=length+turns*28+Math.max(0,turns-originalTurns)*12+
-          metrics.clarity*.20+metrics.repeatedCrossings*48+preserve*3;
+          metrics.clarity*.20+metrics.repeatedCrossings*48+preserve*3+forkPenalty;
         if(score<bestScore-0.01){chosen=path;bestScore=score;}
       };
       if(pathIsOrthogonal(previous)){
         const movedFrom=moved.has(wire.from.comp),movedTo=moved.has(wire.to.comp);
         for(const option of componentPinReconnectCandidates(previous,start,end,movedFrom,movedTo))
           consider(option.path,option.preserve);
+        // If this device is connected to a stationary junction, proactively
+        // try a free exit ray from the node. Otherwise independent reanchoring
+        // can draw TWO legs along the same copper and leave a false black dot.
+        const jointFrom=nodes.get(wire.from.comp)?.type==='junction';
+        const jointTo=nodes.get(wire.to.comp)?.type==='junction';
+        if(jointFrom!==jointTo){
+          const junction=jointFrom?start:end,other=jointFrom?end:start;
+          const occupiedRays=new Set();
+          for(const edge of junctionEdges(jointFrom?wire.from.comp:wire.to.comp)){
+            if(edge.index===i)continue;
+            const leg=arranged.get(wireKey(edge.w))||old[edge.index]?.points;
+            if(!pathIsOrthogonal(leg))continue;
+            const oriented=edge.w.from.comp===(jointFrom?wire.from.comp:wire.to.comp)?
+              leg:[...leg].reverse();
+            const next=oriented[1];
+            occupiedRays.add(Math.abs(next.x-junction.x)>.01?
+              (next.x>junction.x?'R':'L'):(next.y>junction.y?'D':'U'));
+          }
+          for(const [dir,dx,dy] of [['R',1,0],['L',-1,0],['U',0,-1],['D',0,1]]){
+            if(occupiedRays.has(dir))continue;
+            for(const span of [24,48]){
+              const lead={x:junction.x+span*dx,y:junction.y+span*dy};
+              if(!withinWorkspace(lead))continue;
+              const a=compactPath([junction,lead,{x:other.x,y:lead.y},other]);
+              const b=compactPath([junction,lead,{x:lead.x,y:other.y},other]);
+              for(const candidate of [a,b])consider(jointFrom?candidate:[...candidate].reverse(),1);
+            }
+          }
+        }
         // Legacy candidate stays as a fallback ONLY if it is actually clean.
         // This may be appropriate for a carefully shaped manual detour.
         consider(reanchorPath(previous,start,end),6);
@@ -2599,7 +2761,7 @@ export const mount = async ctx => {
       arranged.set(wireKey(wire),path);
       occupied.push(...occupiedSegments(path,ids[i]));
     }
-    return {valid:true,affected,paths:arranged};
+    return reconcileComponentForks(active,{valid:true,affected,paths:arranged});
   }
   function applyLocalComponentRoutes(active,plan){
     if(!plan?.valid)return false;
@@ -2611,6 +2773,12 @@ export const mount = async ctx => {
       if(!Object.hasOwn(paths,key)&&pathIsOrthogonal(previous))
         paths[key]=deep(previous);
     });
+    for(const [id,position] of plan.junctionMoves||[]){
+      const node=nodeById().get(id);
+      if(node?.type==='junction'){
+        node.x=position.x;node.y=position.y;
+      }
+    }
     for(const [key,points] of plan.paths){
       paths[key]=deep(points);
       graph.editorLayout.manualPaths[key]=true;
@@ -3975,20 +4143,29 @@ export const mount = async ctx => {
   }
   // Component drags keep their original routes frozen, but full-canvas SVG
   // rebuilds and local searches are limited to one task per animation frame.
-  function clearComponentDragVisual(){
+  function clearComponentDragVisual(active=null){
     if(componentDragRaf){cancelAnimationFrame(componentDragRaf);componentDragRaf=0;}
+    if(active?.kind==='component')for(const id of active.lastPreviewJunctions||[]){
+      const c=nodeById().get(id);
+      const el=[...compsLayer.children].find(x=>x.dataset.component===id);
+      if(c&&el)el.setAttribute('transform',`translate(${c.x} ${c.y})`);
+    }
     componentDragLayer.replaceChildren();
     for(const el of wiresLayer.querySelectorAll('[data-wire]'))el.style.opacity='';
   }
   function drawComponentDragVisual(active){
     // Translation is a transform on the existing symbol group. Full symbol,
     // grid, wire-hit, pin and label trees are NOT recreated per pointer frame.
-    const moved=new Set([active.id,...(active.followers||[]).map(f=>f.id)]);
+    const moved=new Set([active.id,...(active.followers||[]).map(f=>f.id),
+      ...(active.previewPlan?.junctionMoves?.keys()||[]),
+      ...(active.lastPreviewJunctions||[])]);
     for(const el of compsLayer.children){
       if(!moved.has(el.dataset.component))continue;
       const c=nodeById().get(el.dataset.component);
-      if(c)el.setAttribute('transform',`translate(${c.x} ${c.y})`);
+      const pos=active.previewPlan?.junctionMoves?.get(el.dataset.component)||c;
+      if(pos)el.setAttribute('transform',`translate(${pos.x} ${pos.y})`);
     }
+    active.lastPreviewJunctions=new Set(active.previewPlan?.junctionMoves?.keys()||[]);
     const moving=new Set([active.id,...(active.activeFollowers||[]).map(f=>f.id)]);
     const affected=active.previewPlan?.affected||new Set();
     const changed=new Set();
@@ -4256,7 +4433,7 @@ export const mount = async ctx => {
     drag=null;
     if(active.kind==='junction')clearJunctionDragVisual();
     if(active.kind==='wire')clearWireDragVisual();
-    if(active.kind==='component')clearComponentDragVisual();
+    if(active.kind==='component')clearComponentDragVisual(active);
     if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);
     if(active.kind==="component"){
       const c=nodeById().get(active.id);
@@ -4284,9 +4461,9 @@ export const mount = async ctx => {
             status('元件已回到原位置，原有手工布线完整保留。','info');
           }else{
             applyLocalComponentRoutes(active,plan);
-            const normalized=normalizeLocalCopper([...plan.paths.keys()],{createForks:false});
-            if(normalized.topology)markChanged({resetState:false});
-            else markGeometryChanged();
+            // The committed geometry is the exact candidate that was drawn.
+            // Never move a junction in a second, post-preview tidy pass.
+            markGeometryChanged();
             status(`元件已移动，仅更新 ${plan.affected.size} 条受影响的导线，其余线路保持不变。`,'success');
           }
         }
@@ -4339,7 +4516,10 @@ export const mount = async ctx => {
         if(!cancel&&wire&&proposal?.valid&&proposal.delta!==0){
           const oldKey=wireKey(wire);
           insertWirePath(wire,proposal.points);
-          const normalized=normalizeLocalCopper([oldKey]);
+          // Dragging a *segment* should never silently split other conductors or
+          // move a junction that the user did not touch. Explicit junction
+          // drags and new automatic wires own those topology changes.
+          const normalized={topology:false};
           if(normalized.topology){
             // The previous selected wire index may now point at a completely
             // different conductor after replacing 2 edges with 3.
