@@ -1,0 +1,148 @@
+/*
+ * ZSHXJ · NPC dialogue overflow containment
+ * Target: PearCrown/ZSHXJ public/main as checked on 2026-12-01.
+ *
+ * The scene's dialogue background, speaker portrait and dialogue progression
+ * stay under the existing room-visual.css / room.js implementation.
+ * This ONLY establishes a bounded layout for the text and the native buttons.
+ */
+
+/* A dialogue's painted background is the source of truth for its size.
+   Children must not create independent widths outside that background. */
+#app.page--room .room-dialogue.room-dialogue--open:not(.room-dialogue--notice) {
+  box-sizing: border-box;
+  max-width: min(100%, calc(100vw - 16px));
+}
+
+#app.page--room .room-dialogue.room-dialogue--open .npc-dialogue-layout {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Keep the existing game's fractional positions (text to the right of
+   portrait/nameplate); width:auto is CRITICAL for an absolutely positioned
+   child with left AND right defined in percentages. A previous width/min
+   content calculation must not let it run past the right edge. */
+#app.page--room .room-dialogue.room-dialogue--open .npc-dialogue-body {
+  box-sizing: border-box;
+  position: absolute;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: clamp(4px, .75vh, 9px);
+  overflow: hidden;
+}
+
+/* The typed sentence belongs in the available body width, not the
+   entire viewport. Keep explicit newlines while allowing CJK and long
+   punctuation/Latin strings to break normally. Long paragraphs remain
+   readable within the line's own invisible scroll region. */
+#app.page--room .room-dialogue.room-dialogue--open .npc-dialogue-body > p.npc-dialogue-line {
+  box-sizing: border-box;
+  display: block;
+  position: relative;
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0;
+  padding: 0 1px;
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  text-align: left;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+#app.page--room .room-dialogue.room-dialogue--open .npc-dialogue-body > p.npc-dialogue-line::-webkit-scrollbar {
+  display: none;
+}
+
+/* The game's own choices, "继续", "自动", "跳过" (where installed),
+   "关闭", etc. all keep their original button elements and callbacks.
+   They take the remaining bottom region, wrapping without escaping it. */
+#app.page--room .room-dialogue.room-dialogue--open
+  .npc-dialogue-body > .npc-dialogue-options.npc-dialogue-options--ready {
+  box-sizing: border-box;
+  position: relative !important;
+  inset: auto !important;
+  flex: 0 0 auto !important;
+  display: flex !important;
+  flex-direction: row;
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
+  align-items: center;
+  align-content: flex-end;
+  gap: 3px clamp(5px, .9vw, 14px);
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  min-height: 0;
+  max-height: 48%;
+  margin: 0 !important;
+  padding: 0 1px 1px;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+#app.page--room .room-dialogue.room-dialogue--open
+  .npc-dialogue-body > .npc-dialogue-options.npc-dialogue-options--ready::-webkit-scrollbar {
+  display: none;
+}
+
+#app.page--room .room-dialogue.room-dialogue--open
+  .npc-dialogue-options > :is(button, .npc-dialogue-option) {
+  box-sizing: border-box;
+  position: relative;
+  inset: auto;
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: auto !important;
+  min-height: 30px;
+  margin: 0 !important;
+  padding: 3px clamp(3px, .45vw, 8px);
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  line-height: 1.35;
+  transform: none !important;
+}
+
+/* The 27vh tall story sheet uses smaller margins on compact screens.
+   This preserves the original painted frame/position and text readability. */
+@media (max-width: 760px) {
+  #app.page--room .room-dialogue.room-dialogue--open .npc-dialogue-body {
+    gap: 3px;
+  }
+  #app.page--room .room-dialogue.room-dialogue--open
+    .npc-dialogue-body > .npc-dialogue-options.npc-dialogue-options--ready {
+    max-height: 52%;
+    gap: 2px 5px;
+  }
+  #app.page--room .room-dialogue.room-dialogue--open
+    .npc-dialogue-options > :is(button, .npc-dialogue-option) {
+    min-height: 26px;
+    padding: 2px 3px;
+    font-size: clamp(11px, 2.9vw, 15px);
+  }
+}
