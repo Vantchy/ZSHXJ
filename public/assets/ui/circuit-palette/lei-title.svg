@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="114" height="21" viewBox="0 0 114 21" fill="none">
+<!-- Two shallow, opposed "square-turn" motifs used as a title ornament.
+     Deliberately no birds, taotie faces, fictitious center emblem or third bar. -->
+<g stroke="#A68A64" stroke-width="1.35" opacity=".83" stroke-linejoin="round" stroke-linecap="square">
+  <path d="M5 17V4H39V16H25V9H33"/>
+  <path d="M109 17V4H75V16H89V9H81"/>
+</g>
+<g stroke="#9BA18B" stroke-width=".9" opacity=".67">
+  <path d="M5 20H41"/>
+  <path d="M109 20H73"/>
+</g>
+</svg>
