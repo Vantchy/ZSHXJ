@@ -253,232 +253,356 @@
 }
 
 
-/* =====================================================================
- * 电路关卡 · 竖式五铭牌 UI / visual-only (v1).
+/* ================================================================
+ * ZSHXJ — circuit workbench visual consolidation (v9).
  *
- * Why this lives here: circuit-level-intro.css is already loaded on
- * PearCrown/ZSHXJ main AFTER circuit-desktop.css. We extend the already
- * installed three-panel CSS rather than overwrite index.html,
- * app.js, circuit-desktop.js or circuit-editor.js.
- *
- * IMPORTANT:
- * - Five ORIGINAL action buttons, original text nodes and handlers.
- * - Matching order from circuit-desktop.js:
- *   save, run, submit, clear, reset.
- * - Only appearance / button hitbox changes; event listeners intact.
- * - Component palette, canvas viewport, minimap and canvas toolbar
- *   intentionally untouched.
- * ===================================================================== */
+ * Built against the real DOM of public/circuit-editor.js and
+ * public/circuit-desktop.js; not another patch on older v1–v8 rules.
+ * No changes to event handlers, SVG shapes, simulation, data or routes.
+ * ================================================================ */
 
-#app.ce-desktop-v2.circuit-level-page > .ce-v2-commandbar > .ce-actions {
-  /* The commandbar remains the same height; cards fit the old band. */
-  align-items: center !important;
-  justify-content: center !important;
-  gap: clamp(3px, .38vw, 7px) !important;
-  padding: 2px clamp(5px, .75vw, 14px) !important;
-  overflow: visible !important;
+#app.ce-desktop-v2.circuit-level-page {
+  --ce-bg: #f6e3c4;
+  --ce-decor-ink: #a77b4d;
+  --ce-decor-light: #e4c99d;
+  background-color: var(--ce-bg) !important;
 }
 
+/* 1. One uninterrupted tool shelf, with the four old painted corners.
+   Its two functional areas remain the native siblings. */
+#app.ce-desktop-v2.circuit-level-page > .ce-v2-commandbar {
+  position: relative !important;
+  box-sizing: border-box !important;
+  background: var(--ce-bg) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-v2-commandbar::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 2 !important;
+  pointer-events: none !important;
+  background-image:
+    url("/assets/ui/circuit-bar/corner-tl.png?v=9"),
+    url("/assets/ui/circuit-bar/corner-tr.png?v=9"),
+    url("/assets/ui/circuit-bar/corner-bl.png?v=9"),
+    url("/assets/ui/circuit-bar/corner-br.png?v=9") !important;
+  background-repeat: no-repeat !important;
+  background-size: 84px 40px,84px 40px,84px 40px,84px 40px !important;
+  background-position:
+    left 4px top 14px,
+    right 4px top 14px,
+    left 4px bottom 16px,
+    right 4px bottom 16px !important;
+  opacity: .78 !important;
+}
+/* Only one meander divider between shelf and stage. No second frame. */
+#app.ce-desktop-v2.circuit-level-page > .ce-v2-commandbar::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  height: 12px !important;
+  z-index: 12 !important;
+  pointer-events: none !important;
+  background: var(--meander, url("/assets/ui/circuit-bar/meander-divider.png"))
+              repeat-x center / 48px 12px !important;
+}
+
+/* Native palette has flex:1; native actions has flex:0. We preserve that
+   and adjust only the padding in the actions block, which naturally
+   moves the palette's right-arrow LEFT without faking a narrower viewport. */
+#app.ce-desktop-v2.circuit-level-page > .ce-v2-commandbar > .ce-palette,
+#app.ce-desktop-v2.circuit-level-page > .ce-v2-commandbar > .ce-actions {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: none !important;
+  align-items: center !important;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-v2-commandbar > .ce-palette {
+  position: relative !important;
+  top: -8px !important;
+  gap: 5px !important;
+  padding: 2px 3px 2px 8px !important;
+}
 #app.ce-desktop-v2.circuit-level-page
-  > .ce-v2-commandbar > .ce-actions > button.ce-button {
-  /* The buttons are now thin vertical plaques within the SAME top-right
-     action region. No reparenting, no new elements or click proxies. */
+  > .ce-v2-commandbar > .ce-palette > .ce-section-title {
+  position: relative !important;
   display: flex !important;
-  flex: 0 0 65px !important;
-  width: 65px !important;
-  min-width: 65px !important;
-  max-width: 65px !important;
-  height: 106px !important;
-  min-height: 106px !important;
-  max-height: 106px !important;
   align-items: center !important;
   justify-content: center !important;
+  align-self: center !important;
+  flex: 0 0 100px !important;
+  width: 100px !important;
+  min-width: 100px !important;
+  max-width: 100px !important;
+  height: auto !important;
+  min-height: 65px !important;
   margin: 0 !important;
-  padding: 10px 6px !important;
+  padding: 0 2px !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: #64462f !important;
+  font: 600 17px/1.35 var(--font-heading,serif) !important;
+  letter-spacing: .07em !important;
+  white-space: nowrap !important;
+}
+/* This small illustration was visibly competing with the four corners. */
+#app.ce-desktop-v2.circuit-level-page
+  > .ce-v2-commandbar > .ce-palette > .ce-section-title::before,
+#app.ce-desktop-v2.circuit-level-page
+  > .ce-v2-commandbar > .ce-palette > .ce-section-title::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+}
+#app.ce-desktop-v2.circuit-level-page
+  > .ce-v2-commandbar > .ce-palette > button.ce-v2-palette-arrow {
+  appearance: none !important;
+  display: grid !important;
+  place-items: center !important;
+  flex: 0 0 24px !important;
+  width: 24px !important;
+  min-width: 24px !important;
+  height: 44px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-size: 21px 33px !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  text-shadow: none !important;
+  opacity: .80 !important;
+  cursor: pointer;
+}
+#app.ce-desktop-v2.circuit-level-page
+  > .ce-v2-commandbar > .ce-palette > button.ce-v2-palette-arrow:first-of-type {
+  background-image: url("/assets/ui/circuit-bar/dialog-arrow-left.png") !important;
+}
+#app.ce-desktop-v2.circuit-level-page
+  > .ce-v2-commandbar > .ce-palette > button.ce-v2-palette-arrow:last-of-type {
+  background-image: url("/assets/ui/circuit-bar/dialog-arrow-right.png") !important;
+}
+#app.ce-desktop-v2.circuit-level-page
+  > .ce-v2-commandbar > .ce-palette > button.ce-v2-palette-arrow:hover:not(:disabled) {
+  background-color: transparent !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+#app.ce-desktop-v2.circuit-level-page
+  > .ce-v2-commandbar > .ce-palette > button.ce-v2-palette-arrow:disabled {
+  opacity: .27 !important;
+  cursor: default !important;
+}
+#app.ce-desktop-v2.circuit-level-page
+  > .ce-v2-commandbar > .ce-palette > .ce-v2-palette-viewport {
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+#app.ce-desktop-v2.circuit-level-page
+  .ce-v2-palette-track .ce-palette-list {
+  gap: 7px !important;
+}
+
+/* 2. Palette card: native first span = real SVG, second span = name.
+   Use EXACTLY ONE PNG in rest / hover / pressed / .is-active states.
+   No clip/filter/transform on original circuit symbol or wire geometry. */
+#app.ce-desktop-v2.circuit-level-page
+  .ce-v2-palette-track .ce-palette-list > .ce-palette-item {
+  display: grid !important;
+  grid-template-columns: 22px minmax(0,1fr) !important;
+  grid-template-rows: minmax(0,1fr) !important;
+  align-items: center !important;
+  justify-items: stretch !important;
+  column-gap: 3px !important;
+  row-gap: 0 !important;
+  flex: 0 0 120px !important;
+  box-sizing: border-box !important;
+  width: 120px !important;
+  min-width: 120px !important;
+  max-width: 120px !important;
+  height: 104px !important;
+  min-height: 104px !important;
+  max-height: 104px !important;
+  padding: 7px 8px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  overflow: visible !important;
+  background: transparent url("/assets/ui/circuit-palette/palette-card-unified.png?v=9")
+              no-repeat center / 100% 100% !important;
+  transition: opacity .12s ease !important;
+  filter: none !important;
+  transform: none !important;
+  user-select: none;
+  cursor: grab;
+}
+#app.ce-desktop-v2.circuit-level-page
+  .ce-v2-palette-track .ce-palette-list > .ce-palette-item::before,
+#app.ce-desktop-v2.circuit-level-page
+  .ce-v2-palette-track .ce-palette-list > .ce-palette-item::after {
+  content: none !important;
+  display: none !important;
+}
+/* Deliberately repeat the SAME background property for all state selectors,
+   beating the native style.css .is-active / :hover background shorthand. */
+#app.ce-desktop-v2.circuit-level-page
+  .ce-v2-palette-track .ce-palette-list > .ce-palette-item:is(:hover,:active,:focus-visible,.is-active,[aria-pressed="true"]) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent url("/assets/ui/circuit-palette/palette-card-unified.png?v=9")
+              no-repeat center / 100% 100% !important;
+  box-shadow: none !important;
+  transform: none !important;
+  filter: none !important;
+  opacity: .95 !important;
+}
+/* The focused keyboard control still receives a visible focus cue. */
+#app.ce-desktop-v2.circuit-level-page
+  .ce-v2-palette-track .ce-palette-list > .ce-palette-item:focus-visible {
+  outline: 2px solid #b18958 !important;
+  outline-offset: -3px !important;
+}
+#app.ce-desktop-v2.circuit-level-page
+  .ce-v2-palette-track .ce-palette-list > .ce-palette-item > span.ce-mini-symbol {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 63px !important;
+  min-height: 63px !important;
+  max-height: 63px !important;
+  flex: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
+}
+/* No selectors touch the nested svg.ce-palette-symbol. */
+#app.ce-desktop-v2.circuit-level-page
+  .ce-v2-palette-track .ce-palette-list > .ce-palette-item > span:last-of-type:not(.ce-mini-symbol) {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  width: 22px !important;
+  min-width: 22px !important;
+  max-width: 22px !important;
+  height: 85px !important;
+  min-height: 85px !important;
+  max-height: 85px !important;
+  padding: 3px 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-right: 1px solid rgba(161,119,76,.25) !important;
+  border-radius: 0 !important;
+  background: rgba(225,188,136,.07) !important;
+  color: #66472f !important;
+  font: 500 11px/1.13 var(--font-body,serif) !important;
+  writing-mode: vertical-rl !important;
+  text-orientation: upright !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+  letter-spacing: .01em !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+#app.ce-desktop-v2.circuit-level-page
+  .ce-v2-palette-track .ce-palette-list > .ce-palette-item > .ce-package-inspect {
+  position: absolute !important;
+  top: 1px !important;
+  right: 2px !important;
+  z-index: 2 !important;
+}
+
+/* 3. One clean five-button block. Same neutral plaque for all actions.
+   Increasing its RIGHT padding shifts all five plaques & palette-arrow
+   left, without squeezing the gap between action buttons.
+   Individual plaque is lifted 6px but keeps its real click target. */
+#app.ce-desktop-v2.circuit-level-page
+  > .ce-v2-commandbar > .ce-actions {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: clamp(9px,.69vw,13px) !important;
+  box-sizing: border-box !important;
+  padding: 0 clamp(53px,4.15vw,80px) 0 9px !important;
+  overflow: visible !important;
+}
+#app.ce-desktop-v2.circuit-level-page
+  > .ce-v2-commandbar > .ce-actions > button.ce-button {
+  position: relative !important;
+  top: -6px !important;
+  display: flex !important;
+  flex: 0 0 46px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 46px !important;
+  min-width: 46px !important;
+  max-width: 46px !important;
+  height: 84px !important;
+  min-height: 84px !important;
+  max-height: 84px !important;
+  margin: 0 !important;
+  padding: 5px 2px !important;
   box-sizing: border-box !important;
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  color: #47392e !important;
-  background-color: transparent !important;
-  background-repeat: no-repeat !important;
-  background-position: 50% 50% !important;
-  background-size: 100% 100% !important;
+  background: transparent url("/assets/ui/circuit-actions/action-neutral.png?v=9")
+              no-repeat center / 100% 100% !important;
+  color: #594531 !important;
+  font: 600 15px/1.2 var(--font-button,"KaiTi",serif) !important;
+  letter-spacing: .06em !important;
+  text-align: center !important;
+  text-shadow: none !important;
   writing-mode: vertical-rl !important;
   text-orientation: upright !important;
   white-space: normal !important;
-  font: 650 18px/1.12 var(--ui-text-font,
-      "Zhaohua Typewriter", "KaiTi", serif) !important;
-  letter-spacing: .11em !important;
-  text-align: center !important;
-  text-shadow: 0 1px rgba(254, 243, 215, .55) !important;
   cursor: pointer;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: filter 120ms ease, transform 120ms ease, opacity 120ms ease;
-}
-
-/* Exact five original button positions in circuit-desktop.js.
-   All images are transparent, derived from the five approved vertical
-   plaques, and share the same side motifs and silhouette. */
-#app.ce-desktop-v2.circuit-level-page
- > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(1) {
-  background-image: url("/assets/ui/circuit-actions/action-save.png") !important;
-  color: #33483c !important;
+  transition: opacity .12s ease !important;
 }
 #app.ce-desktop-v2.circuit-level-page
- > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(2) {
-  background-image: url("/assets/ui/circuit-actions/action-run.png") !important;
-  color: #674c2a !important;
-}
-#app.ce-desktop-v2.circuit-level-page
- > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(3) {
-  background-image: url("/assets/ui/circuit-actions/action-submit.png") !important;
-  color: #713b30 !important;
-}
-#app.ce-desktop-v2.circuit-level-page
- > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(4) {
-  background-image: url("/assets/ui/circuit-actions/action-clear.png") !important;
-  color: #505a5d !important;
-}
-#app.ce-desktop-v2.circuit-level-page
- > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(5) {
-  background-image: url("/assets/ui/circuit-actions/action-reset.png") !important;
-  color: #594d42 !important;
-}
-
-/* RUN keeps the genuine label from circuit-desktop.js: "▶ 运行".
-   Its triangular icon may appear as a small first upright glyph above 运行.
-   We never hardcode a pseudo-element label that would hide pending/error
-   button text from the gameplay.
- */
-#app.ce-desktop-v2.circuit-level-page
- > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(2) {
-  font-size: 16px !important;
-  letter-spacing: .04em !important;
-}
-
-#app.ce-desktop-v2.circuit-level-page
- > .ce-v2-commandbar > .ce-actions > button.ce-button:hover:not(:disabled) {
-  filter: brightness(1.045) saturate(1.06);
-  transform: translateY(-1px);
-}
-#app.ce-desktop-v2.circuit-level-page
- > .ce-v2-commandbar > .ce-actions > button.ce-button:active:not(:disabled) {
-  filter: brightness(.96);
-  transform: translateY(1px);
-}
-#app.ce-desktop-v2.circuit-level-page
- > .ce-v2-commandbar > .ce-actions > button.ce-button:focus-visible {
-  outline: 2px solid #886b47 !important;
-  outline-offset: -6px !important;
-}
-#app.ce-desktop-v2.circuit-level-page
- > .ce-v2-commandbar > .ce-actions > button.ce-button:disabled {
-  opacity: .52 !important;
-  filter: grayscale(.28);
+  > .ce-v2-commandbar > .ce-actions > button.ce-button:is(:hover,:active,:focus-visible) {
+  background: transparent url("/assets/ui/circuit-actions/action-neutral.png?v=9")
+              no-repeat center / 100% 100% !important;
   transform: none !important;
-  cursor: not-allowed !important;
+  filter: none !important;
+  opacity: .87 !important;
 }
-
-/* Original desktop commandbar is 148px tall with a 112px usable inner
-   row. Shrink only the cards at narrower widths; canvas sizes, palette
-   scrolling and the DOM hierarchy are unchanged. */
-@media (max-width: 1180px) {
-  #app.ce-desktop-v2.circuit-level-page
-   > .ce-v2-commandbar > .ce-actions > button.ce-button {
-    flex-basis: 57px !important;
-    width: 57px !important;
-    min-width: 57px !important;
-    max-width: 57px !important;
-    height: 100px !important;
-    min-height: 100px !important;
-    max-height: 100px !important;
-    font-size: 16px !important;
-    padding: 8px 4px !important;
-  }
+#app.ce-desktop-v2.circuit-level-page
+  > .ce-v2-commandbar > .ce-actions > button.ce-button:focus-visible {
+  outline: 2px solid #ad8554 !important;
+  outline-offset: 1px !important;
 }
-@media (max-width: 760px) {
-  /* The game's existing command band gets 100px usable inner height. */
-  #app.ce-desktop-v2.circuit-level-page
-   > .ce-v2-commandbar > .ce-actions {
-    gap: 1px !important;
-    padding: 0 2px !important;
-  }
-  #app.ce-desktop-v2.circuit-level-page
-   > .ce-v2-commandbar > .ce-actions > button.ce-button {
-    flex-basis: clamp(34px, 9.5vw, 44px) !important;
-    width: clamp(34px, 9.5vw, 44px) !important;
-    min-width: clamp(34px, 9.5vw, 44px) !important;
-    max-width: clamp(34px, 9.5vw, 44px) !important;
-    height: 91px !important;
-    min-height: 91px !important;
-    max-height: 91px !important;
-    font-size: 13px !important;
-    letter-spacing: 0 !important;
-    padding: 5px 2px !important;
-  }
-  #app.ce-desktop-v2.circuit-level-page
-   > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(2) {
-    font-size: 12px !important;
-  }
+#app.ce-desktop-v2.circuit-level-page
+  > .ce-v2-commandbar > .ce-actions > button.ce-button:disabled {
+  opacity: .46 !important;
+  cursor: default !important;
 }
-@media (prefers-reduced-motion: reduce) {
-  #app.ce-desktop-v2.circuit-level-page
-   > .ce-v2-commandbar > .ce-actions > button.ce-button {
-    transition: none !important;
-  }
-}
-
-/* Extra-small viewport safeguard: keep a usable palette scroll lane.
-   This DOES NOT affect desktop visual proportions or the circuit canvas. */
-@media (max-width: 360px) {
-  #app.ce-desktop-v2.circuit-level-page
-   > .ce-v2-commandbar > .ce-actions {
-    gap: 1px !important;
-    padding: 0 1px !important;
-  }
-  #app.ce-desktop-v2.circuit-level-page
-   > .ce-v2-commandbar > .ce-actions > button.ce-button {
-    flex-basis: 30px !important;
-    width: 30px !important;
-    min-width: 30px !important;
-    max-width: 30px !important;
-    height: 85px !important;
-    min-height: 85px !important;
-    max-height: 85px !important;
-    padding: 4px 1px !important;
-    font-size: 11px !important;
-  }
-  #app.ce-desktop-v2.circuit-level-page
-   > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(2) {
-    font-size: 10px !important;
-  }
-  #app.ce-desktop-v2.circuit-level-page
-   > .ce-v2-commandbar > .ce-palette > .ce-section-title {
-    flex: 0 0 42px !important;
-    font-size: 11px !important;
-  }
-  #app.ce-desktop-v2.circuit-level-page
-   .ce-v2-palette-arrow {
-    flex: 0 0 18px !important;
-    width: 18px !important;
-    min-width: 18px !important;
-  }
-}
-
-
-/* ==================================================================
-   Circuit editor minor polish v2: RUN glyph + warm-sand canvas.
-   Loaded from the existing, same-origin circuit-level-intro.css.
-   Visual-only: no changes to circuit-desktop.js or circuit-editor.js.
-   ================================================================== */
-
-/* The original RUN button text is "▶ 运行" in circuit-desktop.js.
-   Keep the real text node and existing event/accessibility bindings.
-   Hide the glyphs visually and paint ONLY "运行" as a CSS after-label.
-   No new clickable overlay; ::after belongs to the original <button>.
- */
+/* Keep "▶ 运行" as the original accessible string; display just "运行". */
 #app.ce-desktop-v2.circuit-level-page
   > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(2) {
   font-size: 0 !important;
@@ -487,56 +611,176 @@
 }
 #app.ce-desktop-v2.circuit-level-page
   > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(2)::after {
-  content: "运行";
-  display: block;
-  font-family: var(--font-button, "Zhaohua Typewriter", "KaiTi", serif);
-  font-size: 18px;
-  line-height: 1.12;
-  font-weight: 650;
-  letter-spacing: .11em;
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  white-space: nowrap;
-  text-align: center;
-  color: inherit;
-  text-shadow: 0 1px rgba(254, 243, 215, .55);
-  pointer-events: none;
+  content: "运行" !important;
+  display: inline-block;
+  color: #594531 !important;
+  font: 600 15px/1.2 var(--font-button,"KaiTi",serif) !important;
+  writing-mode: vertical-rl !important;
+  text-orientation: upright !important;
+  letter-spacing: .06em !important;
+  pointer-events: none !important;
 }
 
-/* The sample image averages approximately #F0C48E. This is a gentle
-   blend with the game's original #F8EDD6: no paper/grain bitmap is tiled.
-   --ce-bg paints BOTH the viewport and the real SVG workspace. */
-#app.ce-desktop-v2.circuit-level-page.circuit-editor-host {
-  --ce-bg: #F6E3C4;
-}
-/* The desktop stage has its own !important background; keep it identical
-   to the actual SVG workspace to avoid seams while panning/zooming. */
+/* 4. Stage frame: true eight-point chamfer, NOT a smaller rounded box.
+   No extra inset rectangle, just a very faint matched corner painting.
+   Controls/SVG stay exactly where the circuit editor placed them. */
 #app.ce-desktop-v2.circuit-level-page .ce-layout > .ce-stage {
-  background-color: var(--ce-bg) !important;
+  position: relative !important;
+  box-sizing: border-box !important;
+  border: 1px solid #c4a477 !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+  clip-path: polygon(
+    9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),
+    calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px
+  ) !important;
+  box-shadow: none !important;
+  background: var(--ce-bg) !important;
 }
-#app.ce-desktop-v2.circuit-level-page .ce-stage > .ce-canvas-wrap {
+#app.ce-desktop-v2.circuit-level-page .ce-layout > .ce-stage > .ce-canvas-wrap {
   background-color: var(--ce-bg) !important;
 }
 #app.ce-desktop-v2.circuit-level-page .ce-workspace-paper {
   fill: var(--ce-bg) !important;
 }
+#app.ce-desktop-v2.circuit-level-page .ce-layout > .ce-stage::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 3px !important;
+  z-index: 4 !important;
+  pointer-events: none !important;
+  background-image:
+    url("/assets/ui/circuit-stage/stage-tl.png?v=9"),
+    url("/assets/ui/circuit-stage/stage-tr.png?v=9"),
+    url("/assets/ui/circuit-stage/stage-bl.png?v=9"),
+    url("/assets/ui/circuit-stage/stage-br.png?v=9") !important;
+  background-size: 42px 23px,42px 23px,42px 23px,42px 23px !important;
+  background-position: left top,right top,left bottom,right bottom !important;
+  background-repeat: no-repeat !important;
+  opacity: .52 !important;
+}
+#app.ce-desktop-v2.circuit-level-page .ce-layout > .ce-stage::after {
+  content: none !important;
+  display: none !important;
+}
 
-@media (max-width: 1180px) {
+@media (max-width:1180px) {
   #app.ce-desktop-v2.circuit-level-page
-    > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(2)::after {
-    font-size: 16px;
+    > .ce-v2-commandbar > .ce-palette > .ce-section-title {
+    flex-basis: 85px !important;
+    width: 85px !important;
+    min-width: 85px !important;
+    max-width: 85px !important;
+    font-size: 14px !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page
+    > .ce-v2-commandbar > .ce-actions {
+    gap: 8px !important;
+    padding-right: clamp(35px,4vw,53px) !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page
+    > .ce-v2-commandbar > .ce-actions > button.ce-button {
+    flex-basis: 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    max-width: 42px !important;
+    height: 80px !important;
+    min-height: 80px !important;
+    max-height: 80px !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page
+    .ce-v2-palette-track .ce-palette-list > .ce-palette-item {
+    flex-basis: 112px !important;
+    width: 112px !important;
+    min-width: 112px !important;
+    max-width: 112px !important;
+    height: 100px !important;
+    min-height: 100px !important;
+    max-height: 100px !important;
   }
 }
-@media (max-width: 760px) {
+@media (max-width:760px) {
+  #app.ce-desktop-v2.circuit-level-page
+    > .ce-v2-commandbar::before {
+    background-size: 39px 20px,39px 20px,39px 20px,39px 20px !important;
+    background-position: left 2px top 10px,right 2px top 10px,
+                         left 2px bottom 14px,right 2px bottom 14px !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page
+    > .ce-v2-commandbar > .ce-palette {gap:3px !important;padding:5px 3px 6px!important;}
+  #app.ce-desktop-v2.circuit-level-page
+    > .ce-v2-commandbar > .ce-palette > .ce-section-title {
+    flex-basis: 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    max-width: 42px !important;
+    font-size: 11px !important;
+    white-space: normal !important;
+    line-height: 1.18 !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page
+    > .ce-v2-commandbar > .ce-palette > button.ce-v2-palette-arrow {
+    flex-basis: 16px !important;
+    width: 16px !important;
+    min-width: 16px !important;
+    height: 35px !important;
+    background-size: 15px 24px !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page
+    > .ce-v2-commandbar > .ce-actions {gap:2px!important;padding:0 5px!important;}
+  #app.ce-desktop-v2.circuit-level-page
+    > .ce-v2-commandbar > .ce-actions > button.ce-button {
+    top: -3px !important;
+    flex-basis: clamp(25px,7.6vw,32px) !important;
+    width: clamp(25px,7.6vw,32px) !important;
+    min-width: clamp(25px,7.6vw,32px) !important;
+    max-width: clamp(25px,7.6vw,32px) !important;
+    height: 70px !important;
+    min-height: 70px !important;
+    max-height: 70px !important;
+    font-size: 11px !important;
+  }
   #app.ce-desktop-v2.circuit-level-page
     > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(2)::after {
-    font-size: 13px;
-    letter-spacing: 0;
+    font-size: 11px !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page
+    .ce-v2-palette-track .ce-palette-list > .ce-palette-item {
+    flex-basis: 95px !important;
+    width: 95px !important;
+    min-width: 95px !important;
+    max-width: 95px !important;
+    height: 88px !important;
+    min-height: 88px !important;
+    max-height: 88px !important;
+    grid-template-columns: 17px minmax(0,1fr) !important;
+    column-gap: 2px !important;
+    padding: 5px !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page
+    .ce-v2-palette-track .ce-palette-list > .ce-palette-item > span.ce-mini-symbol {
+    height: 50px !important;
+    min-height: 50px !important;
+    max-height: 50px !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page
+    .ce-v2-palette-track .ce-palette-list > .ce-palette-item > span:last-of-type:not(.ce-mini-symbol) {
+    width: 17px !important;
+    min-width: 17px !important;
+    max-width: 17px !important;
+    height: 76px !important;
+    min-height: 76px !important;
+    max-height: 76px !important;
+    font-size: 9px !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page
+    .ce-layout > .ce-stage::before {
+    background-size: 26px 15px,26px 15px,26px 15px,26px 15px !important;
   }
 }
-@media (max-width: 360px) {
-  #app.ce-desktop-v2.circuit-level-page
-    > .ce-v2-commandbar > .ce-actions > button.ce-button:nth-of-type(2)::after {
-    font-size: 11px;
+@media (prefers-reduced-motion:reduce) {
+  #app.ce-desktop-v2.circuit-level-page .ce-v2-palette-track .ce-palette-item,
+  #app.ce-desktop-v2.circuit-level-page .ce-v2-commandbar .ce-actions .ce-button {
+    transition:none!important;
   }
 }
