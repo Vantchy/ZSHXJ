@@ -340,3 +340,42 @@
   #app.page--room .room-atmosphere::before,
   #app.page--room .room-atmosphere::after{animation:none!important;transition:none!important}
 }
+
+
+/* ZSHXJ four-feature merge (2026-12-01): calibrated walk and side rest; no jump rig. */
+#app.page--room .room-actor--player[data-visual-actor] .room-actor-body {
+  transform:translateX(-50%) scaleX(var(--actor-direction,1));
+  background:var(--actor-still) center bottom/contain no-repeat!important;
+  animation:none;
+  opacity:calc((1 - var(--hai-walk-blend,0)) * (1 - var(--side-idle-opacity,0)));
+}
+#app.page--room .room-actor--player[data-visual-actor] .room-calibrated-walk-layer,
+#app.page--room .room-actor--player[data-visual-actor] .room-side-idle-layer {
+  position:absolute;left:50%;bottom:0;right:auto;pointer-events:none;
+  height:calc(var(--actor-art-height) * var(--room-actor-scale,1));
+  transform:translateX(-50%) scaleX(calc(-1 * var(--actor-direction,1)));
+  transform-origin:center bottom;
+  filter:drop-shadow(0 2px 2px #3b30234f);
+}
+#app.page--room .room-actor--player[data-visual-actor] .room-calibrated-walk-layer {
+  width:calc(var(--actor-art-height) * var(--room-actor-scale,1) * var(--actor-calibrated-aspect));
+  background:var(--actor-calibrated-walk) var(--actor-frame,0%) bottom/var(--actor-walk-frames,800%) 100% no-repeat;
+  opacity:var(--hai-walk-blend,0);
+}
+#app.page--room .room-actor--player[data-visual-actor] .room-side-idle-layer {
+  width:calc(var(--actor-art-height) * var(--room-actor-scale,1) * 520 / 695);
+  background:var(--actor-side-idle) center bottom/contain no-repeat;
+  opacity:var(--side-idle-opacity,0);
+}
+#app.page--room .room-actor--npc[data-visual-actor=supporting] .room-actor-body {
+  width:calc(var(--actor-art-height) * var(--room-actor-scale,1) * 600 / 940);
+  background:var(--actor-still) center bottom/contain no-repeat;
+}
+#app.page--room .room-dialogue[data-npc-art=true] .npc-dialogue-portrait-image {
+  object-fit:contain;object-position:center bottom;
+}
+@media(prefers-reduced-motion:reduce){
+  #app.page--room .room-actor--player[data-visual-actor] .room-actor-body{animation:none!important;}
+  #app.page--room .room-actor--player[data-visual-actor] .room-calibrated-walk-layer,
+  #app.page--room .room-actor--player[data-visual-actor] .room-side-idle-layer{transition:none!important;}
+}

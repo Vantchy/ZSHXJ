@@ -6,7 +6,7 @@ import {
   api, hasToken, setToken, clearToken, getAuthSnapshot, isAuthSnapshotCurrent,
   downloadCsv, asBase64,
 } from "./api.js";
-import { createRoom } from "./room.js?v=chapter-ui-7-c038-3";
+import { createRoom } from "./room.js?v=zshxj-merge-20261201";
 import { createPannableMap } from "./map-viewport.js?v=cinnabar-caption-clearance";
 import { mountActiveStoryLocators } from "./story-location-marker.js?v=cinnabar";
 import { mapStagePreview } from "./map-stage-preview.js";
@@ -962,6 +962,7 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
   const host = page(`${chapter.spaceTitle || chapter.title} · ${location.name}`, "room");
   const roomView = viewGeneration;
   roomDispose = createRoom({
+    playerId: typeof me === "undefined" ? null : (me?.id || me?.username),
     returnContext:resumeContext,
     host, chapter: roomChapter, state, location, characters, wallet: gameProfile.balance || 0, inventory: gameProfile.inventory?.[chapterId] || [],
     onSave: async (checkpoint) => {
