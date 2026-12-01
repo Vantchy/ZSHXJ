@@ -1,10 +1,12 @@
+import {npcArtForLocation, dialogueArtForSpeaker} from './npc-art.js';
+import {splitDialogueText,countReachableDialogueLines} from './dialogue-lines.js?v=dialogue-20261129';
 /* ZSHXJ QUEST NAVIGATION V2 */
 /* 房间交互、任务与对话状态由页面协调；镜头及调查物分别由独立模块负责。 */
-import { createRoomWorld, ROOM_WORLD_WIDTH } from "./room-world.js?v=3";
+import { createRoomWorld, ROOM_WORLD_WIDTH } from "./room-world.js?v=cast-motion-20261201";
 import {createRoomActors, closestActor, actorForQuest, sceneQuestsAtLocation} from "./room-actors.js";
 import { findRoomObject, createItemInspector } from "./room-interactions.js";
 import { mountNavigationPath } from "./navigation-path.js?v=chapter-ui-5";
-import { createDialoguePlayer } from "./dialogue-player.js?v=chapter-ui-3";
+import { createDialoguePlayer } from "./dialogue-player.js?v=dialogue-controls-20261201-r4";
 import {normalizeQuestCollection, changeQuestStatus, advanceTestStep,
         currentTestStep, questPrerequisitesSatisfied} from "./task-model.js";
 import {prepareQuestDialogueFinish} from './quest-dialogue-event.js';
@@ -21,6 +23,8 @@ const WIDTH = ROOM_WORLD_WIDTH;
 const DISTANCE = 145;
 const TYPEWRITER_DELAY = 30;
 const MOVE_SPEED = 86; // World units per second; calmer than the old 185.
+const RUN_DOUBLE_TAP_MS = 280;
+export function movementSpeed(sprinting) { return MOVE_SPEED * (sprinting ? 2 : 1); }
 const ROOM_ART = '/assets/room/';
 
 
@@ -45,7 +49,7 @@ function taskName(status) {
   }[status] || status;
 }
 export function createRoom({
-  returnContext = null,
+  returnContext = null, playerId = null,
   host, chapter, state, location = {}, characters = {}, wallet = 0, inventory = [],
   onProfileChange = () => {}, onHome = () => {}, onSettings = () => {},
   onAchievements = () => {}, onShop = () => {}, onLeaderboard = () => {},
@@ -166,11 +170,12 @@ export function createRoom({
   canvas.width = 1600; canvas.height = 900;
   canvas.className = 'room-canvas';
   canvas.setAttribute('aria-label', '点击地面寻路，WASD 或方向键移动，E 与人物交谈');
+  const roomPlayerName = location.soloPlayerName ||
+    (location.id === 'taosi-old-academy-return' ? '丑' : '亥');
   const scene = createRoomWorld({
     stage, background: location.background, npcName: location.npc || chapter.npc,
-    playerName: location.soloPlayerName ||
-      (location.id === 'taosi-old-academy-return' ? '丑' : '亥'),
-    npcPlacements:actors, getPlayerX: () => state.position.x,
+    playerName: roomPlayerName,
+    npcPlacements:actors.map(actor=>({...actor,fullArt:npcArtForLocation(location.id, actor)?.full})), getPlayerX: () => state.position.x,
     onNpcClick: actorId => {
       if (boardOpen || dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
       return approachActor(actors.find(item => item.id === actorId));
@@ -411,6 +416,11 @@ function openBagPanel() {
   let walletTimer = null;
   const toastTimers = new Set();
   let lastFrame = 0;
+  let sprinting = false, runningFast = false;
+  let haiFacing = 'front', facingVersion = 0;
+  const lastTapByKey = new Map();
+  function resetMotion() { runningFast = sprinting = false; lastTapByKey.clear(); }
+  function movementAllowed() { return !boardOpen && !dialogOpen && taskPanel.hidden && inventoryBar.hidden && !sceneBusy && !actionBusy && !questMutationPending && !questNavigationBusy && !itemInspector.isOpen(); }
   let frameHandle = 0;
   let typingTimer = null;
   let dialogueGeneration = 0;
@@ -431,6 +441,89 @@ function openBagPanel() {
   let questNavigationBusy = false;
   let pendingDialogueTarget = null;
   let storyPlayer = null;
+  let dialogueLayout=null,playbackGroup=null,autoButton=null,speedMenu=null,skipButton=null;
+  let currentDialogueEntry=null;
+  let speedMenuOpen=false, legacyAuto=false, legacySpeed=1, legacyAutoTimer=null, legacyMenu=false;
+
+  let legacyLines=[],legacyIndex=0;
+  function speedLabel(speed) { return speed===1?'X1.0':'X'+speed; }
+  function legacySnapshot() {return {auto:legacyAuto,speed:legacySpeed,phase:legacyMenu?'end':lineComplete?'line':'typing',terminal:legacyIndex>=legacyLines.length-1};}
+  function setMenu(open) {
+    speedMenuOpen=Boolean(open)&&!autoButton?.disabled;
+    if(speedMenu)speedMenu.hidden=!speedMenuOpen;
+    autoButton?.setAttribute('aria-expanded',String(speedMenuOpen));
+  }
+  function playbackControls(snapshot) {
+    if(!autoButton)return;
+    autoButton.textContent=snapshot.auto?speedLabel(snapshot.speed):'自动';
+    autoButton.setAttribute('aria-pressed',String(snapshot.auto));
+    autoButton.disabled=snapshot.terminal||snapshot.phase==='choices'||snapshot.phase==='end';
+    if(!snapshot.auto||autoButton.disabled)setMenu(false);
+    for(const button of speedMenu?.children||[])button.setAttribute('aria-pressed',String(Number(button.dataset.speed)===snapshot.speed));
+    if(skipButton)skipButton.disabled=actionBusy||sceneBusy||Boolean(questMutationPending);
+  }
+  function mountPlayback(snapshot) {
+    if(snapshot.terminal||snapshot.phase==='choices'||snapshot.phase==='end')return;
+    optionsHost.append(playbackGroup);
+    skipButton=dialogueAction('跳过',skipDialogue,{duringTyping:true});
+    skipButton.title=canSkipToExercise()?'跳过并进入练习':'跳过整段对白';
+    playbackControls(snapshot);
+  }
+  function createPlayback(short) {
+    playbackGroup=node('div');playbackGroup.className='npc-dialogue-playback';playbackGroup.hidden=short;
+    autoButton=control('自动',playbackGroup,()=>{
+      const snapshot=storyPlayer?.getState()||legacySnapshot();
+      if(snapshot.auto){if(storyPlayer)storyPlayer.setAuto(false);else{legacyAuto=false;clearTimeout(legacyAutoTimer);}setMenu(false);}
+      else {if(storyPlayer){storyPlayer.setSpeed(1);storyPlayer.setAuto(true);}else{legacySpeed=1;legacyAuto=true;planLegacyAuto();}setMenu(true);}
+      playbackControls(storyPlayer?.getState()||legacySnapshot());
+    });
+    autoButton.setAttribute('aria-label','自动播放与播放速度');autoButton.setAttribute('aria-haspopup','true');
+    speedMenu=node('div',undefined,playbackGroup);speedMenu.className='npc-dialogue-speed-menu';speedMenu.hidden=true;
+    for(const speed of [1,1.5,2,3]){
+      const button=control(speedLabel(speed),speedMenu,()=>{
+        if(storyPlayer){storyPlayer.setSpeed(speed);storyPlayer.setAuto(true);}
+        else{legacySpeed=speed;legacyAuto=true;planLegacyAuto();}
+        setMenu(false);playbackControls(storyPlayer?.getState()||legacySnapshot());autoButton.focus?.();setMenu(false);
+      });button.dataset.speed=String(speed);button.setAttribute('aria-label','播放速度 '+speedLabel(speed));
+    }
+    playbackGroup.addEventListener('click',event=>event.stopPropagation());
+    autoButton.addEventListener('mouseenter',()=>{if((storyPlayer?.getState()||legacySnapshot()).auto)setMenu(true);});
+    autoButton.addEventListener('focus',()=>{if((storyPlayer?.getState()||legacySnapshot()).auto)setMenu(true);});
+    playbackGroup.addEventListener('mouseleave',()=>setMenu(false));
+    playbackGroup.addEventListener('keydown',event=>{
+      if(event.code==='ArrowUp'){event.preventDefault();event.stopPropagation();setMenu(true);speedMenu.children[0]?.focus();}
+      else if(event.code==='Escape'&&speedMenuOpen){event.preventDefault();event.stopPropagation();autoButton.focus?.();setMenu(false);}
+    });
+  }
+  function planLegacyAuto() {
+    clearTimeout(legacyAutoTimer);legacyAutoTimer=null;
+    if(!legacyAuto||!dialogOpen||legacyMenu)return;
+    if(legacyIndex>=legacyLines.length-1){legacyAuto=false;playbackControls(legacySnapshot());return;}
+    if(lineComplete)legacyAutoTimer=setTimeout(legacyNext,Math.max(1000,Math.min(6000,700+lineCharacters.length*70))/legacySpeed);
+  }
+  async function skipDialogue() {
+    if(sceneBusy||questMutationPending)return;
+    if(storyPlayer){
+      if(!storyPlayer.skipToEnd()){notify('请先选择分支，循环或历史回看不能跳过。');return;}
+      if(canSkipToExercise())await finishSceneDialogue('complete-and-level');else await finishStoryText();
+    }else{cancelDialogueTimers();legacyAuto=false;legacyIndex=legacyLines.length-1;lineComplete=true;finishLegacyText();}
+  }
+  function canSkipToExercise() {
+    return storyContext?.kind==='scene-flow'&&sceneEndActions(chapter,sceneQuest,currentSceneProgress(),storyContext).some(a=>a.action==='complete-and-level');
+  }
+  function returnToRoom() {
+    clearTimeout(saveTimer);
+    pendingDialogueTarget=null;tapTarget=null;tapInteract=null;keys.clear();resetMotion();
+    closeDialogue();closeTaskPanel();renderTaskPanel();refreshTaskbar();scene.update(state.position.x,false);
+  }
+  function legacyNext() {
+    if(!lineComplete){finishTyping();return;}
+    if(legacyIndex>=legacyLines.length-1){finishLegacyText();return;}
+    legacyIndex++;cancelDialogueTimers();dialogueGeneration++;
+    lineCharacters=Array.from(legacyLines[legacyIndex]);lineIndex=0;lineComplete=false;
+    lineNode.textContent='';renderDialogueOptions();startTyping();
+  }
+
   let speakerNode = null;
   let storyRenderKey = '';
   let storyContext = null;
@@ -770,7 +863,13 @@ function openBagPanel() {
     }
     const destination = taskDestination(current);
     const status = current?.progress?.status || 'not-accepted';
-    const note = node('span', destination.reason || destination.target.title || destination.level.title, footer);
+    const recallTask = ['completed','submitted'].includes(status) && destination.target?.type==='dialogue' && /回看|重温|回顾/.test(destination.target.title||'');
+    const note = recallTask ? control(destination.target.title,footer,()=>{
+      const targets=chapter.questTargets?.[current.quest.id];
+      const entryId=targets?.scene?.reviewEntryId||targets?.review?.id||destination.target.id;
+      closeTaskPanel();closeDialogue();
+      openDialogue(false,{kind:'scene-review',questId:current.quest.id,entryId});
+    }) : node('span', destination.reason || destination.target.title || destination.level.title, footer);
     note.className = 'room-quest-go-note';
     note.hidden = false;
     const replayThisScene=Boolean(current &&
@@ -874,7 +973,11 @@ function openBagPanel() {
   }
   function draw(delta = .016) {
     if (!running) return;
-    scene.update(state.position.x, dialogOpen, delta, activeActor?.x);
+    if (!movementAllowed()) resetMotion();
+    scene.update(state.position.x, dialogOpen, delta, activeActor?.x, {
+      sprinting, facingVersion,
+      facing: ['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) ? haiFacing : undefined,
+    });
     const teachingX = currentTeachingStation();
     if (stationButton) {
       stationButton.hidden = teachingX == null;
@@ -888,7 +991,7 @@ function openBagPanel() {
     const hint = nearTeaching ? '按 E 查看教学玉版；也可从任务书前往'
       : soloNarration && near() ? '按 E 翻阅算稿，听子自述'
       : near() || nearObject() ? '按 E 交谈 / 调查'
-      : 'WASD / 方向键移动，E 交谈；触屏点击地面行走';
+      : 'A/D 或 ←/→ 移动，双击方向键奔跑，S/↓ 正面站立，E 交谈；点击地面行走';
     if (line.textContent !== hint) line.textContent = hint;
     const metrics = scene.metrics();
     const actorScreenX = activeActor ? scene.screenX(activeActor.x) : 0;
@@ -909,7 +1012,7 @@ function openBagPanel() {
     tapTarget = Math.min(WIDTH - 35, Math.max(35, actor.x + side * spacing));
     tapInteract = {type:'npc', actorId:actor.id};
   }
-  function move(delta) {
+  function move(delta, redraw = true) {
     if (!running || dialogOpen) return;
     const previous = state.position.x;
     state.position.x = Math.min(WIDTH - 35, Math.max(35, state.position.x + delta));
@@ -917,7 +1020,7 @@ function openBagPanel() {
       itemInspector.close();
       pendingSave();
     }
-    draw();
+    if (redraw) draw();
   }
 
   function addShortcut(label, id, asset, handler) {
@@ -965,10 +1068,12 @@ function openBagPanel() {
 
   function cancelDialogueTimers() {
     clearTimeout(typingTimer);
+    clearTimeout(legacyAutoTimer);legacyAutoTimer=null;
     typingTimer = null;
   }
   function closeDialogue() {
     if (!dialogOpen) return;
+    legacyAuto=false;setMenu(false);
     storyPlayer?.dispose();
     storyPlayer = null;
     storyRenderKey = '';
@@ -1004,6 +1109,7 @@ function openBagPanel() {
         actionBusy = false;
         if (dialogOpen) {
           for (const button of optionButtons) button.disabled = unavailableOptions.has(button);
+          playbackControls(storyPlayer?.getState()||legacySnapshot());
         }
       });
     });
@@ -1378,21 +1484,21 @@ function openBagPanel() {
     }
   }
 
+  function finishLegacyText() {
+    legacyAuto=false;cancelDialogueTimers();
+    legacyMenu=true;optionsHost.replaceChildren();optionButtons=[];
+    questOption(chapter.quests?.main,state.tasks.main,true);
+    for(const quest of chapter.quests?.side??[])questOption(quest,state.tasks.side[quest.id],false);
+    if(!optionButtons.length){returnToRoom();return;}
+    if(lineNode)lineNode.textContent='';
+    dialogueAction('返回房间',returnToRoom);
+  }
   function renderDialogueOptions() {
-    if (!running || !dialogOpen || !optionsHost) return;
-    const oldFocus = optionButtons.indexOf(document.activeElement);
-    const desiredFocus = oldFocus >= 0 ? oldFocus : focusIndex;
-    optionsHost.replaceChildren();
-    optionButtons = [];
-    questOption(chapter.quests?.main, state.tasks.main, true);
-    for (const quest of chapter.quests?.side ?? []) {
-      questOption(quest, state.tasks.side[quest.id], false);
-    }
-    dialogueAction("结束对话", closeDialogue);
-    focusIndex = Math.max(0, Math.min(desiredFocus < 0 ? 0 : desiredFocus, optionButtons.length - 1));
-    optionsHost.className = "npc-dialogue-options" + (lineComplete ? " npc-dialogue-options--ready" : "");
-    optionsHost.style?.setProperty?.("--room-option-columns", String(Math.min(4, Math.max(1, optionButtons.length))));
-    if (lineComplete) optionButtons[focusIndex]?.focus?.();
+    if(!running||!dialogOpen||!optionsHost)return;
+    optionsHost.replaceChildren();optionButtons=[];
+    dialogueAction('继续',legacyNext,{duringTyping:true});
+    optionsHost.className='npc-dialogue-options npc-dialogue-options--ready';
+    mountPlayback(legacySnapshot());
   }
 
   function finishTyping() {
@@ -1404,6 +1510,7 @@ function openBagPanel() {
     if (lineNode) lineNode.textContent = lineCharacters.join("");
     lineComplete = true;
     if (optionsHost) optionsHost.className += " npc-dialogue-options--ready";
+    planLegacyAuto();
   }
   function startTyping() {
     const generation = dialogueGeneration;
@@ -1412,12 +1519,12 @@ function openBagPanel() {
       lineIndex += 1;
       lineNode.textContent = lineCharacters.slice(0, lineIndex).join("");
       if (lineIndex < lineCharacters.length) {
-        typingTimer = setTimeout(tick, TYPEWRITER_DELAY);
+        typingTimer = setTimeout(tick, TYPEWRITER_DELAY/(legacyAuto?legacySpeed:1));
       } else {
         finishTyping();
       }
     }
-    typingTimer = setTimeout(tick, TYPEWRITER_DELAY);
+    typingTimer = setTimeout(tick, TYPEWRITER_DELAY/(legacyAuto?legacySpeed:1));
   }
   function alignStoryDialogue() {
     if (!dialogOpen || !storyPlayer || !dialogue.style) return;
@@ -1442,6 +1549,7 @@ function openBagPanel() {
     dialogue.style.left = `${center}px`;
   }
   function renderStory(snapshot) {
+    playbackControls(snapshot);
     lineComplete = snapshot.phase !== 'typing';
     const oldText = lineNode.textContent;
     lineNode.textContent = snapshot.text;
@@ -1456,36 +1564,35 @@ function openBagPanel() {
     speakerNode.textContent = snapshot.speaker.name;
     dialogue.setAttribute('aria-label', `与${snapshot.speaker.name}对话`);
     lineNode.setAttribute('aria-label', `${snapshot.speaker.name}：${snapshot.fullText}`);
-    window.NPCDialogueDisplay?.setSpeaker({
-      ...snapshot.speaker, hidePortrait: !snapshot.speaker.id && !snapshot.speaker.portrait,
-    });
+    window.NPCDialogueDisplay?.setSpeaker(dialogueArtForSpeaker(location.id, snapshot.speaker));
+    const restoreFocus=playbackGroup?.contains?.(document.activeElement)?document.activeElement:null;
+    const wasMenuOpen=speedMenuOpen;
     optionsHost.replaceChildren();
     optionButtons = [];
+    skipButton=null;
     focusIndex = 0;
     optionsHost.className = 'npc-dialogue-options npc-dialogue-options--ready';
-    if (snapshot.phase === 'typing' || snapshot.phase === 'line') {
-      dialogueAction('继续', () => storyPlayer?.advance(), {duringTyping: true});
-    } else if (snapshot.phase === 'choices') {
-      snapshot.options.forEach((option, index) => {
-        dialogueAction(option.text, () => storyPlayer?.choose(index));
-      });
-    } else if (storyContext?.kind === 'scene-flow' ||
-               storyContext?.kind === 'scene-review') {
-      sceneEndOptions();
+    if (snapshot.phase === 'choices') {
+      snapshot.options.forEach((option,index)=>dialogueAction(option.text,()=>storyPlayer?.choose(index)));
     } else {
-      dialogueAction('关闭', () => storyPlayer?.advance());
-      if (!storyContext && !storyPreview &&
-          (chapter.quests?.main || chapter.quests?.side?.length)) {
-        dialogueAction('任务', () => { closeDialogue(); openTaskPanel(); });
-      }
+      dialogueAction('继续',()=>snapshot.phase==='end'?finishStoryText():storyPlayer?.advance(),{duringTyping:true});
+      mountPlayback(snapshot);
     }
-    // Always offer a pointer/touch exit, including halfway through typing.
-    if (snapshot.phase !== 'end') {
-      const leave = control('关闭', optionsHost, closeDialogue);
-      leave.className = 'npc-dialogue-option npc-dialogue-option--leave';
-    }
+    if(restoreFocus?.isConnected)restoreFocus.focus?.();
+    setMenu(wasMenuOpen);
     lineNode.tabIndex = 0;
     if (snapshot.phase === 'choices') optionButtons[0]?.focus?.();
+  }
+  async function finishStoryText() {
+    if(storyContext?.kind==='scene-review'||storyContext?.kind==='catalog-review'){returnToRoom();return;}
+    if(storyContext?.kind==='scene-flow'){
+      const actions=sceneEndActions(chapter,sceneQuest,currentSceneProgress(),storyContext).filter(a=>!/稍后/.test(a.label||''));
+      const required=actions.filter(a=>['complete','complete-and-level','complete-and-submit'].includes(a.action));
+      if(required.length===1){await finishSceneDialogue(required[0].action);return;}
+      if(lineNode)lineNode.textContent='';
+      optionsHost.replaceChildren();optionButtons=[];sceneEndOptions();return;
+    }
+    storyPlayer?.advance();
   }
   function finishActiveStory() {
     // Capture before disposing the player. '上一句', replay and early Escape
@@ -1513,6 +1620,10 @@ function openBagPanel() {
     storyContext = context;
     const paragraphId = legacy ? null : context?.entryId || activeActor?.dialogueId ||
       (actors.length === 1 ? location.dialogueId : null);
+    autoButton=speedMenu=skipButton=playbackGroup=null;
+    speedMenuOpen=false;legacyAuto=false;legacySpeed=1;legacyMenu=false;
+    storyRenderKey="";
+    currentDialogueEntry=paragraphId;
     const scripted = Boolean(paragraphId);
     itemInspector.close();
     closeBagPanel();
@@ -1530,15 +1641,31 @@ function openBagPanel() {
     focusIndex = -1;
     lineCharacters = Array.from(activeActor?.npcLine ||
       (actors.length === 1 ? (location.npcLine || chapter.npcLine || '') : ''));
+    legacyLines=splitDialogueText(lineCharacters.join(''));legacyIndex=0;
+    lineCharacters=Array.from(legacyLines[0]);
     lineIndex = 0;
     lineComplete = lineCharacters.length === 0;
     dialogue.className = "room-dialogue room-dialogue--open" + (scripted ? ' room-dialogue--story' : '');
     dialogue.replaceChildren();
     const layout = node('div', undefined, dialogue);
     layout.className = 'npc-dialogue-layout';
+    dialogueLayout=layout;
     const portrait = node('div', undefined, layout);
     portrait.className = 'npc-dialogue-portrait';
     portrait.setAttribute('aria-label', '预留角色立绘区域');
+    const actorArt = npcArtForLocation(location.id, activeActor || {name:location.npc});
+    if(actorArt) {
+      const image=node('img',undefined,portrait);
+      image.className='npc-dialogue-portrait-image';
+      image.src=actorArt.portrait;
+      image.alt=activeActor?.name || location.npc || 'NPC';
+      portrait.classList.add('npc-dialogue-portrait--has-image');
+      dialogue.setAttribute('data-npc-art','true');
+      window.NPCDialogueDisplay?.setSpeaker({name:activeActor?.name || location.npc,portrait:image.src,hidePortrait:false});
+    } else {
+      dialogue.removeAttribute('data-npc-art');
+      window.NPCDialogueDisplay?.setSpeaker(dialogueArtForSpeaker(location.id, activeActor || {name:location.npc}));
+    }
     const speaker = node('span', activeActor?.name || chapter.npc, layout);
     speaker.className = 'npc-dialogue-speaker';
     speakerNode = speaker;
@@ -1555,6 +1682,7 @@ function openBagPanel() {
     optionsHost = node('div', undefined, body);
     optionsHost.className = "npc-dialogue-options";
     optionsHost.setAttribute("aria-label", "对话选项");
+    createPlayback(scripted?countReachableDialogueLines(chapter.dialogues,paragraphId)<=5:legacyLines.length<=5);
     if (scripted) {
       // A separate art-only control on the dialogue sheet's text-side edge.
       // It does not consume a choice slot or overlap the portrait/nameplate.
@@ -1649,15 +1777,18 @@ function openBagPanel() {
 
   function onDialogueClick(event) {
     if (!dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
+    if(event?.target?.closest?.('button,select,label,input'))return;
     if (storyPlayer) {
       // Button handlers own their click; bubbling must not advance the next line.
       if (event?.target?.closest?.('button')) return;
       if (storyPlayer.getState().phase === 'choices') return;
       event?.preventDefault?.();
       if (storyContext && storyPlayer.getState().phase === 'end') optionButtons[0]?.click();
+      else if(storyPlayer.getState().phase==='end')optionButtons[0]?.click();
       else storyPlayer.advance();
       return;
     }
+    if(lineComplete&&!legacyMenu){legacyNext();return;}
     if (!lineComplete) {
       // 冒泡到面板上的点击补完台词，不会误触发任务。
       event?.preventDefault?.();
@@ -1713,6 +1844,12 @@ function openBagPanel() {
     const isInput = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
     if (!running || (!dialogOpen && isInput)) return;
     const code = event.code;
+    if(dialogOpen && code!=='Escape' && document.activeElement?.closest?.('.npc-dialogue-playback,.npc-dialogue-back-arrow'))return;
+    if (movementAllowed() && ['ArrowLeft','KeyA','ArrowRight','KeyD'].includes(code) && !event.repeat) {
+      const now = performance.now();
+      if (now - (lastTapByKey.get(code) ?? -Infinity) <= RUN_DOUBLE_TAP_MS) runningFast = true;
+      lastTapByKey.set(code, now);
+    }
     if (code === "Escape" && itemInspector.isOpen() && taskPanel.hidden && inventoryBar.hidden && !dialogOpen) {
       event.preventDefault();
       itemInspector.close();
@@ -1733,6 +1870,7 @@ function openBagPanel() {
       return;
     }
     if (dialogOpen) {
+      if(!storyPlayer&&!legacyMenu&&['KeyE','Space','Enter'].includes(code)){event.preventDefault();if(!event.repeat)legacyNext();return;}
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyA", "KeyD", "KeyE", "Escape"].includes(code)) {
         event.preventDefault();
       }
@@ -1788,6 +1926,14 @@ function openBagPanel() {
     if (["ArrowLeft", "ArrowRight", "KeyA", "KeyD", "KeyE"].includes(code)) {
       event.preventDefault();
     }
+    if (['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) && movementAllowed()) {
+      if (['KeyS','ArrowDown'].includes(code)) {
+        event.preventDefault(); haiFacing = 'front'; facingVersion++; keys.clear(); tapTarget = null; tapInteract = null;
+        runningFast = sprinting = false; return;
+      }
+      if (['KeyA','ArrowLeft'].includes(code)) { haiFacing = 'left'; facingVersion++; }
+      if (['KeyD','ArrowRight'].includes(code)) { haiFacing = 'right'; facingVersion++; }
+    }
     if (code === "KeyE" && !event.repeat) { interact(); return; }
     if (["ArrowLeft", "KeyA"].includes(code)) { keys.add('left'); tapTarget = null; tapInteract = null; }
     if (["ArrowRight", "KeyD"].includes(code)) { keys.add('right'); tapTarget = null; tapInteract = null; }
@@ -1795,15 +1941,19 @@ function openBagPanel() {
   function onKeyUp(event) {
     if (["ArrowLeft", "KeyA"].includes(event.code)) keys.delete("left");
     if (["ArrowRight", "KeyD"].includes(event.code)) keys.delete("right");
+    if (!keys.size) runningFast = sprinting = false;
   }
-  function onBlur() { keys.clear(); }
+  function onBlur() { keys.clear(); resetMotion(); }
   function frame(time) {
     if (!running) return;
     const dt = lastFrame ? Math.min(0.05, (time - lastFrame) / 1000) : 0;
     lastFrame = time;
     const dir = Number(keys.has("right")) - Number(keys.has("left"));
-    if (dir && !boardOpen && !dialogOpen && taskPanel.hidden) move(dir * MOVE_SPEED * dt);
-    if (!dir && tapTarget != null && !boardOpen && !dialogOpen && taskPanel.hidden) {
+    const allowed = movementAllowed();
+    sprinting = Boolean(dir && runningFast && allowed);
+    if (!allowed) { keys.clear(); resetMotion(); }
+    if (dir && allowed) move(dir * movementSpeed(sprinting) * dt, false);
+    if (!dir && tapTarget != null && allowed) {
       const distance = tapTarget - state.position.x;
       if (Math.abs(distance) <= Math.max(1, MOVE_SPEED * dt)) {
         state.position.x = tapTarget;
@@ -1817,7 +1967,7 @@ function openBagPanel() {
         else if (action?.type === 'teaching-board' && currentTeachingStation() != null) {
           approachTeachingStation();
         }
-      } else move(Math.sign(distance) * MOVE_SPEED * dt);
+      } else move(Math.sign(distance) * MOVE_SPEED * dt, false);
     }
     draw(dt);
     frameHandle = requestAnimationFrame(frame);
@@ -1848,7 +1998,7 @@ function openBagPanel() {
       if (returnContext.catalogBoardId) {
         perform(() => openCurrentTeachingBoard({catalogBoardId:returnContext.catalogBoardId}));
       } else if (chapter.dialogues?.some(item => item.id === returnContext.catalogEntryId)) {
-        openDialogue(false, {kind:'catalog-review', entryId:returnContext.catalogEntryId});
+        openDialogue(false, {kind:'catalog-review', questId:returnContext.questId, entryId:returnContext.catalogEntryId});
       }
     });
   }
