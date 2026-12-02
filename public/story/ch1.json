@@ -4569,6 +4569,7 @@
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "thinking",
           "text": "（取出白日描下的玉版草图，铺于案上）白日里那位玉匠老丈说：一位两纹表两样，两位表四样，八位便是一节、二百五十六样。匠人以格记数，贞人以纹问天——我倒要看看，这两样营生，是不是同一条道。"
         },
         {
@@ -4670,6 +4671,7 @@
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "thinking",
           "text": "（驻足看了半晌）老丈刻的是什么？一道痕是一？这一版几十道，你数得过来么？"
         },
         {
@@ -4682,6 +4684,7 @@
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "surprised",
           "text": "（凑近细看刻痕，眼神渐亮，自顾自说下去）一格两态——那就是说，一格是一位，一位表两样。两位呢？阴阴、阴阳、阳阴、阳阳，四样。三位，八样。每多一位，能表的样数就翻一倍……八位，便是二百五十六样。八位可作一组，唤作“一节”，也不为过。"
         },
         {
@@ -4710,6 +4713,7 @@
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "thinking",
           "text": "（掐指一算，又低头读完玉版，却并不搁下）五位三十有二，不够；六位六十有四——要六位。多一位浪费，少一位不够。……（抬眼）老丈，我倒还有一问：为什么只分阴阳两种刻法？若刻十种细纹，一位不就表十样，岂不耐看？"
         },
         {
@@ -4722,6 +4726,7 @@
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "thinking",
           "text": "（低声）一态无言，两态成话。"
         }
       ]
@@ -4744,6 +4749,7 @@
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "surprised",
           "text": "（草图与玉璜两相对照，手指发抖）是同一个东西。匠人记数的格，你问天的纹——阴就是〇，阳就是一，阴阳，就是二进制。……那我再问一句：玉能替人答话么？不问天，问玉？"
         }
       ]
@@ -4761,24 +4767,28 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "先生，玉版之上，为何只用阴阳两纹？"
         },
         {
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "thinking",
           "text": "（抛起一片玉，接住）你夜里打过火把传讯么？火光分十种高低？——风一吹，谁都看不清。两态，是因为只有两态不会骗人。这个道理，当年玉匠的凿子、贞人的龟甲，早就答过我；今天，我再把它传给你们。（把玉片推到子面前）这一片玉有三格，每格非阴即阳——你先告诉我，它拢共有几种情形？"
         },
         {
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "serious",
           "text": "三格，每位两态——八种。"
         },
         {
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "serious",
           "text": "对。八种情形，八种说法。你把八种情形列成八行，每行后头写上它对应的说法——穷尽它每一种可能，一行不漏。（取笔在简上画格）这张表，我叫它真值表。一张真值表，有两层用处：一层是教人——表往这一摆，这玉是干什么的，一目了然，不用猜；另一层是考校——往后你们造了器呈上来，我不听你们说得天花乱坠。我把每一行输入挨个试过，你的器和表上的每一行都对得上，才算数。"
         }
       ]
@@ -4801,12 +4811,14 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "先生，八行对七行，算不算数？"
         },
         {
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "serious",
           "text": "不算。八行就是八行，一行不符，全器皆错。真值表是器的一句整话，整话里，没有“大体不错”四个字。"
         }
       ]
@@ -4818,12 +4830,14 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "先生，若有人呈上的器，八行里错了三行，错在哪？"
         },
         {
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "smile",
           "text": "问得好。外行只会说“这器是坏的”——等于没说。内行必须这样说：“输入‘阴阳阳’这一行，表上当作‘黍’，你的器读作‘稷’。”错在哪一格、哪一行，指到那里，修器的人才知道从哪下手。这就叫故障判断：不许说“坏了”，必须说出错的是哪个输入、哪一行。（笑）记住——指到行，不指到人。指到人，他跟你急；指到行，他服你。"
         }
       ]
@@ -4841,6 +4855,7 @@
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "thinking",
           "text": "再教你们第二样：延迟。人阵传讯，一程一息，三百程三百息——玉片相传，也是一个理。信号每过一片玉，就要费一息的功夫，这叫做“延迟”，每器一息。一串十片，便是十息。（把玉片摆成两路：一路三片，一路七片）可若不是一串，是一棵树呢？信号分两路走，一路三息到，一路七息到——以哪一路为准？以最长的那条路为准。这条最长的路，唤作“关键路径”。一器慢不打紧，关键路径慢，全局都慢。"
         }
       ]
@@ -4852,6 +4867,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "surprised",
           "text": "（忽然抬头，第一次开口）……凿得深的纹，传得慢么？"
         }
       ]
@@ -4863,18 +4879,21 @@
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "thinking",
           "text": "（看了他一眼，取一片磨平的旧玉）问得好，这正是第三样。旗号传远了会走样，玉纹传久了会磨平——信号每过一级，就弱一分，这叫“衰减”。衰减到最后，会撞上一道要紧的界线。（在简上画一道线）读玉的人心里有条线：纹路深过这条线，认作阳；浅过这条线，认作阴；不深不浅、正压在线上的——是禁区，认不得。每一片好玉，会把磨秃的信号重新刻深，拽回阳里去，这叫“再生”。可再生的前提是——信号还没退进禁区。一旦退进禁区，神仙也认不出。"
         },
         {
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "所以……玉链不能无限长？"
         },
         {
           "speaker": {
             "characterId": "hai"
           },
+          "expression": "thinking",
           "text": "（点头）对，这就是第四样，也是把这堂课收口的道理：一级衰减一分，级级相乘，总有一级，信号退进禁区，阴阳莫辨。所以一条链能串多少级，是有定数的——这叫级联级数的上限。当年人阵三百程而崩，不是人不勤，是数到了头。延迟、衰减、级联——你们今日在玉片上看见的这三样，往后每一关，都要再碰见。"
         }
       ]
@@ -4926,18 +4945,21 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "（自语）记贡物，记水情，记历法……全是“记”。先生一辈子铸器，原来没有一片玉，是在“算”。（举起一片玉版）你看这玉版——贡麦四十，刻四十道。送进什么，存下什么，纹丝不动。守得真好……可它只是“表示”：送进甲，存下甲，出来的就是进去的。"
         },
         {
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "surprised",
           "text": "（又指向墙角的日晷、案上的算筹雏形）日晷呢？日影走到哪，晷针指到哪——照实而指，也是表示。传讯旗，也是。（拿起算筹雏形，忽然顿住）这一样不同。珠子拨上去，数就变了——进三，出的是“三”的成色，却不是那三颗珠子本身。送进什么，出来的是另一样东西——这，才叫“运算”。"
         },
         {
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "（取炭在简上写）表示，是守；运算，是变。可“变”不是乱变——器物的状态须得互相作用，且这作用受我控制，才算“算”。看似在动、实则只是搬运的，不算。"
         }
       ]
@@ -4960,6 +4982,7 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "serious",
           "text": "（写下算稿第一页）表示是守，运算是变。先生守了一辈子。变，从我开始。"
         }
       ]
@@ -4977,12 +5000,14 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "（盯着玉网，自语）甲影响乙，乙回头又影响甲……同一片玉，今早读作阳，午后读作阴。没有方向的纠缠，出不来定数。（把三片玉首尾相连，接成一环）再看这一环——甲推乙，乙推丙，丙又推甲……要么阴阳交替，震荡不休；要么卡死在一处，再不动弹。有环，则无定数。"
         },
         {
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "（取炭画线）要算，先定向——此端进，彼端出。方向定了，还得排出次序：哪片先算，哪片后算，从全无依赖的那一片起，一级一级往下推。每条线都有头有尾，每个数，都有来处。"
         }
       ]
@@ -5005,6 +5030,7 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "serious",
           "text": "（写下算稿第二页）纠缠不清，则阴阳无定。要算，先定向——此端进，彼端出。"
         }
       ]
@@ -5022,12 +5048,14 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "（举起定向玉，自语）先生讲过人阵之弊：一程一息，是延迟；旗号走样，是衰减；级数有头，是级联的上限。这一件，顺则通，逆则断——阴阳自此有了方向。可方向不是白来的：我掐死了逆行的路，才换来顺行的确定。废掉逆向，便是它的代价。"
         },
         {
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "（推演，掐指）衰减还在。信号每过一级，弱一分；弱到退进阈值禁区，阴阳莫辨。算一算——每级弱一分，这条链，至多七级。料越纯，走得越远；七级之外……是我还没算完的题。"
         }
       ]
@@ -5050,6 +5078,7 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "sad",
           "text": "（写下算稿第三页）先生死于三百程之限。我给玉定了向——级数虽有上限，但每一级，都认得回家的路。"
         },
         {
@@ -5079,12 +5108,14 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "（自语）下游的数，爬回上游，把上游改了……人阵里也是这样——下游举错了旗，上游跟着错。双向的路，错处两头乱窜。（指向玉网几处）病根，在这几处倒灌点。堵死它们——让每一条路只顺不逆，上游便再不受下游的拖累。"
         },
         {
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "surprised",
           "text": "（在简上写）方向原来不只是“往哪走”，还是“护住谁”。级联之所以立得住，全靠这方向与隔离。"
         }
       ]
@@ -5107,6 +5138,7 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "serious",
           "text": "（写下算稿第四页）下游的错，不许回头咬上游。方向不是限制，是保护。"
         },
         {
@@ -5130,12 +5162,14 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "smile",
           "text": "（久久不语，忽然笑出声）我只拨了一下。（自语）前级的出，就是后级的进；首级一置，全链自走。人阵要三千人，玉网只要我拨一下。"
         },
         {
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "（随即又静下来，掐指）只是急不得——每过一级，仍费一息。第几片玉、第几息才稳，有个次序。还有，一片玉能推动几片？推得多了，力气摊薄，末级便带不动——一扇门开，几扇门跟，是有定数的。"
         }
       ]
@@ -5158,6 +5192,7 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "smile",
           "text": "（写下算稿第五页）前级推后级，自运自此始。人阵要三千人，玉网只要我拨一下。"
         }
       ]
@@ -5175,12 +5210,14 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "（自语）两路阴阳，凑齐才放一个出口……这一条路，只能传，不能判。（又试）不行。（再试）还是不行。"
         },
         {
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "thinking",
           "text": "（深夜，把试过的接法一一列在简上，穷举）单向通路的接法，尽于此——无一能判。（笔停）我缺的不是接法，是结构。判断，要两路阴阳汇于一处，共决一个出口。汇——合。（写下二字）此物……我画得出，凿不出。"
         }
       ]
@@ -5203,6 +5240,7 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "sad",
           "text": "（写下算稿第六页）管子能传，不能判。判断需两路阴阳，汇于一处，共决一出口。此物……我画得出，凿不出。"
         },
         {
@@ -5215,6 +5253,7 @@
           "speaker": {
             "characterId": "zi"
           },
+          "expression": "sad",
           "text": "（看着凿废的玉料，苦笑）我想得清……做不出。（抚着算稿）这册稿子，得留给一双好手。"
         }
       ]
@@ -5256,6 +5295,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "sad",
           "text": "（摇头）……不必。"
         },
         {
@@ -5268,6 +5308,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "sad",
           "text": "（沉默良久，点头）……他留的。"
         }
       ]
@@ -5319,6 +5360,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "thinking",
           "text": "（凝视末页，沉思）与非……二路俱阳则出阴，其余皆出阳。先做此门。"
         }
       ]
@@ -5376,6 +5418,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "thinking",
           "text": "示弱，是诈。（顿）表面来的，取反再看。"
         }
       ]
@@ -5433,6 +5476,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "serious",
           "text": "两路齐，才攻。缺一路——不动。"
         }
       ]
@@ -5467,6 +5511,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "serious",
           "text": "攻。"
         },
         {
@@ -5496,6 +5541,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "thinking",
           "text": "水路呢？"
         },
         {
@@ -5508,6 +5554,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "serious",
           "text": "走水路。两条道，通一条，就够。"
         }
       ]
@@ -5553,6 +5600,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "serious",
           "text": "高阜，不可扎。"
         },
         {
@@ -5565,6 +5613,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "serious",
           "text": "近水，也不可。高阜不可扎，近水不可扎——两忌皆无，才扎。"
         }
       ]
@@ -5610,6 +5659,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "surprised",
           "text": "当同而不同——有敌混入。警！"
         }
       ]
@@ -5661,6 +5711,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "serious",
           "text": "（取出我方半符，拼合，看了良久）合得上。同，则信。"
         }
       ]
@@ -5689,6 +5740,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "thinking",
           "text": "这些门……门门是师兄算稿上的理。"
         },
         {
@@ -5701,6 +5753,7 @@
           "speaker": {
             "characterId": "chou"
           },
+          "expression": "thinking",
           "text": "门是器派的东西。理，是子的。"
         }
       ]
@@ -5742,6 +5795,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "怕我年轻，我认；怕日后翻账，我来解决。把三位叔伯的决定刻成器，让将士有东西可看。"
         },
         {
@@ -5754,6 +5808,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "正因为他还在，我才不能让交军成了争吵。三枚玉，各人自己落手；两枚应了，灯才亮。"
         },
         {
@@ -5766,6 +5821,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "灭便灭。我要接的是军令，不是好听话。"
         },
         {
@@ -5778,6 +5834,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "能。诸位别替我省脸面，八种情形一条条验。错一条，我认。"
         },
         {
@@ -5790,6 +5847,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "所以现在验到它不敢错。上战场才来后悔，太晚了。"
         }
       ]
@@ -5801,6 +5859,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "正因为他还在，我才不能让交军成了争吵。三枚玉，各人自己落手；两枚应了，灯才亮。"
         },
         {
@@ -5813,6 +5872,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "灭便灭。我要接的是军令，不是好听话。"
         }
       ]
@@ -5830,6 +5890,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "父亲，仲岩叔、胥伯叔同意了。是诸位选我，不是您偏我。"
         },
         {
@@ -5842,6 +5903,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "我答应您。"
         },
         {
@@ -5877,6 +5939,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "方叔，您是带头，不是领着大家往刀口上撞。先让伤兵喝口水，路我来选。"
         },
         {
@@ -5889,6 +5952,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "信哪一路由人定，不能由玉片替我赌。我造个选路的器：令旗指北，它报北；令旗指南，它报南。"
         },
         {
@@ -5901,6 +5965,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "您替我把这句话记在军报上。安全与否还得靠斥候拿命探，谁也别拿器当神仙。"
         },
         {
@@ -5913,6 +5978,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "正是。把可能的令旗和军报都验完，咱们再动兵。"
         }
       ]
@@ -5930,6 +5996,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "信哪一路由人定，不能由玉片替我赌。我造个选路的器：令旗指北，它报北；令旗指南，它报南。"
         },
         {
@@ -5942,6 +6009,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "您替我把这句话记在军报上。安全与否还得靠斥候拿命探，谁也别拿器当神仙。"
         },
         {
@@ -5954,6 +6022,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "正是。把可能的令旗和军报都验完，咱们再动兵。"
         }
       ]
@@ -5983,6 +6052,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "再添一面。两面旗四种指法，谁的消息入器，由我亲手定。"
         },
         {
@@ -5995,6 +6065,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "不用拆。把先前的小器接起来，今晚还赶得上开路。您瞧，我总算没只会花钱买玉。"
         }
       ]
@@ -6012,6 +6083,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "再添一面。两面旗四种指法，谁的消息入器，由我亲手定。"
         },
         {
@@ -6024,6 +6096,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "不用拆。把先前的小器接起来，今晚还赶得上开路。您瞧，我总算没只会花钱买玉。"
         }
       ]
@@ -6041,6 +6114,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "西边的消息最明白。仲岩叔带前队，我压后军；别让伤兵落下。"
         },
         {
@@ -6053,6 +6127,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "姑娘！你的香囊——……跑得比我的斥候还快。"
         },
         {
@@ -6082,6 +6157,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "angry",
           "text": "要我当众发誓，我能发一百个。可誓言挡不住箭。给我三日，我带个拿得出手的东西回来。"
         },
         {
@@ -6105,12 +6181,14 @@
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "会盟帐里吵成那样，你倒躲在桃花下偷清静？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "我若真能偷清静，何必在这儿凿玉。……你看这两条纹，若让它们同时动呢？"
         },
         {
@@ -6123,12 +6201,14 @@
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "若两块玉都亮起来，多出来的那一份，你打算让它往哪儿去？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "surprised",
           "text": "往上一位走。唔……我先前竟把它堵在这儿。多亏姑娘问得狠。"
         }
       ]
@@ -6140,6 +6220,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "我若真能偷清静，何必在这儿凿玉。……你看这两条纹，若让它们同时动呢？"
         },
         {
@@ -6152,12 +6233,14 @@
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "若两块玉都亮起来，多出来的那一份，你打算让它往哪儿去？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "surprised",
           "text": "往上一位走。唔……我先前竟把它堵在这儿。多亏姑娘问得狠。"
         }
       ]
@@ -6175,12 +6258,14 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "方才是你提点的？寅记下这份人情。敢问姑娘芳名？"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "angry",
           "text": "看你方才那副要和全天下争个输赢的模样，哪还有空记别人的名字？"
         },
         {
@@ -6193,6 +6278,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "……城门口那个跑得飞快的姑娘？"
         },
         {
@@ -6205,6 +6291,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "三日已到，器在这里，诸位随意验。诸侯各有本事，不必争谁更高明；真要出兵，谁肯替友军顶住那一刀，才看得出人心。"
         },
         {
@@ -6228,54 +6315,63 @@
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "寅将军夜里不巡营，改来向桃树借地方办公了？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "军里吵得人头疼。这里清净些。况且……这张案子，我用顺手了。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "你看着不像来赏花。又是哪块玉不肯听将军号令？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "我以为两位的账已算尽，一接上前面的进位，又打结。军务如此，玉也如此，总爱多出件事。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "急什么。你指挥几路兵马尚且分先后，这点小事倒想一口吃完？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "先让两台旧器各管一段，再把进位合上。……姑娘这张嘴，有时比军师还利。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "smile",
           "text": "那我可得提醒你，收尾别忘了两条进位各走哪儿。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "让它们会合便是。你看着，这回我不凿坏。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "口气倒大。我就在旁边看你如何收场。"
         }
       ]
@@ -6287,30 +6383,35 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "我以为两位的账已算尽，一接上前面的进位，又打结。军务如此，玉也如此，总爱多出件事。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "急什么。你指挥几路兵马尚且分先后，这点小事倒想一口吃完？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "先让两台旧器各管一段，再把进位合上。……姑娘这张嘴，有时比军师还利。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "smile",
           "text": "那我可得提醒你，收尾别忘了两条进位各走哪儿。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "让它们会合便是。你看着，这回我不凿坏。"
         }
       ]
@@ -6328,42 +6429,49 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "成了！我原以为今晚得在这儿熬到天亮。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "smile",
           "text": "那今夜没白来。连桃树都替你省了一晚上的抱怨。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "帮了我这么多次，连个名字都不肯给。你莫不是特地来考我的？"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "考你？怕你输不起。留个名字做什么，等你打赢再谢不迟。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "倘若我真输了，灰头土脸地回来，你还认不认这位将军？"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "smile",
           "text": "你若还能好好站在这儿，便还是寅。别把一场胜负看得比人命还大。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "……这话我记住了。那下回，还来这儿？"
         },
         {
@@ -6393,6 +6501,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "你们先喝水。昨夜那支队已经拔营，三天前的账如今只配拿去生火。"
         },
         {
@@ -6405,6 +6514,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "我试着让四台接成一串。做不成，你们尽管笑；做成了，今夜睡个囫囵觉。"
         }
       ]
@@ -6416,6 +6526,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "你们先喝水。昨夜那支队已经拔营，三天前的账如今只配拿去生火。"
         },
         {
@@ -6428,6 +6539,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "我试着让四台接成一串。做不成，你们尽管笑；做成了，今夜睡个囫囵觉。"
         }
       ]
@@ -6445,6 +6557,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "这份账转眼便出，那份怎么迟迟不定？难道玉也认人，挑难的躲？"
         },
         {
@@ -6457,6 +6570,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "不是坏，是每一级都在等前头的消息。……这脾气，倒像边关的烽火台。"
         },
         {
@@ -6469,6 +6583,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "烽火传到最后一台时，东方都亮了。若敌人比火跑得快，守军怎么办？"
         },
         {
@@ -6481,6 +6596,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "好用归好用，慢起来真能误事。四位尚且如此，将来帐更大，难道都得干等着？"
         },
         {
@@ -6493,12 +6609,14 @@
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "谁说他们非得排队不可？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "……又是你？你每回都挑我最狼狈的时候开口。"
         },
         {
@@ -6522,6 +6640,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "这回总算肯现身了。昨夜一句话就走，把我折腾得几乎没睡。"
         },
         {
@@ -6534,36 +6653,42 @@
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "你不是一向号称不怕难？怎的，几块玉便叫你失眠。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "你且别笑。真要等一位位传下去，战场上哪有这样的工夫。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "那就换个问法。你总盯着它什么时候传来，可曾问过进位从哪儿生出来？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "surprised",
           "text": "两位都亮，就算下头没消息，这一级也会进。……原来如此。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "若只亮了一块呢？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "便可把下面的进位送过去。好，现在我看见它的来路了。"
         }
       ]
@@ -6575,36 +6700,42 @@
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "你这法子虽好，里面仍写着一个“等”字。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "那我把前一级也算开，再往前算开。让它们起头时就各自有数，不必等人来报！"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "总算像你了。可若要每一级同时起算，你得多费多少玉？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "费多少都得算清。要胜这一仗，不能只图省料。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "那就动手。今夜我只借你一盏灯，器还得你自己凿。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "正合我意。只是你可别先走，灯会灭，我一人照不过来。"
         }
       ]
@@ -6616,24 +6747,28 @@
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "总算像你了。可若要每一级同时起算，你得多费多少玉？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "费多少都得算清。要胜这一仗，不能只图省料。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "那就动手。今夜我只借你一盏灯，器还得你自己凿。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "正合我意。只是你可别先走，灯会灭，我一人照不过来。"
         }
       ]
@@ -6651,48 +6786,56 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "成了！这回谁也不用在后头干等着。你看，四路几乎一道亮了。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "玉料多费了不少。后悔吗？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "多费些玉，换几个呼吸的先机。只要少死人，这账就值得。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "thinking",
           "text": "你每做成一件器都要取个名字。这回呢？"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "不让它等波来，便叫超前进位。姑娘可别又笑我。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "smile",
           "text": "挺好，至少比“别再等了”像个名字。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "等打完这一仗，我把图谱亲手抄给你。还有……那枚香囊，也该还你了。"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "smile",
           "text": "香囊不急。……你先平平安安打完这场仗。"
         },
         {
@@ -6705,12 +6848,14 @@
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "smile",
           "text": "寅。答应我，活着回来。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "我答应你。"
         },
         {
@@ -6740,6 +6885,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "明日开战前，总账必送到。将士信我，我就不能让他们带着一笔糊涂账去死。"
         }
       ]
@@ -6757,6 +6903,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "四位不够了，便做八位。明日有人等着这份账回家，我不能拿“来不及”搪塞。"
         },
         {
@@ -6769,6 +6916,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "一位也不许漏。夜再长，也总有算清的时候。"
         }
       ]
@@ -6786,6 +6934,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "四位不够了，便做八位。明日有人等着这份账回家，我不能拿“来不及”搪塞。"
         },
         {
@@ -6798,6 +6947,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "serious",
           "text": "一位也不许漏。夜再长，也总有算清的时候。"
         }
       ]
@@ -6815,18 +6965,21 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "thinking",
           "text": "战后还来这儿。我欠你的图纸，到时连同香囊一并还你。你总该告诉我名字了吧？"
         },
         {
           "speaker": {
             "characterId": "yin-qingyi"
           },
+          "expression": "smile",
           "text": "好。战后，老地方。……你可别叫我久等。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "smile",
           "text": "一言为定。"
         }
       ]
@@ -6855,18 +7008,21 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "sad",
           "text": "有人今晚永远不会回来了。明日捷报写得再好，也只是简上的几行数。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "sad",
           "text": "我的器也如此，手一松、数一撤，算过的便无影无踪。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "sad",
           "text": "不成。至少该有一样东西，能替这些人把发生过的事记住。——当造存住之器。"
         }
       ]
@@ -6884,6 +7040,7 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "sad",
           "text": "她从不误约。……也许真有什么事绊住了。"
         }
       ]
@@ -6907,12 +7064,14 @@
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "sad",
           "text": "图谱与算稿替我传下去。别让它们死在这帐中。"
         },
         {
           "speaker": {
             "characterId": "yin"
           },
+          "expression": "sad",
           "text": "夏还未亡，我却要先走。可惜了——还有那么多事没做。"
         }
       ]
@@ -6930,6 +7089,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "（立在林边，许久没动）：……还是这里。"
         },
         {
@@ -6948,6 +7108,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "（低声）：那日若来的人是我……也不过是让你多等一会儿。"
         },
         {
@@ -6966,6 +7127,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "serious",
           "text": "嗯。"
         },
         {
@@ -6978,6 +7140,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "这是他替我捡回来的。"
         },
         {
@@ -6990,6 +7153,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "我原想，等见了面，就把它拿给他看。跟他说，我不是丢了，也不是不在意……"
         },
         {
@@ -7014,6 +7178,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "serious",
           "text": "接过信，展开。"
         },
         {
@@ -7032,6 +7197,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "（把信折起）：我那时若去见他，他便不只是一个该死的人，还会多一条“私通将门”的罪名。"
         },
         {
@@ -7044,12 +7210,14 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "serious",
           "text": "我知道。"
         },
         {
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "可我还是想过。"
         },
         {
@@ -7062,6 +7230,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "我想过托人递一句话，想过夜里偷偷去找他，想过就算被拦，也要见他一面。可我后来才明白，他若知道了，只会回头去问、去争、去扛。那不是救他，是催他。"
         },
         {
@@ -7074,6 +7243,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "我没能救他。"
         },
         {
@@ -7086,6 +7256,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "走吧。"
         },
         {
@@ -7098,6 +7269,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "回去。总得把能留下的东西留下。"
         },
         {
@@ -7157,6 +7329,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "smile",
           "text": "人记得的事，会忘。写在木片上的字，会糊。"
         },
         {
@@ -7169,6 +7342,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "smile",
           "text": "想个法子，让它记住一次，就先不要轻易改。"
         },
         {
@@ -7199,6 +7373,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "smile",
           "text": "禾，你来。若有人说“记一”，有人说“记零”，总要有一个留下来。留住了，哪怕手拿开，它也别立刻变回去。"
         },
         {
@@ -7211,6 +7386,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "smile",
           "text": "对。先学会“留”。"
         },
         {
@@ -7234,6 +7410,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "smile",
           "text": "只是第一步。"
         },
         {
@@ -7263,6 +7440,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "伸手，把香囊轻轻往纸下压了压：旧物，不必看。"
         },
         {
@@ -7287,6 +7465,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "thinking",
           "text": "不是不够，是还少一道门。"
         },
         {
@@ -7299,6 +7478,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "thinking",
           "text": "该写的时候，门开。不该写的时候，门关。外头怎么闹，它都别改。"
         },
         {
@@ -7311,6 +7491,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "thinking",
           "text": "像。但要比院门更听话些。"
         },
         {
@@ -7335,6 +7516,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "没有否认，只把一张写坏的药方折起来：想起一点旧话。"
         },
         {
@@ -7347,6 +7529,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "thinking",
           "text": "来吧。让“写进去的值”先在外头等着。只有我点头，它才能进去；我不点头，它就站在门外。"
         },
         {
@@ -7370,6 +7553,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "serious",
           "text": "嗯。守得住，才谈得上留下来。"
         }
       ]
@@ -7405,6 +7589,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "smile",
           "text": "所以不能一直开。"
         },
         {
@@ -7417,6 +7602,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "smile",
           "text": "看向渡伯手里的木槌，轻轻点头：对。钟声也好，木声也好，只取它来临的那一下。"
         },
         {
@@ -7435,12 +7621,14 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "smile",
           "text": "回过神来：开始吧。"
         },
         {
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "smile",
           "text": "前面的写法还不够。我要它平日里稳稳当当，只在信号变的一刻，把外头那一份收进来，之后就再也不乱。"
         },
         {
@@ -7493,6 +7681,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "serious",
           "text": "那就让它们并排记。"
         },
         {
@@ -7523,6 +7712,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "从前他总爱把话说得太满，什么都敢往外亮。可真到最后，留给我的，倒只剩这么点安静东西。"
         },
         {
@@ -7535,6 +7725,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "sad",
           "text": "看着灯火，神情很轻，也很远：是啊。他若还在，看见这里，大概会嫌我把这东西做得太慢。"
         },
         {
@@ -7547,6 +7738,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "serious",
           "text": "来吧。不是一位，不是一条。四位一起存，写的时候一起写，不写的时候一起守。"
         },
         {
@@ -7582,6 +7774,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "smile",
           "text": "以后，记过的，不会轻易散了。"
         },
         {
@@ -7599,6 +7792,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "serious",
           "text": "借粮木牌不能只靠人的记性。先用两个与非门交叉相接，搭出能置位与复位的锁存器。"
         },
         {
@@ -7616,6 +7810,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "serious",
           "text": "上一关做出的存储器能记住一个值。现在用 D、EN 组合置位与复位信号，只在 EN=1 时允许写入。"
         },
         {
@@ -7633,6 +7828,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "serious",
           "text": "一声击木，只在上升沿记一次。试用两层相反时相的门控存储级，分清“平时可以改”与“此刻才采样”。"
         },
         {
@@ -7650,6 +7846,7 @@
           "speaker": {
             "characterId": "mao"
           },
+          "expression": "serious",
           "text": "四块玉片，各自有 D0 至 D3；共用一根 CLK。把四个边沿触发器并联，同一个上升沿一起写入。"
         },
         {
