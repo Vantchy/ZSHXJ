@@ -108,7 +108,8 @@
     },
     {
       "id": "yin-qingyi",
-      "name": "青衣女子"
+      "name": "青衣女子",
+      "scenePortrait": "/assets/story/characters/yin-qingyi/images/scene.webp"
     },
     {
       "id": "yin-scribe",

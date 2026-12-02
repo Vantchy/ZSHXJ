@@ -100,7 +100,7 @@ export function npcArtForLocation(locationId, actor, characters = {}) {
   if (protagonistId(actor)) return null;
   const record = registryRecord(actor, characters);
   if (record && record.scenePortrait) {
-    return {full: record.scenePortrait, portrait: record.dialoguePortrait || record.scenePortrait};
+    return {full: record.scenePortrait, portrait: record.dialoguePortrait || undefined};
   }
   const group = (actor && (characterGroups[actor.id] || nameGroups[actor.name]))
     || locationGroups[locationId];
