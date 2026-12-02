@@ -33,7 +33,7 @@
   width: 100%;
   min-height: 530px;
   padding: 108px 72px 69px;
-  background: url('/assets/scenes/login-paper-compact.png') center center / 100% 100% no-repeat;
+  background: url('/assets/scenes/login-paper-compact.webp') center center / 100% 100% no-repeat;
   text-align: center;
 }
 .zshxj-level-intro__eyebrow {
@@ -142,7 +142,7 @@
   background: none !important;
   opacity: 1 !important;
   border: 1px solid transparent;
-  border-image-source: url("/assets/scenes/login-paper-compact.png");
+  border-image-source: url("/assets/scenes/login-paper-compact.webp");
   border-image-slice: 235 104 137 104 fill;
   border-image-width:
     clamp(71px, 8.8vw, 105px)
@@ -169,7 +169,7 @@
 #app.page--auth[data-auth-mode="register"]::before,
 #app.page--auth[data-auth-mode="setup"]::before {
   background: none !important;
-  border-image-source: url("/assets/scenes/login-paper.png");
+  border-image-source: url("/assets/scenes/login-paper.webp");
   border-image-slice: 240 133 108 133 fill;
   border-image-width:
     clamp(66px, 8.8vw, 112px)
@@ -204,7 +204,7 @@
   z-index: -1;
   pointer-events: none;
   border: 1px solid transparent;
-  border-image-source: url("/assets/scenes/level-intro-panel.png");
+  border-image-source: url("/assets/scenes/level-intro-panel.webp");
   border-image-slice: 241 128 121 128 fill;
   border-image-width:
     clamp(57px, 8vw, 101px)
@@ -285,10 +285,10 @@
   z-index: 2 !important;
   pointer-events: none !important;
   background-image:
-    url("/assets/ui/circuit-bar/corner-tl.png?v=9"),
-    url("/assets/ui/circuit-bar/corner-tr.png?v=9"),
-    url("/assets/ui/circuit-bar/corner-bl.png?v=9"),
-    url("/assets/ui/circuit-bar/corner-br.png?v=9") !important;
+    url("/assets/ui/circuit-bar/corner-tl.webp?v=9"),
+    url("/assets/ui/circuit-bar/corner-tr.webp?v=9"),
+    url("/assets/ui/circuit-bar/corner-bl.webp?v=9"),
+    url("/assets/ui/circuit-bar/corner-br.webp?v=9") !important;
   background-repeat: no-repeat !important;
   background-size: 84px 40px,84px 40px,84px 40px,84px 40px !important;
   background-position:
@@ -308,7 +308,7 @@
   height: 12px !important;
   z-index: 12 !important;
   pointer-events: none !important;
-  background: var(--meander, url("/assets/ui/circuit-bar/meander-divider.png"))
+  background: var(--meander, url("/assets/ui/circuit-bar/meander-divider.webp"))
               repeat-x center / 48px 12px !important;
 }
 
@@ -388,11 +388,11 @@
 }
 #app.ce-desktop-v2.circuit-level-page
   > .ce-v2-commandbar > .ce-palette > button.ce-v2-palette-arrow:first-of-type {
-  background-image: url("/assets/ui/circuit-bar/dialog-arrow-left.png") !important;
+  background-image: url("/assets/ui/circuit-bar/dialog-arrow-left.webp") !important;
 }
 #app.ce-desktop-v2.circuit-level-page
   > .ce-v2-commandbar > .ce-palette > button.ce-v2-palette-arrow:last-of-type {
-  background-image: url("/assets/ui/circuit-bar/dialog-arrow-right.png") !important;
+  background-image: url("/assets/ui/circuit-bar/dialog-arrow-right.webp") !important;
 }
 #app.ce-desktop-v2.circuit-level-page
   > .ce-v2-commandbar > .ce-palette > button.ce-v2-palette-arrow:hover:not(:disabled) {
@@ -444,7 +444,7 @@
   box-shadow: none !important;
   outline: none !important;
   overflow: visible !important;
-  background: transparent url("/assets/ui/circuit-palette/palette-card-unified.png?v=9")
+  background: transparent url("/assets/ui/circuit-palette/palette-card-unified.webp?v=9")
               no-repeat center / 100% 100% !important;
   transition: opacity .12s ease !important;
   filter: none !important;
@@ -465,7 +465,7 @@
   .ce-v2-palette-track .ce-palette-list > .ce-palette-item:is(:hover,:active,:focus-visible,.is-active,[aria-pressed="true"]) {
   border: 0 !important;
   border-radius: 0 !important;
-  background: transparent url("/assets/ui/circuit-palette/palette-card-unified.png?v=9")
+  background: transparent url("/assets/ui/circuit-palette/palette-card-unified.webp?v=9")
               no-repeat center / 100% 100% !important;
   box-shadow: none !important;
   transform: none !important;
@@ -571,7 +571,7 @@
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  background: transparent url("/assets/ui/circuit-actions/action-neutral.png?v=9")
+  background: transparent url("/assets/ui/circuit-actions/action-neutral.webp?v=9")
               no-repeat center / 100% 100% !important;
   color: #594531 !important;
   font: 600 15px/1.2 var(--font-button,"KaiTi",serif) !important;
@@ -586,7 +586,7 @@
 }
 #app.ce-desktop-v2.circuit-level-page
   > .ce-v2-commandbar > .ce-actions > button.ce-button:is(:hover,:active,:focus-visible) {
-  background: transparent url("/assets/ui/circuit-actions/action-neutral.png?v=9")
+  background: transparent url("/assets/ui/circuit-actions/action-neutral.webp?v=9")
               no-repeat center / 100% 100% !important;
   transform: none !important;
   filter: none !important;
@@ -650,10 +650,10 @@
   z-index: 4 !important;
   pointer-events: none !important;
   background-image:
-    url("/assets/ui/circuit-stage/stage-tl.png?v=9"),
-    url("/assets/ui/circuit-stage/stage-tr.png?v=9"),
-    url("/assets/ui/circuit-stage/stage-bl.png?v=9"),
-    url("/assets/ui/circuit-stage/stage-br.png?v=9") !important;
+    url("/assets/ui/circuit-stage/stage-tl.webp?v=9"),
+    url("/assets/ui/circuit-stage/stage-tr.webp?v=9"),
+    url("/assets/ui/circuit-stage/stage-bl.webp?v=9"),
+    url("/assets/ui/circuit-stage/stage-br.webp?v=9") !important;
   background-size: 42px 23px,42px 23px,42px 23px,42px 23px !important;
   background-position: left top,right top,left bottom,right bottom !important;
   background-repeat: no-repeat !important;

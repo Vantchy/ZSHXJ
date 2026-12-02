@@ -27,6 +27,18 @@ let appRoot = null;
 let pendingIntent = null;
 let activeIdle = null;
 let idleModulePromise = null;
+let registryPortraitsPromise = null;
+function loadRegistryPortraits() {
+  if (!registryPortraitsPromise) {
+    registryPortraitsPromise = fetch("/story/characters.json")
+      .then(response => (response.ok ? response.json() : {characters: []}))
+      .then(data => new Map((data.characters || [])
+        .filter(item => item && item.id && item.dialoguePortrait)
+        .map(item => [item.id, item.dialoguePortrait])))
+      .catch(() => new Map());
+  }
+  return registryPortraitsPromise;
+}
 let appObserver = null;
 let lastStage = null;
 
@@ -180,12 +192,24 @@ async function showIdleDialogue(intent) {
   stage.append(sheet);
   activeIdle=sheet;
 
-  // Existing portrait mapping is unchanged. Missing visual art still renders
-  // as a speaker + sentence, never as a broken image.
-  window.NPCDialogueDisplay?.setSpeaker?.({
-    id:actor.id, name:actor.name, expression:emotion,
-    hidePortrait:!VISUAL_PORTRAITS.has(actor.id)
-  });
+  // Protagonists use their own expression portraits. NPCs registered in the
+  // character registry show their registered bust portrait; NPCs without any
+  // visual art still render as a speaker + sentence, never as a broken image.
+  const speakerArg = {
+    id: actor.id, name: actor.name, expression: emotion, hidePortrait: true
+  };
+  if (VISUAL_PORTRAITS.has(actor.id)) {
+    speakerArg.hidePortrait = false;
+  } else {
+    const portraits = await loadRegistryPortraits();
+    if (!stage.isConnected || activeIdle !== sheet) return;
+    const portrait = portraits.get(actor.id);
+    if (portrait) {
+      speakerArg.portrait = portrait;
+      speakerArg.hidePortrait = false;
+    }
+  }
+  window.NPCDialogueDisplay?.setSpeaker?.(speakerArg);
   leave.focus({preventScroll:true});
 }
 

@@ -1,3 +1,161 @@
 {
-  "characters": []
+  "characters": [
+    {
+      "id": "hai",
+      "name": "亥"
+    },
+    {
+      "id": "artisan-chui",
+      "name": "玉匠垂",
+      "scenePortrait": "/assets/story/characters/artisan-chui/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/artisan-chui/images/portrait.webp"
+    },
+    {
+      "id": "diviner-zhen",
+      "name": "老贞",
+      "scenePortrait": "/assets/story/characters/diviner-zhen/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/diviner-zhen/images/portrait.webp"
+    },
+    {
+      "id": "zi",
+      "name": "子"
+    },
+    {
+      "id": "chou",
+      "name": "丑"
+    },
+    {
+      "id": "old-woman",
+      "name": "老妇",
+      "scenePortrait": "/assets/story/characters/old-woman/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/old-woman/images/portrait.webp"
+    },
+    {
+      "id": "yangcheng-general",
+      "name": "将军",
+      "scenePortrait": "/assets/story/characters/yangcheng-general/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/yangcheng-general/images/portrait.webp"
+    },
+    {
+      "id": "yangcheng-officer",
+      "name": "军吏",
+      "scenePortrait": "/assets/story/characters/yangcheng-officer/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/yangcheng-officer/images/portrait.webp"
+    },
+    {
+      "id": "yangcheng-scout",
+      "name": "斥候",
+      "scenePortrait": "/assets/story/characters/yangcheng-scout/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/yangcheng-scout/images/portrait.webp"
+    },
+    {
+      "id": "yangcheng-sentry",
+      "name": "哨兵",
+      "scenePortrait": "/assets/story/characters/yangcheng-sentry/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/yangcheng-sentry/images/portrait.webp"
+    },
+    {
+      "id": "yangcheng-guard",
+      "name": "守卒"
+    },
+    {
+      "id": "yangcheng-messenger",
+      "name": "信使",
+      "scenePortrait": "/assets/story/characters/yangcheng-messenger/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/yangcheng-messenger/images/portrait.webp"
+    },
+    {
+      "id": "yin",
+      "name": "寅"
+    },
+    {
+      "id": "yin-zhong",
+      "name": "钟",
+      "scenePortrait": "/assets/story/characters/yin-zhong/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/yin-zhong/images/portrait.webp"
+    },
+    {
+      "id": "yin-zhongyan",
+      "name": "仲岩",
+      "scenePortrait": "/assets/story/characters/yin-zhongyan/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/yin-zhongyan/images/portrait.webp"
+    },
+    {
+      "id": "yin-xubo",
+      "name": "胥伯",
+      "scenePortrait": "/assets/story/characters/yin-xubo/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/yin-xubo/images/portrait.webp"
+    },
+    {
+      "id": "yin-fangshu",
+      "name": "方叔",
+      "scenePortrait": "/assets/story/characters/yin-fangshu/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/yin-fangshu/images/portrait.webp"
+    },
+    {
+      "id": "yin-scout",
+      "name": "斥候"
+    },
+    {
+      "id": "yin-chief",
+      "name": "一位首领"
+    },
+    {
+      "id": "yin-tang",
+      "name": "汤",
+      "scenePortrait": "/assets/story/characters/yin-tang/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/yin-tang/images/portrait.webp"
+    },
+    {
+      "id": "yin-qingyi",
+      "name": "青衣女子",
+      "scenePortrait": "/assets/story/characters/yin-qingyi/images/scene.webp"
+    },
+    {
+      "id": "yin-scribe",
+      "name": "书吏"
+    },
+    {
+      "id": "yin-guard",
+      "name": "亲兵"
+    },
+    {
+      "id": "yin-messenger",
+      "name": "传令兵"
+    },
+    {
+      "id": "mao",
+      "name": "卯"
+    },
+    {
+      "id": "mao-linniang",
+      "name": "蔺娘",
+      "scenePortrait": "/assets/story/characters/mao-linniang/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/mao-linniang/images/portrait.webp"
+    },
+    {
+      "id": "mao-sui",
+      "name": "穗",
+      "scenePortrait": "/assets/story/characters/mao-sui/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/mao-sui/images/portrait.webp"
+    },
+    {
+      "id": "mao-he",
+      "name": "禾",
+      "scenePortrait": "/assets/story/characters/mao-he/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/mao-he/images/portrait.webp"
+    },
+    {
+      "id": "mao-tianshen",
+      "name": "田婶",
+      "scenePortrait": "/assets/story/characters/mao-tianshen/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/mao-tianshen/images/portrait.webp"
+    },
+    {
+      "id": "mao-dubo",
+      "name": "渡伯",
+      "scenePortrait": "/assets/story/characters/mao-dubo/images/scene.webp",
+      "dialoguePortrait": "/assets/story/characters/mao-dubo/images/portrait.webp"
+    }
+  ]
 }

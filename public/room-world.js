@@ -12,18 +12,18 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 // The profile varies visual height and stride within the same calibrated room.
 // Files use the authored full-body stance and normal (not fast) walk artwork.
 const CALIBRATED_WALKS = {
-  hai: "/assets/room/actors/hai-walk-calibrated.png",
-  zi: "/assets/room/actors/zi-walk-calibrated.png",
-  chou: "/assets/room/actors/chou-walk-calibrated.png",
-  yin: "/assets/room/actors/yin-walk-calibrated.png",
-  mao: "/assets/room/actors/mao-walk-calibrated.png",
+  hai: "/assets/room/actors/hai-walk-calibrated.webp",
+  zi: "/assets/room/actors/zi-walk-calibrated.webp",
+  chou: "/assets/room/actors/chou-walk-calibrated.webp",
+  yin: "/assets/room/actors/yin-walk-calibrated.webp",
+  mao: "/assets/room/actors/mao-walk-calibrated.webp",
 };
 const CAST = {
-  亥:{role:"hai", still:"figure-hai.webp", walk:"legacy-walk-hai.png", frames:8, height:300, stride:70, breath:".010", rest:"4.3s"},
-  子:{role:"zi", still:"figure-zi.webp", walk:"legacy-walk-zi.png", frames:8, height:280, stride:57, breath:".015", rest:"3.1s"},
-  丑:{role:"chou", still:"figure-chou.webp", walk:"legacy-walk-chou.png", frames:8, height:305, stride:78, breath:".007", rest:"5.1s"},
-  寅:{role:"yin", still:"figure-yin.webp", walk:"legacy-walk-yin.png", frames:8, height:314, stride:82, breath:".009", rest:"3.9s"},
-  卯:{role:"mao", still:"figure-mao.webp", walk:"legacy-walk-mao.png", frames:7, height:281, stride:62, breath:".006", rest:"5.4s"},
+  亥:{role:"hai", still:"figure-hai.webp", walk:"legacy-walk-hai.webp", frames:8, height:300, stride:70, breath:".010", rest:"4.3s"},
+  子:{role:"zi", still:"figure-zi.webp", walk:"legacy-walk-zi.webp", frames:8, height:280, stride:57, breath:".015", rest:"3.1s"},
+  丑:{role:"chou", still:"figure-chou.webp", walk:"legacy-walk-chou.webp", frames:8, height:305, stride:78, breath:".007", rest:"5.1s"},
+  寅:{role:"yin", still:"figure-yin.webp", walk:"legacy-walk-yin.webp", frames:8, height:314, stride:82, breath:".009", rest:"3.9s"},
+  卯:{role:"mao", still:"figure-mao.webp", walk:"legacy-walk-mao.webp", frames:7, height:281, stride:62, breath:".006", rest:"5.4s"},
 };
 function dress(element, name) {
   const art = Object.hasOwn(CAST, name) ? CAST[name] : null;
@@ -48,7 +48,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   const world = element('div', 'room-world', stage);
   const picture = element('img', 'room-world-picture', world);
   picture.src = typeof background === 'string' && /^\/assets\/scenes\/[\w.-]+\.(png|webp|jpg)$/i.test(background)
-    ? background : '/assets/scenes/workshop-background.png';
+    ? background : '/assets/scenes/workshop-background.webp';
   picture.alt = ''; picture.draggable = false;
   picture.setAttribute('aria-hidden', 'true');
   const placements = Array.isArray(npcPlacements) && npcPlacements.length
@@ -78,7 +78,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
     // 名字越短字号越大，让短名字也撑得起牌面；牌面大小不变，
     // 只有字体缩放。倍数与 room-visual.css 里四字名的基准字号对应。
     const nameLength = [...nameText].length;
-    const fontZoom = nameLength <= 1 ? 2.0 : nameLength === 2 ? 1.6
+    const fontZoom = nameLength <= 1 ? 1.6 : nameLength === 2 ? 1.6
       : nameLength === 3 ? 1.4 : 1.2;
     tag.style.setProperty('--nametag-font-zoom', String(fontZoom));
     tag.textContent = nameText;
@@ -100,7 +100,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   if (playerArt) {
     player.style.setProperty('--actor-calibrated-walk', `url("${CALIBRATED_WALKS[playerArt.role]}")`);
     player.style.setProperty('--actor-calibrated-aspect', playerArt.role === 'hai' ? String(520 / 695) : String(600 / 695));
-    const side = playerArt.role === 'hai' ? 'hai-side-idle-warm.png' : `${playerArt.role}-side-idle.png`;
+    const side = playerArt.role === 'hai' ? 'hai-side-idle-warm.webp' : `${playerArt.role}-side-idle.webp`;
     player.style.setProperty('--actor-side-idle', `url("/assets/room/actors/${side}")`);
   }
   let walkBlend = 0;

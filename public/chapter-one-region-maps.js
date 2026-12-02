@@ -84,7 +84,7 @@ export const CHAPTER_ONE_REGIONS = Object.freeze([
   {id:'xiwubi',     title:'西吴壁', imageUrl:'/assets/scenes/chapter1-maps/08-xiwubi.webp',    width:2047,height:1152, act:'卯', hotspots:EMPTY_SPOTS},
   {id:'xingong',    title:'新宫',   imageUrl:'/assets/scenes/chapter1-maps/09-xingong.webp',   width:2047,height:1152, act:'卯', hotspots:EMPTY_SPOTS},
   {id:'jingbo',     title:'景亳',   imageUrl:'/assets/scenes/chapter1-maps/10-jingbo.webp',    width:2047,height:1152, act:'寅', hotspots:YIN_JINGBO_SPOTS},
-  {id:'xilu',title:'西麓山居',imageUrl:'/assets/scenes/chapter1-maps/28-xilu-village.png', width:1351,height:811,act:'卯',hotspots:MAO_XILU_SPOTS},
+  {id:'xilu',title:'西麓山居',imageUrl:'/assets/scenes/chapter1-maps/28-xilu-village.webp', width:1351,height:811,act:'卯',hotspots:MAO_XILU_SPOTS},
 ].map(region=>Object.freeze(region)));
 
 // The world atlas contains 27 clickable cities, not merely the first ten.

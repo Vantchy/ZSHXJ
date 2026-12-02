@@ -36,7 +36,7 @@ export const WORLD_MAP_SITES = Object.freeze([
 ]).map((site) => Object.freeze(site));
 
 export const WORLD_MAP_INITIAL_FOCUS = Object.freeze({ x: 0.62, y: 0.56 });
-/** Exact core bounds within the world-map-grand.png transition canvas. */
+/** Exact core bounds within the world-map-grand.webp transition canvas. */
 export const WORLD_MAP_IMAGE_SIZE = Object.freeze({width:2816,height:1584});
 export const WORLD_MAP_DRAG_BOUNDS = Object.freeze({
   x:384,y:216,width:2048,height:1152,

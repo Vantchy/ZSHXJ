@@ -247,7 +247,7 @@ function saveChapter(chapterId, state, checkpoint, ownerSession = getAuthSnapsho
 /** 进入屏只负责视觉和导航；不参与账号认证。 */
 function showLanding() {
   page("铸算 · 华夏纪", "landing");
-  primeSceneArt("/assets/scenes/landing-tall.png");
+  primeSceneArt("/assets/scenes/landing-tall.webp");
   const enter = button("点击进入游戏", root, () => {
     if (me) showHome();
     else showAuth("login");
@@ -387,7 +387,7 @@ function managementContext() {
 function showHome() {
   if (me?.role === "admin") return renderAdmin(managementContext(), "overview");
   page("主界面", "home");
-  primeSceneArt("/assets/scenes/world-map-grand.png");
+  primeSceneArt("/assets/scenes/world-map-grand.webp");
   const role = { student: "学生", teacher: "教师", admin: "管理员" }[me.role] || me.role;
   el("p", `${me.displayName}（${role}）`, root);
   if (me.role === "student") {
@@ -398,7 +398,7 @@ function showHome() {
     el("strong", `铜钱 ${gameProfile.balance || 0}`, summary);
     el("small", `已收集器物 ${progressCount}`, summary);
     button("开始", root, () => cloudDescend(showMap, {
-        ascend: { src: "/assets/scenes/landing-tall.png", durationMs: 1050 },
+        ascend: { src: "/assets/scenes/landing-tall.webp", durationMs: 1050 },
         fade: () => [...root.children],
         enter: { el: () => document.querySelector(".map-camera-scene"), from: "fit", hold: 0.08 },
         durationMs: 1400,
@@ -451,7 +451,7 @@ function renderResultsHeader(label, returnTo = showHome) {
   wallet.className = "results-wallet";
   const coin = el("img", undefined, wallet);
   coin.className = "results-wallet-coin";
-  coin.src = "/assets/room/bronze-coin.png";
+  coin.src = "/assets/room/bronze-coin.webp";
   coin.alt = "";
   coin.setAttribute("aria-hidden", "true");
   el("span", "铜钱", wallet).className = "room-wallet-sr";
@@ -552,7 +552,7 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   wallet.className = 'room-wallet';
   const coin = el('img', undefined, wallet);
   coin.className = 'room-wallet-coin';
-  coin.src = '/assets/room/bronze-coin.png';
+  coin.src = '/assets/room/bronze-coin.webp';
   coin.alt = '';
   coin.setAttribute('aria-hidden', 'true');
   el('span', '铜钱', wallet).className = 'room-wallet-sr';
@@ -591,7 +591,7 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   mapTaskHeading.className = 'room-map-taskbar-heading';
   el('strong','当前任务',mapTaskHeading);
   const mapRule = el('img',undefined,mapTaskToggle);
-  mapRule.src='/assets/room/quest-heading-rule.png';
+  mapRule.src='/assets/room/quest-heading-rule.webp';
   mapRule.alt='';mapRule.setAttribute('aria-hidden','true');
   const mapTaskBody = el('div',undefined,mapTaskbar);
   mapTaskBody.className='room-map-taskbar-content';
@@ -644,7 +644,7 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
     el('span','任务',book).className='room-quest-spine-title';
     const close=button('',shell,closeMapTaskPanel);
     close.className='room-quest-close';close.setAttribute('aria-label','关闭任务');
-    mapBookImage(close,'close-icon.png','room-quest-close-icon');
+    mapBookImage(close,'close-icon.webp','room-quest-close-icon');
     const left=el('nav',undefined,book);left.className='room-quest-left';
     left.setAttribute('aria-label','章节与任务列表');
     const chapterButton=button('',left,()=>{
@@ -658,7 +658,7 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
     chapterButton.setAttribute('aria-expanded',String(mapChapterExpanded));
     el('span',`第${hudChapter?.order||1}章 · ${hudChapter?.spaceTitle||hudChapter?.room||'当前章节'}`,
       chapterButton).className='room-quest-chapter-name';
-    mapBookImage(chapterButton,'chapter-chevron.png','room-quest-chapter-chevron');
+    mapBookImage(chapterButton,'chapter-chevron.webp','room-quest-chapter-chevron');
     const sections=el('div',undefined,left);
     sections.className='room-quest-sections'+(mapChapterExpanded?'':' is-collapsed');
     sections.setAttribute('aria-hidden',String(!mapChapterExpanded));
@@ -673,7 +673,7 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
     const header=el('div',undefined,right);header.className='room-quest-detail-header';
     el('h2',current?bookLabel(current):'暂无任务',header);
     el('p',current?questBookDescription(current.quest,hudChapter):'',header);
-    mapBookImage(right,'intro-divider.png','room-quest-ornament');
+    mapBookImage(right,'intro-divider.webp','room-quest-ornament');
     const objectives=el('div',undefined,right);objectives.className='room-quest-objectives';
     el('h3','任务目标',objectives);
     for(const step of current?.quest?.steps||[]){
@@ -682,7 +682,7 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
       const row=el('div',undefined,objectives);
       row.className='room-quest-objective'+(active?' is-current':'')+(done?' is-done':'');
       el('span',(active?'当前 · ':'')+step.title,row).className='room-quest-objective-text';
-      if(active)mapBookImage(row,'current-step-marker.png','room-quest-current');
+      if(active)mapBookImage(row,'current-step-marker.webp','room-quest-current');
     }
     const footer=el('div',undefined,right);footer.className='room-quest-footer';
     const locationId=current?.quest?.locationId;
@@ -847,7 +847,7 @@ function showMap() {
     };
   });
   mountMapScene({
-    type: 'world', source: '/assets/scenes/world-map-grand.png',
+    type: 'world', source: '/assets/scenes/world-map-grand.webp',
     width: WORLD_MAP_IMAGE_SIZE.width, height: WORLD_MAP_IMAGE_SIZE.height,
     contentBounds: WORLD_MAP_DRAG_BOUNDS,
     markers: worldMarkers,

@@ -4,7 +4,7 @@
   "skins": {
     "jade-01": {
       "material": "jade",
-      "imageUrl": "/assets/teaching-boards/jade-01.png",
+      "imageUrl": "/assets/teaching-boards/jade-01.webp",
       "width": 1086,
       "height": 1448,
       "writingRect": [
@@ -17,7 +17,7 @@
     },
     "jade-02": {
       "material": "jade",
-      "imageUrl": "/assets/teaching-boards/jade-02.png",
+      "imageUrl": "/assets/teaching-boards/jade-02.webp",
       "width": 1448,
       "height": 1086,
       "writingRect": [
@@ -30,7 +30,7 @@
     },
     "jade-03": {
       "material": "jade",
-      "imageUrl": "/assets/teaching-boards/jade-03.png",
+      "imageUrl": "/assets/teaching-boards/jade-03.webp",
       "width": 1086,
       "height": 1448,
       "writingRect": [
@@ -43,7 +43,7 @@
     },
     "jade-04": {
       "material": "jade",
-      "imageUrl": "/assets/teaching-boards/jade-04.png",
+      "imageUrl": "/assets/teaching-boards/jade-04.webp",
       "width": 1448,
       "height": 1086,
       "writingRect": [
@@ -56,7 +56,7 @@
     },
     "jade-05": {
       "material": "jade",
-      "imageUrl": "/assets/teaching-boards/jade-05.png",
+      "imageUrl": "/assets/teaching-boards/jade-05.webp",
       "width": 1448,
       "height": 1086,
       "writingRect": [
@@ -69,7 +69,7 @@
     },
     "jade-06": {
       "material": "jade",
-      "imageUrl": "/assets/teaching-boards/jade-06.png",
+      "imageUrl": "/assets/teaching-boards/jade-06.webp",
       "width": 1448,
       "height": 1086,
       "writingRect": [
@@ -82,7 +82,7 @@
     },
     "shell-01": {
       "material": "shell",
-      "imageUrl": "/assets/teaching-boards/shell-01.png",
+      "imageUrl": "/assets/teaching-boards/shell-01.webp",
       "width": 1448,
       "height": 1086,
       "writingRect": [

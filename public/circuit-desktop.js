@@ -397,7 +397,7 @@
     fit.textContent = ''; fit.classList.add('ce-v2-fit-button'); fit.title = '定位全部元件（F）'; fit.setAttribute('aria-label', fit.title);
     const fitIcon = document.createElement('img');
     fitIcon.className = 'ce-v2-fit-icon';
-    fitIcon.src = 'circuit-fit-target.png';
+    fitIcon.src = 'circuit-fit-target.webp';
     fitIcon.alt = '';
     fitIcon.setAttribute('aria-hidden', 'true');
     fit.append(fitIcon);

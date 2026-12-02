@@ -5,7 +5,7 @@
    不创建旧标题、页内装饰标题、信息栏或底部返回按钮。 */
 body:has(#app.page--scores) {
   background-color:#ecddc3;
-  background-image:url("/assets/results/phoenix-background.png");
+  background-image:url("/assets/results/phoenix-background.webp");
   background-size:cover;
   background-position:center;
   background-repeat:no-repeat;
@@ -74,10 +74,10 @@ body:has(#app.page--scores) {
 #app:is(.page--scores,.page--leaderboard) button.results-header-button.results-header-back {
   width:clamp(70px,7.2vw,88px);
   padding:0;
-  background:url("/assets/quests/back-button.png") center/100% 100% no-repeat;
+  background:url("/assets/quests/back-button.webp") center/100% 100% no-repeat;
 }
 #app:is(.page--scores,.page--leaderboard) button.results-header-button.results-header-back:is(:hover,:focus-visible) {
-  background:url("/assets/quests/back-button.png") center/100% 100% no-repeat;
+  background:url("/assets/quests/back-button.webp") center/100% 100% no-repeat;
 }
 #app:is(.page--scores,.page--leaderboard) button.results-header-button:is(:hover,:focus-visible) {
   background:url("/assets/quests/go-button.png") center/100% 100% no-repeat;

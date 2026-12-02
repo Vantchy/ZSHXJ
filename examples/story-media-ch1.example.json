@@ -21,7 +21,7 @@
       "roomTitle": "城门前",
       "characterId": "artisan-yan",
       "dialogueId": "opening-cg",
-      "background": "/assets/scenes/workshop-background.png",
+      "background": "/assets/scenes/workshop-background.webp",
       "roomType": "test"
     },
     {
@@ -29,7 +29,7 @@
       "name": "冶铸坊",
       "card": "冶铸坊",
       "roomTitle": "冶铸坊",
-      "background": "/assets/scenes/workshop-background.png",
+      "background": "/assets/scenes/workshop-background.webp",
       "roomType": "test",
       "characterPlacements": [
         {

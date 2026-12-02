@@ -3755,7 +3755,7 @@
       "characterPlacements": [
         {
           "characterId": "artisan-chui",
-          "x": 304,
+          "x": 512,
           "dialogueId": "mengjin-jade-story-opening",
           "questId": "mengjin-jade-mainline"
         }
