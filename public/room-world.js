@@ -78,7 +78,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
     // 名字越短字号越大，让短名字也撑得起牌面；牌面大小不变，
     // 只有字体缩放。倍数与 room-visual.css 里四字名的基准字号对应。
     const nameLength = [...nameText].length;
-    const fontZoom = nameLength <= 1 ? 2.0 : nameLength === 2 ? 1.6
+    const fontZoom = nameLength <= 1 ? 1.6 : nameLength === 2 ? 1.6
       : nameLength === 3 ? 1.4 : 1.2;
     tag.style.setProperty('--nametag-font-zoom', String(fontZoom));
     tag.textContent = nameText;

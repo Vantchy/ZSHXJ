@@ -524,9 +524,10 @@ export function npcIdleRecord(locationId, characterId, displayName = "") {
 
 /**
  * The legacy path already exposes name and a typed `npcLine`. We only add
- * character art emotion for those specific fallback lines. Characters with
- * real portrait assets may display their corresponding expressions; NPCs
- * without assets retain the original portrait-free appearance.
+ * character art emotion for those specific fallback lines. Protagonists use
+ * their expression portraits; NPCs registered in the character registry show
+ * their registered bust portrait; NPCs without any art retain the original
+ * portrait-free appearance.
  */
 const appliedFallbacks = new Map();
 const portrayedLayouts = new WeakSet();
@@ -542,7 +543,20 @@ export function registerNpcIdleFallback(locationId, actorId, record) {
 let observer = null;
 let scheduled = false;
 
-function syncPortrait() {
+let registryPortraitsPromise = null;
+function loadRegistryPortraits() {
+  if (!registryPortraitsPromise) {
+    registryPortraitsPromise = fetch("/story/characters.json")
+      .then(response => (response.ok ? response.json() : {characters: []}))
+      .then(data => new Map((data.characters || [])
+        .filter(item => item && item.id && item.dialoguePortrait)
+        .map(item => [item.id, item.dialoguePortrait])))
+      .catch(() => new Map());
+  }
+  return registryPortraitsPromise;
+}
+
+async function syncPortrait() {
   scheduled = false;
   const app = document.getElementById("app");
   if (!app?.classList.contains("page--room")) return;
@@ -577,11 +591,21 @@ function syncPortrait() {
   const name = speaker?.textContent?.trim() ||
     actor.querySelector(".room-actor-nametag")?.textContent?.trim() ||
     actor.title?.replace(/^与|交谈$/g, "") || "人物";
-  // Only assets already in the user's project are requested here.
-  window.NPCDialogueDisplay?.setSpeaker?.({
-    id, name, expression: idle.expression,
-    hidePortrait: !HAVE_PORTRAITS.has(id)
-  });
+  // 主角继续用各自的表情头像；其余 NPC 查登记表，登记了半身像就显示，
+  // 没有登记的保持原来的无头像样子。
+  const speakerArg = {id, name, expression: idle.expression, hidePortrait: true};
+  if (HAVE_PORTRAITS.has(id)) {
+    speakerArg.hidePortrait = false;
+  } else {
+    const portraits = await loadRegistryPortraits();
+    if (!layout.isConnected) return;
+    const portrait = portraits.get(id);
+    if (portrait) {
+      speakerArg.portrait = portrait;
+      speakerArg.hidePortrait = false;
+    }
+  }
+  window.NPCDialogueDisplay?.setSpeaker?.(speakerArg);
 }
 function schedule() {
   if (scheduled) return;

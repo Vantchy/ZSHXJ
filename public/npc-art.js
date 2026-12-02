@@ -86,16 +86,37 @@ const locationGroups = {
   "mao-ferry-dusk": 1,
   "mao-study-night": 1
 };
-export function npcArtForLocation(locationId, actor) {
+function registryRecord(actor, characters) {
+  if (!actor || !characters) return null;
+  const entries = Array.isArray(characters) ? characters : Object.values(characters);
+  if (actor.id) {
+    const byId = Array.isArray(characters) ? entries.find(item => item.id === actor.id) : characters[actor.id];
+    if (byId) return byId;
+  }
+  if (actor.name) return entries.find(item => item.name === actor.name) || null;
+  return null;
+}
+export function npcArtForLocation(locationId, actor, characters = {}) {
   if (protagonistId(actor)) return null;
+  const record = registryRecord(actor, characters);
+  if (record && record.scenePortrait) {
+    return {full: record.scenePortrait, portrait: record.dialoguePortrait || record.scenePortrait};
+  }
   const group = (actor && (characterGroups[actor.id] || nameGroups[actor.name]))
     || locationGroups[locationId];
   if (!group) return null;
   return {full:`/assets/room/actors/npc-${group}-full.webp`,portrait:`/assets/room/actors/npc-${group}-portrait.webp`};
 }
-export function dialogueArtForSpeaker(locationId, speaker = {}) {
+export function dialogueArtForSpeaker(locationId, speaker = {}, characters = {}) {
   const id = protagonistId(speaker);
   if (id) return {...speaker, id, hidePortrait:false};
-  const art = npcArtForLocation(locationId, speaker);
+  // 旁白、提示、算稿、旧信这类不是人物的说话人没有头像：名字既不在登记表里，
+  // 也不在已知 NPC 名字表里时，直接隐藏头像，不再按地点分组硬配一张图。
+  const hasIdentity = Boolean(speaker.id || speaker.characterId || speaker.portrait);
+  if (!hasIdentity && speaker.name &&
+      !registryRecord(speaker, characters) && !nameGroups[speaker.name]) {
+    return {...speaker, hidePortrait:true};
+  }
+  const art = npcArtForLocation(locationId, speaker, characters);
   return {...speaker, ...(art ? {portrait:art.portrait, hidePortrait:false} : {hidePortrait:!speaker.id && !speaker.portrait})};
 }
