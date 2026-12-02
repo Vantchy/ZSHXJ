@@ -182,7 +182,7 @@
   width:max-content!important;
   max-width:min(100%,10.8em)!important;
   margin:0 auto!important;
-  font-family:"Zhaohua Typewriter","KaiTi","STKaiti","Kaiti SC",
+  font-family:"KaiTi","Kaiti SC","STKaiti","楷体",
               "Noto Serif CJK SC",serif!important;
   font-size:var(--jade-question-size,20px)!important;
   font-weight:600!important;
@@ -209,7 +209,7 @@
 
 #app.page--room .mj-jade-quiz--reviewed .mj-jade-quiz-shell.is-jade
 :is(.mj-jade-quiz-option,.mj-jade-quiz-confirm,.mj-jade-quiz-feedback) {
-  font-family:"Zhaohua Typewriter","KaiTi","STKaiti","Kaiti SC",
+  font-family:"KaiTi","Kaiti SC","STKaiti","楷体",
               "Noto Serif CJK SC",serif!important;
   font-weight:600!important;
   letter-spacing:.008em!important;

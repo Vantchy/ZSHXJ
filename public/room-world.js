@@ -72,12 +72,16 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
       // Preserve the original nameplate for identities without authored art.
       npc.setAttribute("data-visual-prompt", "");
     }
-    const sign = element('span', 'room-actor-nameplate', npc);
-    const plaque = element('img', 'room-actor-nameplate-art', sign);
-    plaque.src = '/assets/room/npc-nameplate.png';
-    plaque.alt = ''; plaque.setAttribute('aria-hidden', 'true');
-    const letters = element('span', 'room-actor-nameplate-letters', sign);
-    letters.textContent = entry.name || '人物';
+    // 人名标签：头部旁边的一块竖牌，与对话框里的人名牌同一样式。
+    const tag = element('span', 'room-actor-nametag', npc);
+    const nameText = entry.name || '人物';
+    // 名字越短字号越大，让短名字也撑得起牌面；牌面大小不变，
+    // 只有字体缩放。倍数与 room-visual.css 里四字名的基准字号对应。
+    const nameLength = [...nameText].length;
+    const fontZoom = nameLength <= 1 ? 2.0 : nameLength === 2 ? 1.6
+      : nameLength === 3 ? 1.4 : 1.2;
+    tag.style.setProperty('--nametag-font-zoom', String(fontZoom));
+    tag.textContent = nameText;
     npc.addEventListener('click', (event) => {
       event.stopPropagation?.();
       return onNpcClick(entry.id);

@@ -310,16 +310,6 @@
   left:-8%;right:-8%;height:8%;bottom:-2%;background:#402f244d;
 }
 #app.page--room .room-actor--npc[data-visual-prompt] :is(.room-actor-body,.room-actor-shadow){display:none}
-#app.page--room .room-actor--npc[data-visual-prompt] .room-actor-nameplate{
-  display:grid;place-items:center;left:50%;top:auto;bottom:38%;transform:translateX(-50%);
-  width:max-content;min-width:62px;height:28px;padding:0 9px;white-space:nowrap;
-}
-#app.page--room .room-actor--npc[data-visual-prompt] .room-actor-nameplate-art{
-  position:absolute;inset:0;width:100%;height:100%;
-}
-#app.page--room .room-actor--npc[data-visual-prompt] .room-actor-nameplate-letters{
-  position:relative;inset:auto;writing-mode:horizontal-tb;font-size:13px;line-height:1.2;
-}
 #app.page--room .room-approach{
   position:absolute;left:clamp(12px,2.6vw,38px);bottom:clamp(65px,10vh,99px);z-index:12;
   border:1px solid #dbbb868c;border-left:2px solid #e3c394;border-radius:2px;
