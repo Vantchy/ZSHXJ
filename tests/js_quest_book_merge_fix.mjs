@@ -11,7 +11,7 @@ const cases = [
   ['taosi-chou-handoff','taosi-old-academy-return','丑','陶寺'],
 ];
 for (const [id, locationId, branch, city] of cases) {
-  const quest={id,locationId,title:'第二场 中段',description:'查看本场任务，并完成互动。'};
+  const quest={id,locationId,displayBranch:branch,title:'第二场 中段',description:'查看本场任务，并完成互动。'};
   assert.equal(questBookBranch(quest),branch,id);
   const description=questBookDescription(quest,{locations:[]});
   assert.equal(description,city+'，查看本场任务，并完成互动。',id);

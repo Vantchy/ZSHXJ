@@ -20,6 +20,7 @@ class Element {
   addEventListener(type, fn) {(this.handlers[type] ??= []).push(fn);}
   removeEventListener(type, fn) {this.handlers[type] = (this.handlers[type] || []).filter(item => item !== fn);}
   setAttribute(name, value) {this.attributes[name] = value;}
+  removeAttribute(name) {delete this.attributes[name];}
   focus() {document.activeElement = this;}
   closest(selector) {return selector === 'button' ? (this.tagName === 'BUTTON' ? this : this.parent?.closest(selector)) : null;}
   querySelector(selector) {
@@ -47,7 +48,7 @@ class Element {
 const listeners = {};
 const speakers = [];
 let clock=1000; Date.now=()=>clock;
-globalThis.document = {activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},

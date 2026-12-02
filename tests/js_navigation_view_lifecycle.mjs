@@ -271,6 +271,7 @@ const pageContext={
   viewGeneration:0,navigationGeneration:0,
   root:{replaceChildren(){},className:''},
   cleanupPlugin:()=>{},roomDispose:null,mapDispose:null,
+  syncMapStylePage:()=>{},
 };
 vm.runInNewContext(realPageBody+'\nglobalThis.realPage=page;',pageContext);
 pageContext.realPage('成绩','scores');

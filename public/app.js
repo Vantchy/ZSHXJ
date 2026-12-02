@@ -2,6 +2,7 @@
 /* 学生游戏入口：身份认证、章节导航、进度保存与个人成绩。 */
 import { cloudDescend, primeSceneArt } from "./transition.js?v=glide-3";
 import { mountStoryFeel } from "./story-feel.js";
+import { getMapStyle, mapStylePreference, syncMapStylePage } from "./map-style.js?v=dual-c054-2";
 import {
   api, hasToken, setToken, clearToken, getAuthSnapshot, isAuthSnapshotCurrent,
   downloadCsv, asBase64,
@@ -137,6 +138,7 @@ function page(title, skin = "general") {
   root.replaceChildren();
   // Only add presentation classes; preserve DOM order and existing behavior.
   root.className = `page page--${skin}`;
+  syncMapStylePage(root, skin.startsWith('map '));
   if (skin === "scores" || skin === "leaderboard") return root;
   const heading = el("h2", title, root);
   heading.className = "page-title";
@@ -257,6 +259,7 @@ function showLanding() {
 function showAuth(mode = "login") {
   page(mode === "login" ? "登录" : "注册", "auth");
   root.setAttribute("data-auth-mode", mode);
+  button('设置', root, showSettings).className = 'auth-settings-entry';
   const form = el("form", undefined, root);
   const account = textField(form, "账号");
   account.minLength = 3;
@@ -457,7 +460,6 @@ function renderResultsHeader(label, returnTo = showHome) {
   el("span", "铜钱", wallet).className = "room-wallet-sr";
   el("span", String(gameProfile.balance || 0), wallet);
   button("返回", topbar, returnTo).className = "results-top-action";
-  button("设置", topbar, showSettings).className = "results-top-action";
   const header = el("header", undefined, root);
   header.className = "results-header";
   const nav = el("nav", undefined, header);
@@ -502,7 +504,13 @@ function showPlaceholder(title, returnTo = showHome) {
   page(title, "placeholder"); el("p", "待开发", root); button("返回", root, returnTo);
 }
 function showSettings() {
-  page("设置", "settings");
+  const fromAuth = root.classList.contains('page--auth');
+  if (!fromAuth && !root.classList.contains('page--home')) return;
+  const authMode = root.getAttribute('data-auth-mode') || 'login';
+  const returnTo = fromAuth ? () => showAuth(authMode) : showHome;
+  page('', 'settings');
+  root.querySelector('.page-title')?.remove();
+  el('h1', '设置', root).className = 'settings-page-title';
   const panel = el("section", undefined, root);
   panel.className = "story-feel-settings";
   for (const [label, read, update] of [
@@ -515,7 +523,18 @@ function showSettings() {
     });
     option.setAttribute("aria-pressed", String(read()));
   }
-  button("返回主界面", root, showHome);
+  const mapStyleButton = button('', panel, () => {
+    mapStylePreference.set(mapStylePreference.get() === 'classic' ? 'redrawn' : 'classic');
+    updateMapStyleButton();
+  });
+  function updateMapStyleButton() {
+    const redrawn = mapStylePreference.get() === 'redrawn';
+    mapStyleButton.textContent = `地图风格：${redrawn ? '重绘新版' : '经典原版'}（点击切换）`;
+    mapStyleButton.setAttribute('aria-pressed', String(redrawn));
+  }
+  updateMapStyleButton();
+  el('p', '同时切换大地图、小地图及配套标点；返回地图后生效。', panel);
+  button('返回', root, returnTo).className = 'settings-page-back';
 }
 /* Map landmarks are image-relative points. 0..1 coordinates keep city
    buttons attached to the actual artwork at every zoom and viewport size. */
@@ -566,7 +585,6 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   }
   const backButton = button(backLabel, topbar, back);
   backButton.className = 'room-top-action';
-  button('设置', topbar, showSettings).className = 'room-top-action';
 
   // Keep the actual current task in the same world-independent upper-left
   // viewport position as the room HUD (not attached to the moving map art).
@@ -734,12 +752,20 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   }
 
   const markerList = Array.isArray(markers) ? markers : (marker ? [marker] : []);
-  const camera = createPannableMap({
+  const mapStyle = getMapStyle();
+  const camera = mapStyle.createCamera({
     host: root, imageUrl: source, width, height, alt: label,
     focus, markers: markerList, contentBounds, terrainHighlights: true,
+    ...mapStyle.cameraOptions,
+    artInCore: mapStyle.id === 'redrawn' && type === 'world',
   });
-  mapDispose = camera.dispose;
-  mountActiveStoryLocators(root, markerList);
+  const locatorDisposers = [];
+  const mountActiveStoryLocators = mapStyle.mountLocators;
+  mountActiveStoryLocators(root, markerList, locatorDisposers);
+  mapDispose = () => {
+    for (const dispose of locatorDisposers) dispose();
+    camera.dispose();
+  };
   const currentMarker = markerList.find(item => item.currentLocator);
   if (currentMarker) {
     primeSceneArt(currentMarker.previewArt);
@@ -791,10 +817,11 @@ function activeSpotIdForRegion(regionId, locationId) {
   return 'mengjin-river-gate';
 }
 function showMap() {
+  const mapStyle = getMapStyle();
   const currentRegion = activeChapterOneRegionId();
   const chapter = chapters.find(item => item.id === 'ch1');
   const state = chapterState('ch1');
-  const worldMarkers = WORLD_MAP_SITES.map(site => {
+  const worldMarkers = mapStyle.sites.map(site => {
     const region = getChapterOneRegion(site.id);
     let preview = null;
     if (region?.hotspots?.length) {
@@ -813,12 +840,12 @@ function showMap() {
       currentLocator: site.id === currentRegion,
       cursorUnavailable: !region,
       preview,
-      previewArt: region?.imageUrl,
-      onPreview: () => primeSceneArt(region?.imageUrl),
+      previewArt: mapStyle.chapterArtwork(region),
+      onPreview: () => primeSceneArt(mapStyle.chapterArtwork(region)),
       ariaLabel: `地点：${site.label}`,
       onActivate: (trigger) => {
         if (region) {
-          primeSceneArt(region.imageUrl);
+          primeSceneArt(mapStyle.chapterArtwork(region));
           // Only ten authored first-chapter regions have map assets. Displaying a
           // region does not claim that its story hotspots have been published.
           cloudDescend(() => showChapterMap('ch1', region.id), {
@@ -847,7 +874,7 @@ function showMap() {
     };
   });
   mountMapScene({
-    type: 'world', source: '/assets/scenes/world-map-grand.webp',
+    type: 'world', source: mapStyle.worldArtwork,
     width: WORLD_MAP_IMAGE_SIZE.width, height: WORLD_MAP_IMAGE_SIZE.height,
     contentBounds: WORLD_MAP_DRAG_BOUNDS,
     markers: worldMarkers,
@@ -963,7 +990,7 @@ function showChapterMap(chapterId, regionId = 'mengjin') {
     };
   });
   mountMapScene({
-    type: 'chapter', source:region.imageUrl,
+    type: 'chapter', source:getMapStyle().chapterArtwork(region),
     width:region.width, height:region.height,
     markers, focus:{x:.5,y:.5}, regionName:region.title, chapterId,
     back: () => cloudDescend(showMap, {

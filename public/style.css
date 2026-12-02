@@ -1,3 +1,16 @@
+body:has(#app.page--settings) {
+  background: #ecddc3 url('/assets/results/phoenix-background.png') center / cover fixed no-repeat;
+}
+#app.page--settings {
+  box-sizing: border-box; width: 100%; max-width: none; min-height: 100dvh;
+  margin: 0; padding: clamp(28px, 7vh, 80px) 24px;
+  display: flex; flex-direction: column; align-items: center; gap: 24px;
+  background: transparent; border: 0; box-shadow: none; color: #67472f;
+}
+.settings-page-title { font: 650 clamp(30px, 3.2vw, 51px)/1.25 var(--font-display); letter-spacing: .25em; }
+#app.page--settings .story-feel-settings { width: min(520px, 100%); display: grid; gap: 18px; }
+#app.page--auth .auth-settings-entry { position: fixed; top: 20px; right: 24px; }
+
 /*
  * 铸算·华夏纪 | 全局主题、页面与响应式样式
  * 房间视觉样式单独维护于 room-visual.css；字体与素材从项目本地加载。
@@ -345,7 +358,7 @@ td span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; 
 }
 
 /* 04. 登录、注册、密码设置、主菜单。 */
-#app.page--auth, #app.page--home, #app.page--placeholder, #app.page--settings {
+#app.page--auth, #app.page--home, #app.page--placeholder {
   max-width: 520px;
   min-height: 0;
   margin: clamp(56px, 11vh, 126px) auto 76px;
@@ -355,7 +368,7 @@ td span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; 
   box-shadow: var(--paper-shadow);
 }
 #app.page--auth::before, #app.page--home::before,
-#app.page--placeholder::before, #app.page--settings::before {
+#app.page--placeholder::before {
   content: "";
   position: absolute;
   left: 0;
@@ -764,7 +777,7 @@ body:has(.page--map), body:has(.page--room), body:has(.page--level) {
   th, td { padding: 10px; }
 }
 @media (max-width: 560px) {
-  #app.page--auth, #app.page--home, #app.page--placeholder, #app.page--settings {
+  #app.page--auth, #app.page--home, #app.page--placeholder {
     margin: 28px 16px 48px;
     padding: 32px 24px;
   }

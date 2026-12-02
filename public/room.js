@@ -170,11 +170,6 @@ export function createRoom({
   node('span', '铜钱', walletNode).className = 'room-wallet-sr';
   const walletValue = node('span', String(wallet), walletNode);
   control('小地图', topbar, () => perform(onExit)).className = 'room-top-action room-mini-map';
-  control('设置', topbar, () => perform(async () => {
-    clearTimeout(saveTimer);
-    await onSave('room_open_settings');
-    onSettings();
-  })).className = 'room-top-action';
 
   const stage = node('main', undefined, host);
   stage.className = 'room-stage' + (storyPreview ? ' room-stage--story-preview' : '') +

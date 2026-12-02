@@ -85,6 +85,6 @@ export function sceneLevelStep(quest, progress, {replay = false} = {}) {
 
 export function sceneReviewTarget(chapter, quest, locationId) {
   const scene = sceneConfig(chapter, quest, locationId);
-  const review = chapter?.questTargets?.[quest.id]?.review;
+  const review = chapter?.questTargets?.[quest?.id]?.review;
   return scene && review?.type === 'dialogue' ? review : null;
 }

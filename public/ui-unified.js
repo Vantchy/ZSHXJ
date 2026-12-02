@@ -163,7 +163,7 @@
         actions.prepend(back);
       }
     }
-    ensureSettings(actions, actions.querySelector(".ui-shell-settings"));
+    // Main settings are available only from home and authentication pages.
     markReady(root, header);
   }
 

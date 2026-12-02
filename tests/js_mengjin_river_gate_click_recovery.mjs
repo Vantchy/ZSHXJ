@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {getChapterOneRegion} from '../public/chapter-one-region-maps.js';
 import {createPannableMap} from '../public/map-viewport.js';
+import {resolveMengjinStageLocation} from '../public/mengjin-stage-route.js';
 const app=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 const begin=app.indexOf("function showChapterMap(chapterId, regionId = 'mengjin') {");
 const end=app.indexOf('async function showRoom(',begin);
@@ -16,6 +17,7 @@ assert.ok(begin>=0 && end>begin);
 const source=app.slice(begin,end)+'\nglobalThis.showRegion=showChapterMap;';
 
 const student={id:'ch1',order:1,implemented:true,canEnter:true,
+  quests:{side:[{id:'mengjin-jade-mainline'}]},
   locations:[{id:'gate-road',name:'旧样张'}]};
 const withPreview={...student,locations:[...student.locations,
   {id:'mengjin-jade-courtyard',name:'孟津玉匠铺',roomType:'story-preview'}]};
@@ -29,9 +31,18 @@ function startScene({chapter=withPreview,refresh=()=>{throw Error('No refresh ex
   const context={
     viewGeneration:3,
     getChapterOneRegion,
+    getMapStyle:()=>({region:getChapterOneRegion,chapterArtwork:region=>region.imageUrl}),
+    activeChapterOneRegionId:()=> 'mengjin',
+    activeSpotIdForRegion:()=> 'mengjin-river-gate',
+    resolveMengjinDefaultLocation:()=> 'mengjin-jade-courtyard',
+    resolveMengjinStageLocation,
+    chapterState:()=>({tasks:{side:{'mengjin-jade-mainline':{status:'submitted'}}}}),
+    progressQueue:{whenIdle:async()=>{}},
+    mapStagePreview:()=>null,
     getAuthSnapshot:()=>session,
     stillOnView,
     requireChapter:id=>{assert.equal(id,'ch1');return current;},
+    questPrerequisitesSatisfied:()=>false,
     loadGame:async()=>{loads++;await refresh(next=>{current=next;});},
     showError:error=>{errors.push(error.message||String(error));},
     mountMapScene:options=>mounts.push(options),
@@ -63,7 +74,8 @@ function startScene({chapter=withPreview,refresh=()=>{throw Error('No refresh ex
   const s=startScene();
   let blurCount=0;
   await s.inner.onActivate({blur(){blurCount++;}});
-  assert.equal(blurCount,1,'Unimplemented school is inert but releases focus');
+  assert.equal(blurCount,0,'Locked school remains inert before the diviner prerequisite');
+  assert.match(s.errors.pop(),/前置|夜访|贞人/);
   assert.equal(s.opened.length,0);
   assert.equal(s.loads,0);
 
@@ -81,7 +93,7 @@ function startScene({chapter=withPreview,refresh=()=>{throw Error('No refresh ex
     focus(){} setPointerCapture(){} hasPointerCapture(){return false;}
   }
   const oldDoc=globalThis.document,oldWindow=globalThis.window;
-  globalThis.document={createElement:tag=>new Element(tag),activeElement:null,addEventListener(){},removeEventListener(){}};
+  globalThis.document={ getElementById: () => null,createElement:tag=>new Element(tag),activeElement:null,addEventListener(){},removeEventListener(){}};
   globalThis.window={innerWidth:1440,innerHeight:900,addEventListener(){},removeEventListener(){}};
   globalThis.requestAnimationFrame=()=>1;globalThis.cancelAnimationFrame=()=>{};
   try {

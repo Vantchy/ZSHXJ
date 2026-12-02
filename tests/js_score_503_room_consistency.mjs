@@ -54,7 +54,7 @@ class Element {
 const listeners = {};
 const speakers = [];
 let clock=1000; Date.now=()=>clock;
-globalThis.document = {activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},
@@ -165,6 +165,7 @@ const roomSource=section('async function showRoom(', 'async function syncFirstCi
 const syncSource=section('async function syncFirstCircuitQuestCompletion(','async function showLevel(');
 const levelSource=section('async function showLevel(', 'function renderTable(');
 const ctx={
+  pendingRoomReview:null,
  enterRoomLocation,captureRoomLocationPosition,
  viewGeneration:0,navigationGeneration:0,roomDispose:null,activePlugin:null,
  getAuthSnapshot:()=>({token:'A',generation:1}),

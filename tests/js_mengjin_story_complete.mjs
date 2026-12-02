@@ -20,8 +20,8 @@ assert.equal(resolveMengjinStageLocation(chapter,fixture,spot),'mengjin-diviner-
 assert.equal(sceneIndexStatus(fixture,MENGJIN_ACTS[4]),'current');
 assert.equal(sceneIndexStatus(fixture,MENGJIN_ACTS[6]),'locked');
 assert(MENGJIN_ACTS.length >= 37, '保留历史剧情步骤，后续新幕不应导致旧测试失效');
-assert.equal(boardStationForLocation('mengjin-diviner-residence'),302);
-assert.equal(boardStationForLocation('mengjin-jade-courtyard'),226);
+assert.equal(boardStationForLocation('mengjin-diviner-residence'),325);
+assert.equal(boardStationForLocation('mengjin-jade-courtyard'),335);
 assert.deepEqual(expectedJadeAnswers(rules.jade),{bits:6,decodedOffering:'豆',encoded:'000101'});
 assert(verifyTeachingAnswers(rules.jade.id,{bits:6,decodedOffering:'豆',encoded:'000101'},rules));
 assert(!verifyTeachingAnswers(rules.jade.id,{bits:6,decodedOffering:'豆',encoded:'000100'},rules));

@@ -1,7 +1,7 @@
 ﻿import assert from 'node:assert/strict';
 import {splitDialogueText,splitDialogueLines,countReachableDialogueLines} from '../public/dialogue-lines.js';
 import {createDialoguePlayer} from '../public/dialogue-player.js';
-import {scriptedRecall} from '../public/dialogue-recall.js';
+// Recall now uses the live player's selected-path history.
 import fs from 'node:fs';
 const line=text=>({speaker:{name:'甲'},text});
 for(const text of ['短句','😀'.repeat(101),'第一句。'+ '字'.repeat(90)+'，”后文。','空 格\n'.repeat(40),'字'.repeat(44)+'。”下一句']) {
@@ -18,6 +18,11 @@ for(const kind of ['branch','cycle','linear']) {
  const player=createDialoguePlayer({...options,dialogues,entryId:'a'});player.start();const before=player.getState();assert.equal(player.skipToEnd(),kind==='linear');if(kind==='linear'){assert.equal(player.getState().paragraphId,'b');assert.equal(player.getState().lineIndex,1);}else{assert.equal(player.getState().paragraphId,before.paragraphId);assert.equal(player.getState().cursor,before.cursor);}player.dispose();
 }
 const chapter={quests:{side:[{id:'q',locationId:'room',steps:[{id:'a'},{id:'b'}]}]},questTargets:{q:{steps:{a:{type:'dialogue',id:'a'},b:{type:'dialogue',id:'b'}}}},dialogues:[{id:'a',lines:['A1','A2','A3'].map(line)},{id:'b',lines:['B1','B2','B3','B4'].map(line)}]};
-const recall=(entry,index)=>scriptedRecall({chapter,location:{id:'room'},entryId:entry,state:{paragraphId:entry,lineIndex:index}});
-assert.deepEqual(recall('b',1).map(x=>x.text),['B1','B2','B3','B4']);assert.deepEqual(recall('b',0).map(x=>x.text),['B1','B2','B3','B4']);assert.deepEqual(recall('a',0).map(x=>x.text),['A1','A2','A3']);assert.equal(recall('b',1).filter(x=>x.current).length,4);
+const historyPlayer=createDialoguePlayer({...options,dialogues:chapter.dialogues,entryId:'b',delay:0,inputDelay:0});
+historyPlayer.start();historyPlayer.advance();
+assert.deepEqual(historyPlayer.getState().history.map(row=>row.paragraphId),['b','b']);
+assert.equal(historyPlayer.getState().history.length,2,'History contains only visited lines');
+historyPlayer.previous();assert.equal(historyPlayer.getState().fullText,'B1');
+historyPlayer.advance();assert.equal(historyPlayer.getState().fullText,'B2');
+historyPlayer.dispose();
 console.log('D01-D04/D06-D07/D09-D12: deterministic player/split/recall assertions PASS');

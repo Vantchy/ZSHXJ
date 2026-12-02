@@ -13,7 +13,7 @@ class Element {
     this.textContent = ''; this.className = ''; this.disabled = false;
     this.attributes = {}; this.hidden = false;
     this.style = {setProperty(){}};
-    this.classList = {contains: name => this.className.split(' ').includes(name)};
+    this.classList = {contains: name => this.className.split(' ').includes(name), add: (...names) => {this.className = [...new Set([...this.className.split(' ').filter(Boolean), ...names])].join(' ');}, remove: (...names) => {this.className = this.className.split(' ').filter(name => !names.includes(name)).join(' ');}};
   }
   append(...children) { for (const child of children) {child.parent = this; this.children.push(child);} }
   replaceChildren(...children) {this.children.forEach(child => {child.parent = null;}); this.children = []; this.append(...children);}
@@ -21,10 +21,11 @@ class Element {
   addEventListener(type, fn) {(this.handlers[type] ??= []).push(fn);}
   removeEventListener(type, fn) {this.handlers[type] = (this.handlers[type] || []).filter(item => item !== fn);}
   setAttribute(name, value) {this.attributes[name] = value;}
+  removeAttribute(name) {delete this.attributes[name];}
   focus() {document.activeElement = this;}
   closest(selector) {return selector === 'button' ? (this.tagName === 'BUTTON' ? this : this.parent?.closest(selector)) : null;}
   querySelector(selector) {
-    const matches = node => selector.startsWith('.') ? selector.slice(1).split('.').every(name => node.className.split(' ').includes(name)) : node.tagName === selector.toUpperCase();
+    const matches = node => selector.startsWith('.') ? selector.slice(1).split('.').every(name => node.className.split(' ').includes(name)) : selector.toUpperCase()==='BUTTON' ? node.tagName==='BUTTON' : node.tagName === selector.toUpperCase();
     for (const child of this.children) {if (matches(child)) return child; const found = child.querySelector(selector); if (found) return found;}
     return null;
   }
@@ -48,7 +49,7 @@ class Element {
 const listeners = {};
 const speakers = [];
 let clock=1000; Date.now=()=>clock;
-globalThis.document = {activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},
@@ -76,7 +77,7 @@ const chapter={id:'ch1',order:1,canEnter:true,implemented:true,
   npc:'贞人',npcLine:'请问有何事？',room:'学舍',locations:[location],
   quests:{main:null,side:[earlier,quest]},
   levels:[{id:'ch1_half_adder',title:'半加器'}],
-  questTargets:{'diviner-study':{steps:{
+  questTargets:{'diviner-study':{scene:{hints:{'hear-diviner':'听说明','make-adder':'搭半加器','report-diviner':'向贞人回报',done:'已完成'}},steps:{
     'hear-diviner':{type:'dialogue',id:'diviner-start',title:'与贞人交谈'},
     'make-adder':{type:'level',id:'ch1_half_adder',title:'完成半加器'},
     'report-diviner':{type:'dialogue',id:'diviner-report',title:'向贞人回报'},
@@ -107,7 +108,7 @@ function create(initial){
   });
 }
 const buttons=()=>host.querySelectorAll('button');
-const find=label=>buttons().find(item=>item.textContent===label);
+const find=label=>buttons().find(item=>item.textContent===label || item.textContent?.endsWith('·'+label) || item.attributes['aria-label']===(label==='上一句'?'回到上一句':label) || (label==='结束对话' && item.textContent==='继续'));
 async function click(label){
   clock+=200;
   const button=find(label);

@@ -24,9 +24,9 @@ assert.equal(questDisplayCategory(main,chapter),null);
 assert.equal(questDisplayCategory(jade,chapter),'story');
 assert.equal(questDisplayCategory(practice,chapter),'practice');
 const tasks=visibleTaskEntries(chapter,state);
-assert.deepEqual(tasks.map(x=>x.key),['side:binary-decoder','side:mengjin-jade-mainline','side:mengjin-diviner-mainline']);
+assert.deepEqual(tasks.map(x=>x.key),['side:mengjin-jade-mainline','side:mengjin-diviner-mainline']);
 assert.equal(tasks.filter(x=>x.category==='story').length,2);
-assert.equal(tasks.filter(x=>x.category==='practice').length,1);
+assert.equal(tasks.filter(x=>x.category==='practice').length,0);
 assert.equal(selectVisibleTaskKey(tasks,'main',state,chapter,'mengjin-diviner-residence'),
     'side:mengjin-diviner-mainline');
 assert.equal(selectVisibleTaskKey(tasks,'side:mengjin-jade-mainline',state,chapter,'mengjin-diviner-residence'),
@@ -48,9 +48,9 @@ progress.steps['solve-jade-board'].status='current';
 assert(!completedSceneReviewEntries(chapter,quest,progress).some(x=>x.kind==='board'));
 // V7.5 consolidates the old NPC replay modal into the task book's spot review.
 assert.match(room,/openSpotReviewInTaskBook\(sceneQuest\.id\)/);
-assert.match(room,/node\('strong','本光点回顾',heading\)/);
+assert.match(room,/node\('h3', chosenReview \? '已完成内容' : '任务目标', objectives\)/);
 assert(!room.includes('openSceneReplayPanel'));
 assert(!room.includes('scene-replay-item'));
-assert.match(room,/dialogueAction\('继续', \(\) => storyPlayer\?\.advance\(\)/);
+assert.match(room,/dialogueAction\('继续',\(\)=>snapshot\.phase==='end'\?finishStoryText\(\):storyPlayer\?\.advance\(\)/);
 assert(!room.includes("'显示全文'"));
 console.log('PASS V7.3: mainline/task-book presentation, read-only per-step replay, concise dialogue actions');

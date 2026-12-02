@@ -11,6 +11,9 @@ class Element {
     this.textContent = "";
     this.disabled = false;
     this.parentNode = null;
+    this.style = {setProperty(){}};
+    this.className = '';
+    this.classList = {add: (...names) => {this.className += ' ' + names.join(' ');}, remove: (...names) => {this.className = this.className.split(' ').filter(name => !names.includes(name)).join(' ');}, contains: name => this.className.split(' ').includes(name)};
   }
   append(...children) {
     for (const child of children) { child.parentNode = this; this.children.push(child); }
@@ -33,6 +36,13 @@ class Element {
   setAttribute() {}
   focus() { document.activeElement = this; }
   getBoundingClientRect() { return {left:0,top:0,width:960,height:520}; }
+  querySelector(selector) {
+    for (const child of this.children) {
+      if (selector.startsWith('.') ? child.className.split(' ').includes(selector.slice(1)) : child.tagName === selector.toUpperCase()) return child;
+      const found=child.querySelector(selector);if(found)return found;
+    }
+    return null;
+  }
   querySelectorAll(tag) {
     return this.children.flatMap(child => [
       ...(child.tagName === tag.toUpperCase() ? [child] : []),
@@ -44,7 +54,7 @@ class Element {
   }
 }
 const listeners = {};
-globalThis.document = {activeElement:null,createElement:tag=>new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null,createElement:tag=>new Element(tag)};
 globalThis.window = {
   addEventListener(type,cb) {(listeners[type] ??= []).push(cb);},
   removeEventListener(type,cb) {listeners[type]=(listeners[type]||[]).filter(x=>x!==cb);},
@@ -128,7 +138,7 @@ const stopBag=createRoom({host:bagHost,chapter:{id:'ch1',room:'地图',npc:'人�
   inventory:[{id:'qa-item',name:'物品一',note:'测试物品说明'}],
   onSave:async()=>({}),onStartLevel:async()=>{},onExit:async()=>{},onError:e=>{throw e;}});
 const shortcut=bagHost.querySelectorAll('button').find(b=>
-  String(b.className||'').includes('room-shortcut--bag'));
+  b.textContent==='行囊');
 assert.ok(shortcut,'Bag shortcut missing');
 await shortcut.click();await tick();
 const itemButton=bagHost.querySelectorAll('button').find(b=>b.textContent==='物品一');

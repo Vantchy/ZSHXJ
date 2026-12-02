@@ -8,11 +8,11 @@ import {
 import {mountActiveStoryLocators} from '../public/story-location-marker.js';
 import {resolveMengjinDefaultLocation} from '../public/mengjin-stage-route.js';
 
-// The atlas is 27 cities. Preserve the 10 existing maps and their three story regions.
-assert.equal(CHAPTER_ONE_REGIONS.length, 10);
+// The atlas includes the added Xilu story region alongside the original maps.
+assert.equal(CHAPTER_ONE_REGIONS.length, 11);
 assert.equal(EXTRA_CHAPTER_ONE_REGIONS.length, 17);
-assert.equal(ALL_CHAPTER_ONE_REGIONS.length,27);
-assert.equal(new Set(ALL_CHAPTER_ONE_REGIONS.map(r=>r.id)).size,27);
+assert.equal(ALL_CHAPTER_ONE_REGIONS.length,28);
+assert.equal(new Set(ALL_CHAPTER_ONE_REGIONS.map(r=>r.id)).size,28);
 assert.equal(getChapterOneRegion('mengjin')?.hotspots?.length,2);
 assert.equal(getChapterOneRegion('taosi')?.hotspots?.length,1);
 assert.equal(getChapterOneRegion('guirui')?.hotspots?.length,1);
@@ -77,7 +77,7 @@ const secondDot=new Element('span');secondDot.className='scene-gate__dot';second
 const host={querySelectorAll:selector=>{
   assert.equal(selector,'.map-camera-scene .scene-gate');return [first,second];
 }};
-globalThis.document={createElement:tag=>new Element(tag)};
+globalThis.document={ getElementById: () => null,createElement:tag=>new Element(tag)};
 let count=mountActiveStoryLocators(host,[
   {id:'mengjin-inner-court',currentLocator:false,x:.334},
   {id:'mengjin-river-gate',currentLocator:true,x:.593},
@@ -101,6 +101,11 @@ assert(start>=0&&end>start);
 const rendered=[];const opened=[];const missing=[];const errors=[];
 const sites=ALL_CHAPTER_ONE_REGIONS.map(x=>({id:x.id,label:x.title,x:.5,y:.5}));
 const ctx={
+  chapters:[],chapterState:()=>({}),mapStagePreview:()=>null,
+  resolveMengjinDefaultLocation:()=> 'taosi-old-academy',
+  resolveMengjinStageLocation:(_chapter,_state,spot)=>spot.locationId,
+  primeSceneArt:()=>{},
+  getMapStyle:()=>({sites,worldArtwork:'/assets/scenes/world-map-grand.png',chapterArtwork:r=>r?.imageUrl}),
   WORLD_MAP_SITES:sites,
   getChapterOneRegion,
   resolveChapterOneRegionArtwork:async r=>r.id==='fenghao'?null:r,
@@ -120,7 +125,7 @@ const ctx={
 vm.runInNewContext(app.slice(start,end)+'\nthis.renderWorld=showMap',ctx);
 ctx.renderWorld();
 assert.equal(rendered.length,1);
-assert.equal(rendered[0].markers.length,27);
+assert.equal(rendered[0].markers.length,28);
 assert.equal(rendered[0].markers.filter(m=>m.currentLocator).length,1);
 assert.equal(rendered[0].markers.find(m=>m.currentLocator).id,'taosi');
 await rendered[0].markers.find(m=>m.id==='guirui').onActivate();
@@ -128,6 +133,7 @@ assert.equal(opened[0].id,'guirui');
 await rendered[0].markers.find(m=>m.id==='mingtiao').onActivate();
 assert.equal(opened[1].id,'mingtiao');
 await rendered[0].markers.find(m=>m.id==='fenghao').onActivate();
-assert.deepEqual(missing,['fenghao']);
+assert.equal(opened[2].id,'fenghao','Registered atlas regions open directly');
+assert.deepEqual(missing,[]);
 assert.deepEqual(errors,[]);
 console.log('PASS V7.9: 27 city routes, fallback artwork discovery, real-button locator and no silent click');

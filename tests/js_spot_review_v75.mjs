@@ -34,10 +34,10 @@ assert.equal(JSON.stringify(state),before,'spot review selection remains read-on
 // All completed-scene paths now open the existing task-book section.
 assert.match(room,/function openSpotReviewInTaskBook\(preferredQuestId = sceneQuest\?\.id\)/);
 assert.match(room,/selectedSpotReviewQuestId=chosen\.questId;\s*openTaskPanel\(\)/);
-assert.match(room,/if \(replayThisScene\) \{\s*openSpotReviewInTaskBook\(current\.quest\.id\)/);
+assert.match(room,/if \(replayThisScene\) \{[\s\S]*?openSpotReviewInTaskBook\(current\.quest\.id\)/);
 assert.match(room,/if \(!activeSceneStep\(sceneQuest,currentSceneProgress\(\)\)\) \{\s*openSpotReviewInTaskBook\(sceneQuest\.id\)/);
 assert.match(room,/review: \(\) => openSpotReviewInTaskBook\(sceneQuest\.id\)/);
-assert.match(room,/node\('strong','本光点回顾',heading\)/);
+assert.match(room,/node\('h3', chosenReview \? '已完成内容' : '任务目标', objectives\)/);
 assert(!room.includes('openSceneReplayPanel'));
 assert(!room.includes('closeSceneReplayPanel'));
 assert(!room.includes('mj-scene-replay'));

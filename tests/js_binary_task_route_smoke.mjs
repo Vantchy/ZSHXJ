@@ -44,7 +44,7 @@ class Element {
 }
 const listeners = {};
 const speakers = [];
-globalThis.document = {activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},

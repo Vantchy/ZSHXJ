@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createMapStylePreference, mapStylePreference, getMapStyle, syncMapStylePage } from '../public/map-style.js';
+import { WORLD_MAP_SITES } from '../public/world-map-sites.js';
+
+const store = new Map();
+const storage = { getItem: key => store.get(key), setItem: (key, value) => store.set(key, value) };
+const preference = createMapStylePreference(storage);
+assert.equal(preference.get(), 'classic');
+preference.set('redrawn');
+assert.equal(createMapStylePreference(storage).get(), 'redrawn');
+preference.set('invalid');
+assert.equal(preference.get(), 'classic');
+const denied = createMapStylePreference({ getItem() { throw Error(); }, setItem() { throw Error(); } });
+assert.equal(denied.get(), 'classic');
+assert.equal(denied.set('redrawn'), 'redrawn');
+const classic = getMapStyle();
+assert.equal(classic.id, 'classic');
+assert.equal(classic.sites, WORLD_MAP_SITES);
+assert.equal(classic.chapterArtwork({ id: 'mengjin', imageUrl: '/original.png' }), '/original.png');
+mapStylePreference.set('redrawn');
+const redrawn = getMapStyle();
+assert.notEqual(redrawn.createCamera, classic.createCamera);
+assert.notEqual(redrawn.mountLocators, classic.mountLocators);
+assert.deepEqual(redrawn.sites.map(x => x.id), classic.sites.map(x => x.id));
+assert.notDeepEqual(redrawn.sites.map(x => [x.x, x.y]), classic.sites.map(x => [x.x, x.y]));
+for (const url of [redrawn.worldArtwork, ...redrawn.sites.map(site => redrawn.chapterArtwork({id: site.id}))]) {
+  assert(url.startsWith('/assets/scenes/map-style-c054/'));
+  assert(fs.existsSync(fileURLToPath(new URL('../public' + url, import.meta.url))));
+}
+assert.equal(redrawn.chapterArtwork({ id: 'unknown', imageUrl: '/original.png' }), '/original.png');
+const sheet = { media: 'not all' };
+globalThis.document = { getElementById: () => sheet };
+const root = { dataset: {} };
+syncMapStylePage(root, true);
+assert.equal(sheet.media, 'all');
+syncMapStylePage(root, false);
+assert.equal(sheet.media, 'not all');
+mapStylePreference.set('classic');
+syncMapStylePage(root, true);
+assert.equal(sheet.media, 'not all');
+assert.equal(getMapStyle().createCamera, classic.createCamera);
+assert.equal(getMapStyle().sites, classic.sites);
+delete globalThis.document;
+console.log('Map style switch, persistence, artwork/marker pairing, CSS isolation and classic restoration PASS');

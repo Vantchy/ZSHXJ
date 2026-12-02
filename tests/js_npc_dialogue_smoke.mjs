@@ -36,7 +36,7 @@ class Element {
   }
 }
 const listeners = {};
-globalThis.document = {
+globalThis.document = { getElementById: () => null,
   activeElement: null,
   createElement: (tag) => new Element(tag),
 };

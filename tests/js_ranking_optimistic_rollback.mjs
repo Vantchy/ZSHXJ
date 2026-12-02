@@ -15,7 +15,7 @@ class Element {
     this.textContent = ''; this.className = ''; this.disabled = false;
     this.attributes = {}; this.hidden = false;
     this.style = {setProperty(){}};
-    this.classList = {contains: name => this.className.split(' ').includes(name)};
+    this.classList = {contains: name => this.className.split(' ').includes(name), add: (...names) => {this.className += ' ' + names.join(' ');}, remove: (...names) => {this.className = this.className.split(' ').filter(name=>!names.includes(name)).join(' ');}};
   }
   append(...children) { for (const child of children) {child.parent = this; this.children.push(child);} }
   replaceChildren(...children) {this.children.forEach(child => {child.parent = null;}); this.children = []; this.append(...children);}
@@ -23,6 +23,7 @@ class Element {
   addEventListener(type, fn) {(this.handlers[type] ??= []).push(fn);}
   removeEventListener(type, fn) {this.handlers[type] = (this.handlers[type] || []).filter(item => item !== fn);}
   setAttribute(name, value) {this.attributes[name] = value;}
+  removeAttribute(name) {delete this.attributes[name];}
   focus() {document.activeElement = this;}
   closest(selector) {return selector === 'button' ? (this.tagName === 'BUTTON' ? this : this.parent?.closest(selector)) : null;}
   querySelector(selector) {
@@ -50,7 +51,7 @@ class Element {
 const listeners = {};
 const speakers = [];
 let clock=1000; Date.now=()=>clock;
-globalThis.document = {activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},
@@ -126,6 +127,7 @@ const end=app.indexOf('async function syncFirstCircuitQuestCompletion(',start);
 assert.ok(start>=0 && end>start);
 let host=null, roomState=null;
 const ctx={
+  pendingRoomReview:null,
  enterRoomLocation,captureRoomLocationPosition,
   viewGeneration:0,navigationGeneration:0,
   getAuthSnapshot:()=>({token:'student-token',generation:1}),

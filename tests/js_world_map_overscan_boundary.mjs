@@ -14,8 +14,8 @@ const image=WORLD_MAP_IMAGE_SIZE, box=WORLD_MAP_DRAG_BOUNDS;
 assert.deepEqual([image.width,image.height],[2816,1584]);
 assert.deepEqual([box.x,box.y,box.width,box.height],[384,216,2048,1152]);
 assert.ok(WORLD_MAP_SITES.length>=25,'All source places remain available');
-assert.equal(WORLD_MAP_SITES[0].label,'十六·羌方');
-assert.ok(WORLD_MAP_SITES.some(site=>site.id==='mengjin' && site.label==='一·孟津'));
+assert.equal(WORLD_MAP_SITES[0].label,'羌方');
+assert.ok(WORLD_MAP_SITES.some(site=>site.id==='mengjin' && site.label==='孟津'));
 assert.equal(new Set(WORLD_MAP_SITES.map(site=>site.id)).size,WORLD_MAP_SITES.length);
 for(const site of WORLD_MAP_SITES){
   assert.ok(site.x>=0&&site.x<=1&&site.y>=0&&site.y<=1);
@@ -84,7 +84,7 @@ class MockElement {
   fire(k,event={}){for(const fn of this.listeners[k]||[])fn(event);}
 }
 const winListeners={};
-globalThis.document={createElement:tag=>new MockElement(tag),activeElement:null,
+globalThis.document={ getElementById: () => null,createElement:tag=>new MockElement(tag),activeElement:null,
   addEventListener(){},removeEventListener(){}};
 globalThis.window={innerWidth:1440,innerHeight:900,
   addEventListener(k,fn){(winListeners[k]??=[]).push(fn);},
@@ -150,6 +150,10 @@ let worldOpts=null,requestedChapter=null,transitionOpts=null;
 const message={textContent:''};
 const mockRoot={};
 const appCtx={
+  getMapStyle:()=>({sites:WORLD_MAP_SITES,worldArtwork:'/assets/scenes/world-map-grand.png',chapterArtwork:r=>r?.imageUrl}),
+  activeChapterOneRegionId:()=> 'mengjin', chapters:[{id:'ch1'}], chapterState:()=>({}),
+  resolveMengjinDefaultLocation:()=> 'mengjin-jade-courtyard',
+  resolveMengjinStageLocation:()=>null,mapStagePreview:()=>null,primeSceneArt:()=>{},
   WORLD_MAP_SITES,WORLD_MAP_IMAGE_SIZE,WORLD_MAP_DRAG_BOUNDS,
   WORLD_MAP_INITIAL_FOCUS,worldMapTransformOrigin,getChapterOneRegion,
   showHome(){},root:mockRoot,
@@ -170,7 +174,7 @@ assert.equal(worldOpts.contentBounds.width,2048);
 assert.equal(worldOpts.contentBounds.height,1152);
 assert.equal(worldOpts.markers.length,WORLD_MAP_SITES.length);
 worldOpts.markers.find(s=>s.id==='qufu').onActivate();
-assert.equal(requestedChapter,null,'Unbuilt destinations stay on the map');
+assert.equal(requestedChapter.region,'qufu','Registered optional maps open their region without claiming story progress');
 worldOpts.markers.find(s=>s.id==='taosi').onActivate();
 assert.equal(requestedChapter.id,'ch1');
 assert.equal(requestedChapter.region,'taosi');

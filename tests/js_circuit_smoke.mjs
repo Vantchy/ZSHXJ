@@ -73,7 +73,7 @@ class TestElement {
   async click(){await this.dispatch('click');}
 }
 const listeners={};
-globalThis.document={
+globalThis.document={ getElementById: () => null,
   createElement:tag=>new TestElement(tag),
   createElementNS:(_,tag)=>new TestElement(tag),
 };

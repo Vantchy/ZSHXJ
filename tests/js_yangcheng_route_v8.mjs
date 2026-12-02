@@ -41,6 +41,7 @@ const mockChapter={dialogues:story.dialogues,questTargets:story.questTargets,
       condition:s==='circuit'?{type:'level-completed',levelId:`ch1_army_${name}`}
         :{type:'dialogue-finished',dialogueId:`army-${name}-${s}`}}))
   }))}};
+mockChapter.levels=ids.map(name=>({id:`ch1_army_${name}`}));
 const completed={tasks:{side:Object.fromEntries(ids.map(name=>[
   `yangcheng-army-${name}`,
   {status:'submitted',steps:Object.fromEntries(['intro','circuit','report'].map(s=>[

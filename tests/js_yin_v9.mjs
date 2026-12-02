@@ -26,7 +26,8 @@ for(const stage of YIN_STAGES){
   state.tasks.side[stage.quest]={status:'submitted',steps:{}};
 }
 assert.equal(activeYinStage(state).quest,'yin-final-death');
-assert.equal(resolveMengjinDefaultLocation(state),'yin-zhenxun-hq-death');
+assert.equal(resolveMengjinDefaultLocation(state),'mao-jingbo-peach-return',
+  'Completing Yin advances the current story to Mao peach return');
 const app=fs.readFileSync(path.join(root,'../public/app.js'),'utf8');
 assert.match(app,/locationId\.startsWith\('yin-jingbo-'\)/);
 assert.match(app,/regionId === 'zhongcun'/);

@@ -18,7 +18,13 @@ const sites = [
 ];
 const context = {
   WORLD_MAP_SITES: sites,
-  getChapterOneRegion,
+  getMapStyle: () => ({sites, worldArtwork:'/assets/scenes/world-map-grand.png', chapterArtwork:r=>r?.imageUrl}),
+  activeChapterOneRegionId: () => 'mengjin',
+  chapters: [{id:'ch1'}], chapterState:()=>({}),
+  resolveMengjinDefaultLocation:()=> 'mengjin-jade-courtyard',
+  resolveMengjinStageLocation:()=>null, mapStagePreview:()=>null,
+  primeSceneArt:()=>{},
+  getChapterOneRegion: id => id === 'linzi' ? null : getChapterOneRegion(id),
   WORLD_MAP_IMAGE_SIZE: {width:2816,height:1584},
   WORLD_MAP_DRAG_BOUNDS: {x:384,y:216,width:2048,height:1152},
   WORLD_MAP_INITIAL_FOCUS: {x:.62,y:.56},
