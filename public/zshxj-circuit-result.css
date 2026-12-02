@@ -1,0 +1,354 @@
+/*
+ * ZSHXJ · 测评结果独立皮肤 v4
+ * 已完成/未完成使用项目字体的凸版文字；精简随元件数量同排。
+ * 仅改变结果弹窗展示，不修改电路编辑、服务器测评、存档与奖励。
+ */
+
+/* 真正的遮罩节点由 zshxj-circuit-result.js 建立在 #app 内部；
+   与结果面板同处一个层叠上下文，避免以前 body::after 没盖住背景的问题。 */
+#app.ce-desktop-v2.circuit-level-page > .zshxj-result-veil[hidden] {
+  display: none !important;
+}
+#app.ce-desktop-v2.circuit-level-page > .zshxj-result-veil:not([hidden]) {
+  position: fixed !important;
+  display: block !important;
+  inset: 0 !important;
+  z-index: 1490 !important;
+  background: rgb(32 22 17 / 74%) !important;
+  -webkit-backdrop-filter: blur(4px) saturate(.72);
+  backdrop-filter: blur(4px) saturate(.72);
+  pointer-events: auto;
+  cursor: default;
+}
+
+#app.ce-desktop-v2.circuit-level-page > .ce-result[hidden] {
+  display: none !important;
+}
+
+#app.ce-desktop-v2.circuit-level-page > .ce-result:not([hidden]) {
+  box-sizing: border-box !important;
+  position: fixed !important;
+  z-index: 1600 !important;
+  inset: auto !important;
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translate(-50%, -50%) !important;
+  display: block !important;
+  width: min(744px, calc(100vw - 24px)) !important;
+  min-width: 0 !important;
+  min-height: min(455px, calc(100dvh - 24px)) !important;
+  height: auto !important;
+  max-height: calc(100dvh - 24px) !important;
+  margin: 0 !important;
+  padding: 96px clamp(66px, 9vw, 104px) 67px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #cbb18f transparent;
+  isolation: isolate;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  color: #694a35 !important;
+  font-family: var(--font-dialogue, "KaiTi", serif);
+  text-align: center;
+  line-height: 1.65;
+}
+
+/* 只用原来已经有的九宫格装饰底板，去掉上一版造成白色光晕的 ::after。 */
+#app.ce-desktop-v2.circuit-level-page > .ce-result:not([hidden])::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid transparent;
+  border-image-source: url("/assets/scenes/level-intro-panel.png");
+  border-image-slice: 241 128 121 128 fill;
+  border-image-width:
+    clamp(57px, 8vw, 101px)
+    clamp(27px, 5vw, 58px)
+    clamp(39px, 4.8vw, 54px);
+  border-image-repeat: stretch;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+}
+
+#app.ce-desktop-v2.circuit-level-page > .ce-result .ce-result-score {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 9px;
+  max-width: 100%;
+  padding: 0 0 10px;
+  margin: 0 auto 19px;
+  color: #61412d !important;
+  font: 600 clamp(19px, 2.2vw, 25px)/1.5 var(--font-heading, serif);
+  letter-spacing: .04em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result .ce-result-score::before {
+  content: "测 评 结 果";
+  display: block;
+  margin-bottom: 1px;
+  color: #936c4d;
+  font: 500 13px/1.5 var(--font-heading, serif);
+  letter-spacing: .26em;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result .ce-result-score::after {
+  content: "";
+  display: block;
+  width: 72px;
+  height: 1px;
+  margin-top: 3px;
+  background: rgb(155 103 65 / 48%);
+}
+
+/* 状态仅保留两行古风文字：美人篆 + 轻微凸版印痕。
+   不再为“已完成 / 未完成”或元件“精简”加载任何独立牌匾图片。 */
+#app.ce-desktop-v2.circuit-level-page > .ce-result .ce-result-score
+  > :is(.ce-complete-tag, .zshxj-result-state) {
+  display: block !important;
+  align-self: center;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 1px 0 0 !important;
+  padding: 0 5px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: #965b43 !important;
+  font-family: "MeiRen Zhuan", var(--ui-seal-font, serif) !important;
+  font-weight: 500 !important;
+  font-size: clamp(20px, 2.15vw, 25px) !important;
+  line-height: 1.42 !important;
+  letter-spacing: .19em !important;
+  text-align: center;
+  white-space: normal;
+  -webkit-text-stroke: .25px rgb(102 62 43 / 24%);
+  text-shadow:
+    -1px -1px 0 rgb(255 245 223 / 92%),
+    1px 1px 0 rgb(114 76 49 / 34%),
+    0 2px 2px rgb(100 70 49 / 16%);
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result .ce-result-score
+  > .zshxj-result-state {
+  color: #9f7056 !important;
+}
+
+/* 和数量在同一行的“精简”是普通正文，不是按钮、图片或独立状态。 */
+#app.ce-desktop-v2.circuit-level-page > .ce-result > p .ce-complete-tag {
+  display: inline !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: #88634b !important;
+  font-family: var(--font-dialogue, serif) !important;
+  font-size: 1em !important;
+  font-weight: 400 !important;
+  letter-spacing: .02em !important;
+  line-height: inherit !important;
+  text-shadow: none !important;
+  vertical-align: baseline !important;
+  white-space: normal !important;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result > p .ce-complete-tag::before {
+  content: " · " !important;
+  display: inline !important;
+  font: inherit !important;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result > p .ce-complete-tag::after {
+  content: none !important;
+}
+
+#app.ce-desktop-v2.circuit-level-page > .ce-result > p {
+  max-width: 100%;
+  margin: 8px auto !important;
+  color: #75543c;
+  font: 15px/1.9 var(--font-dialogue, serif);
+  overflow-wrap: anywhere;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result > p :is(.ce-complete-tag, .zshxj-result-state) {
+  width: 130px !important;
+  height: 38px !important;
+  margin: 0 0 0 5px !important;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result > .ce-success {
+  color: #964d36 !important;
+  font: 600 clamp(17px, 2vw, 21px)/1.65 var(--font-display, serif) !important;
+  letter-spacing: .075em;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result > .ce-success::before {
+  content: "◇";
+  margin-right: .45em;
+  color: #b58759;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result > .ce-warning {
+  padding: 5px 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #a65b35 !important;
+}
+
+/*
+ * 关卡通过/未通过：使用元件栏已经存在的四枚方旋回纹图：
+ * /assets/ui/circuit-bar/corner-{tl,tr,bl,br}.png
+ * 不做现代矩形卡片、不做白色发光板；文字位于内层细框中。
+ */
+#app.ce-desktop-v2.circuit-level-page > .ce-result
+  :is(.ce-failure, .zshxj-result-verdict) {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 610px) !important;
+  max-width: 100% !important;
+  margin: 20px auto 6px !important;
+  padding: 38px clamp(36px, 6.2vw, 62px) 33px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background:
+    url("/assets/ui/circuit-bar/corner-tl.png?v=9") left top / 114px 40px no-repeat,
+    url("/assets/ui/circuit-bar/corner-tr.png?v=9") right top / 114px 40px no-repeat,
+    url("/assets/ui/circuit-bar/corner-bl.png?v=9") left bottom / 114px 40px no-repeat,
+    url("/assets/ui/circuit-bar/corner-br.png?v=9") right bottom / 114px 40px no-repeat
+    !important;
+  box-shadow: none !important;
+  color: #79533c !important;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* 轻内框只作为定位线，中央仍保留底板原有纸色。 */
+#app.ce-desktop-v2.circuit-level-page > .ce-result
+  :is(.ce-failure, .zshxj-result-verdict)::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 16px 24px;
+  border-top: 1px solid rgb(176 128 79 / 20%);
+  border-bottom: 1px solid rgb(176 128 79 / 20%);
+  border-left: 1px solid rgb(176 128 79 / 13%);
+  border-right: 1px solid rgb(176 128 79 / 13%);
+  border-radius: 0;
+  background: none !important;
+}
+
+/* 测试失败：题目居中；每组输入及输出说明在内框中左对齐。 */
+#app.ce-desktop-v2.circuit-level-page > .ce-result .ce-failure h4 {
+  margin: 0 0 15px !important;
+  padding: 0 0 11px;
+  border-bottom: 1px solid rgb(175 121 77 / 28%);
+  color: #944d39 !important;
+  font: 600 clamp(16px, 1.55vw, 19px)/1.6 var(--font-heading, serif) !important;
+  letter-spacing: .075em;
+  text-align: center;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result .ce-failure > p,
+#app.ce-desktop-v2.circuit-level-page > .ce-result .ce-failure .ce-output-compare p {
+  margin: 7px 0 !important;
+  color: #74553f !important;
+  font: 14px/1.85 var(--font-dialogue, serif) !important;
+  text-align: left;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result .ce-output-compare {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 3px;
+  margin-top: 8px;
+}
+
+/* 测试通过：只有原“关卡：全部测试通过”使用小幅四角题签。 */
+#app.ce-desktop-v2.circuit-level-page > .ce-result > .ce-success.zshxj-result-verdict {
+  width: min(100%, 440px) !important;
+  min-height: 110px;
+  margin: 20px auto 0 !important;
+  padding: 40px 35px 29px !important;
+  color: #94513b !important;
+  font: 600 clamp(17px, 1.75vw, 21px)/1.7
+    var(--font-display, "MeiRen Zhuan", serif) !important;
+  letter-spacing: .09em !important;
+  text-align: center;
+}
+#app.ce-desktop-v2.circuit-level-page > .ce-result > .ce-success.zshxj-result-verdict::before {
+  content: none !important;  /* 不和四角纹重复出现前面的菱形装饰 */
+}
+
+/* 不显示结果与关卡介绍右上角圆圈。介绍的“返回电路”和外部关闭仍由原代码处理。 */
+#app.ce-desktop-v2.circuit-level-page > .ce-result .ce-v2-result-close,
+.zshxj-level-intro__close {
+  display: none !important;
+  pointer-events: none !important;
+}
+[class*="observe"][class*="dialog"] button[class*="close"],
+[class*="observe"][class*="intro"] button[class*="close"],
+[class*="observation"][class*="dialog"] button[class*="close"],
+[class*="observation"][class*="intro"] button[class*="close"] {
+  display: none !important;
+}
+
+@media (max-width: 700px) {
+  #app.ce-desktop-v2.circuit-level-page > .ce-result:not([hidden]) {
+    width: calc(100vw - 14px) !important;
+    min-height: min(405px, calc(100dvh - 16px)) !important;
+    max-height: calc(100dvh - 16px) !important;
+    padding: 82px clamp(39px, 10vw, 69px) 52px !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page > .ce-result .ce-result-score {
+    font-size: clamp(17px, 4.2vw, 22px);
+    gap: 7px;
+    padding-bottom: 8px;
+  }
+  #app.ce-desktop-v2.circuit-level-page > .ce-result .ce-result-score
+    > :is(.ce-complete-tag, .zshxj-result-state) {
+    font-size: clamp(19px, 4.9vw, 23px) !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page > .ce-result
+    :is(.ce-failure, .zshxj-result-verdict) {
+    padding: 29px clamp(22px, 7vw, 45px) 25px !important;
+    background-size: 86px 30px, 86px 30px, 86px 30px, 86px 30px !important;
+  }
+  #app.ce-desktop-v2.circuit-level-page > .ce-result
+    :is(.ce-failure, .zshxj-result-verdict)::after {
+    inset: 12px 18px;
+  }
+  #app.ce-desktop-v2.circuit-level-page > .ce-result > .ce-success.zshxj-result-verdict {
+    min-height: 95px;
+  }
+}
+@media (max-height: 520px) {
+  #app.ce-desktop-v2.circuit-level-page > .ce-result:not([hidden]) {
+    min-height: 0 !important;
+    max-height: calc(100dvh - 12px) !important;
+    padding-top: 66px !important;
+    padding-bottom: 35px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app.ce-desktop-v2.circuit-level-page > .ce-result,
+  #app.ce-desktop-v2.circuit-level-page > .ce-result * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
