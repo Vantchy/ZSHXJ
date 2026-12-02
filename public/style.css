@@ -1,10 +1,12 @@
 body:has(#app.page--settings) {
   background: #ecddc3 url('/assets/results/phoenix-background.webp') center / cover fixed no-repeat;
 }
-#app.page--settings {
+/* 选择器需含两个类，才压得住后面的 #app.page 的 padding 简写 */
+#app.page.page--settings {
   box-sizing: border-box; width: 100%; max-width: none; min-height: 100dvh;
-  margin: 0; padding: clamp(28px, 7vh, 80px) 24px;
-  display: flex; flex-direction: column; align-items: center; gap: 24px;
+  margin: 0; padding: clamp(56px, 14vh, 150px) 24px clamp(32px, 7vh, 72px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: clamp(18px, 2.6vh, 28px);
   background: transparent; border: 0; box-shadow: none; color: #67472f;
 }
 .settings-page-title { font: 650 clamp(30px, 3.2vw, 51px)/1.25 var(--font-display); letter-spacing: .25em; }
