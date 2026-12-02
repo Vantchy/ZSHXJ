@@ -14,13 +14,13 @@ Object.defineProperty(globalThis,'performance',{value:{now:()=>time},configurabl
 for(const [name,role,frames] of [['亥','hai',8],['子','zi',8],['丑','chou',8],['寅','yin',8],['卯','mao',7]]){
   const stage=new Element();let x=360;let footsteps=0;
   stage.addEventListener('zshxj:room-step',()=>footsteps++);
-  const scene=createRoomWorld({stage,background:'/assets/scenes/workshop-background.png',playerName:name,getPlayerX:()=>x});
+  const scene=createRoomWorld({stage,background:'/assets/scenes/workshop-background.webp',playerName:name,getPlayerX:()=>x});
   const player=stage.children[0].children.find(e=>e.className.includes('room-actor--player'));
   assert.equal(player.getAttribute('data-visual-actor'),role);
   assert(!player.children.some(e=>e.className.includes('jump')), 'jump rig must not be bundled');
   assert(player.children.some(e=>e.className==='room-calibrated-walk-layer'));
   assert(player.children.some(e=>e.className==='room-side-idle-layer'));
-  assert(player.style['--actor-calibrated-walk'].includes(role+'-walk-calibrated.png'));
+  assert(player.style['--actor-calibrated-walk'].includes(role+'-walk-calibrated.webp'));
   assert(player.style['--actor-side-idle'].includes(role+'-side-idle'));
   const viewed=new Set();
   for(let i=0;i<155;i++){
@@ -42,8 +42,8 @@ for(const [name,role,frames] of [['亥','hai',8],['子','zi',8],['丑','chou',8]
   scene.dispose();
   console.log(role,'PASS: calibration,',frames,'frames, walk/run, stop/facing, footsteps; no jump');
 }
-const s=new Element();const scene=createRoomWorld({stage:s,playerName:'亥',npcPlacements:[{id:'test',x:520,name:'玉匠垂',fullArt:'/assets/room/actors/npc-1-full.png'}],getPlayerX:()=>320});
+const s=new Element();const scene=createRoomWorld({stage:s,playerName:'亥',npcPlacements:[{id:'test',x:520,name:'玉匠垂',fullArt:'/assets/room/actors/npc-1-full.webp'}],getPlayerX:()=>320});
 const npc=s.children[0].children.find(e=>e.className.includes('room-actor--npc'));
 assert.equal(npc.getAttribute('data-visual-actor'),'supporting');
-assert(npc.style['--actor-still'].includes('npc-1-full.png'));
+assert(npc.style['--actor-still'].includes('npc-1-full.webp'));
 scene.dispose();console.log('NPC full-body art PASS');

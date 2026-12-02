@@ -23,7 +23,7 @@ globalThis.window={addEventListener() {},removeEventListener() {}};
 globalThis.ResizeObserver=class {observe() {} disconnect() {}};
 
 const backgrounds=[
-  "/assets/scenes/workshop-background.png",
+  "/assets/scenes/workshop-background.webp",
 ];
 for (const background of backgrounds) {
   const stage=new Element("main");
