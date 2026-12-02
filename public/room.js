@@ -441,59 +441,46 @@ function openBagPanel() {
   let questNavigationBusy = false;
   let pendingDialogueTarget = null;
   let storyPlayer = null;
-  let dialogueLayout=null,playbackGroup=null,autoButton=null,speedMenu=null,skipButton=null;
+  let dialogueLayout=null,autoButton=null,skipButton=null;
   let currentDialogueEntry=null;
-  let speedMenuOpen=false, legacyAuto=false, legacySpeed=1, legacyAutoTimer=null, legacyMenu=false;
+  let legacyAuto=false, legacySpeed=1, legacyAutoTimer=null, legacyMenu=false;
 
   let legacyLines=[],legacyIndex=0;
-  function speedLabel(speed) { return speed===1?'X1.0':'X'+speed; }
   function legacySnapshot() {return {auto:legacyAuto,speed:legacySpeed,phase:legacyMenu?'end':lineComplete?'line':'typing',terminal:legacyIndex>=legacyLines.length-1};}
-  function setMenu(open) {
-    speedMenuOpen=Boolean(open)&&!autoButton?.disabled;
-    if(speedMenu)speedMenu.hidden=!speedMenuOpen;
-    autoButton?.setAttribute('aria-expanded',String(speedMenuOpen));
-  }
   function playbackControls(snapshot) {
     if(!autoButton)return;
-    autoButton.textContent=snapshot.auto?speedLabel(snapshot.speed):'自动';
+    autoButton.textContent=snapshot.auto?snapshot.speed.toFixed(1)+'x':'自动';
     autoButton.setAttribute('aria-pressed',String(snapshot.auto));
     autoButton.disabled=snapshot.terminal||snapshot.phase==='choices'||snapshot.phase==='end';
-    if(!snapshot.auto||autoButton.disabled)setMenu(false);
-    for(const button of speedMenu?.children||[])button.setAttribute('aria-pressed',String(Number(button.dataset.speed)===snapshot.speed));
     if(skipButton)skipButton.disabled=actionBusy||sceneBusy||Boolean(questMutationPending);
   }
   function mountPlayback(snapshot) {
     if(snapshot.terminal||snapshot.phase==='choices'||snapshot.phase==='end')return;
-    optionsHost.append(playbackGroup);
+    optionsHost.append(autoButton);
     skipButton=dialogueAction('跳过',skipDialogue,{duringTyping:true});
     skipButton.title=canSkipToExercise()?'跳过并进入练习':'跳过整段对白';
     playbackControls(snapshot);
   }
+  function applyAuto(speed,on) {
+    if(storyPlayer){if(on){storyPlayer.setSpeed(speed);storyPlayer.setAuto(true);}else storyPlayer.setAuto(false);}
+    else if(on){legacySpeed=speed;legacyAuto=true;planLegacyAuto();}
+    else{legacyAuto=false;clearTimeout(legacyAutoTimer);}
+  }
   function createPlayback(short) {
-    playbackGroup=node('div');playbackGroup.className='npc-dialogue-playback';playbackGroup.hidden=short;
-    autoButton=control('自动',playbackGroup,()=>{
+    // One combined auto/speed button carrying the dialogue option class, so
+    // it is styled and sized exactly like the neighbouring option buttons.
+    // Each click cycles: 自动 -> 1.0x -> 2.0x -> 3.0x -> 自动.
+    autoButton=control('自动',undefined,()=>{
       const snapshot=storyPlayer?.getState()||legacySnapshot();
-      if(snapshot.auto){if(storyPlayer)storyPlayer.setAuto(false);else{legacyAuto=false;clearTimeout(legacyAutoTimer);}setMenu(false);}
-      else {if(storyPlayer){storyPlayer.setSpeed(1);storyPlayer.setAuto(true);}else{legacySpeed=1;legacyAuto=true;planLegacyAuto();}setMenu(true);}
+      if(!snapshot.auto)applyAuto(1,true);
+      else if(snapshot.speed<2)applyAuto(2,true);
+      else if(snapshot.speed<3)applyAuto(3,true);
+      else applyAuto(snapshot.speed,false);
       playbackControls(storyPlayer?.getState()||legacySnapshot());
     });
-    autoButton.setAttribute('aria-label','自动播放与播放速度');autoButton.setAttribute('aria-haspopup','true');
-    speedMenu=node('div',undefined,playbackGroup);speedMenu.className='npc-dialogue-speed-menu';speedMenu.hidden=true;
-    for(const speed of [1,1.5,2,3]){
-      const button=control(speedLabel(speed),speedMenu,()=>{
-        if(storyPlayer){storyPlayer.setSpeed(speed);storyPlayer.setAuto(true);}
-        else{legacySpeed=speed;legacyAuto=true;planLegacyAuto();}
-        setMenu(false);playbackControls(storyPlayer?.getState()||legacySnapshot());autoButton.focus?.();setMenu(false);
-      });button.dataset.speed=String(speed);button.setAttribute('aria-label','播放速度 '+speedLabel(speed));
-    }
-    playbackGroup.addEventListener('click',event=>event.stopPropagation());
-    autoButton.addEventListener('mouseenter',()=>{if((storyPlayer?.getState()||legacySnapshot()).auto)setMenu(true);});
-    autoButton.addEventListener('focus',()=>{if((storyPlayer?.getState()||legacySnapshot()).auto)setMenu(true);});
-    playbackGroup.addEventListener('mouseleave',()=>setMenu(false));
-    playbackGroup.addEventListener('keydown',event=>{
-      if(event.code==='ArrowUp'){event.preventDefault();event.stopPropagation();setMenu(true);speedMenu.children[0]?.focus();}
-      else if(event.code==='Escape'&&speedMenuOpen){event.preventDefault();event.stopPropagation();autoButton.focus?.();setMenu(false);}
-    });
+    autoButton.className='npc-dialogue-option npc-dialogue-auto';
+    autoButton.setAttribute('aria-label','自动播放与播放速度');
+    autoButton.hidden=short;
   }
   function planLegacyAuto() {
     clearTimeout(legacyAutoTimer);legacyAutoTimer=null;
@@ -957,14 +944,14 @@ function openBagPanel() {
       Boolean(questMutationPending) || questNavigationBusy;
   }
   function refreshTaskbar() {
-    // Do not show the legacy 'main' demonstration quest or label an authored
-    // historical scene as a side quest. The current room owns the HUD.
+    // The taskbar is a persistent progress readout: what it shows depends
+    // only on the player's overall progress, never on the current room.
     const entries = visibleTaskEntries(chapter,state);
-    const local = entries.find(item => item.category === 'story' &&
-      item.quest.locationId === location.id && item.progress?.status !== 'submitted');
-    const current = sceneHere ? {quest:sceneQuest,progress:currentSceneProgress()} : local;
+    const current = entries.find(item => item.progress && item.progress.status !== 'submitted')
+      || entries.find(item => questPrerequisitesSatisfied(chapter,state,item.quest))
+      || entries[0] || null;
     headingLabel.textContent = current ? '当前任务' : '任务';
-    taskbar.hidden = storyPreview || !current;
+    taskbar.hidden = !current;
     taskText.textContent = current ? questBookPlainTitle(current.quest) : '';
     taskHint.textContent = current ? sceneHint(chapter,current.quest,current.progress) : '';
     taskRows.replaceChildren();
@@ -1073,7 +1060,7 @@ function openBagPanel() {
   }
   function closeDialogue() {
     if (!dialogOpen) return;
-    legacyAuto=false;setMenu(false);
+    legacyAuto=false;
     storyPlayer?.dispose();
     storyPlayer = null;
     storyRenderKey = '';
@@ -1565,8 +1552,7 @@ function openBagPanel() {
     dialogue.setAttribute('aria-label', `与${snapshot.speaker.name}对话`);
     lineNode.setAttribute('aria-label', `${snapshot.speaker.name}：${snapshot.fullText}`);
     window.NPCDialogueDisplay?.setSpeaker(dialogueArtForSpeaker(location.id, snapshot.speaker));
-    const restoreFocus=playbackGroup?.contains?.(document.activeElement)?document.activeElement:null;
-    const wasMenuOpen=speedMenuOpen;
+    const restoreFocus=autoButton&&document.activeElement===autoButton?autoButton:null;
     optionsHost.replaceChildren();
     optionButtons = [];
     skipButton=null;
@@ -1579,7 +1565,6 @@ function openBagPanel() {
       mountPlayback(snapshot);
     }
     if(restoreFocus?.isConnected)restoreFocus.focus?.();
-    setMenu(wasMenuOpen);
     lineNode.tabIndex = 0;
     if (snapshot.phase === 'choices') optionButtons[0]?.focus?.();
   }
@@ -1620,8 +1605,8 @@ function openBagPanel() {
     storyContext = context;
     const paragraphId = legacy ? null : context?.entryId || activeActor?.dialogueId ||
       (actors.length === 1 ? location.dialogueId : null);
-    autoButton=speedMenu=skipButton=playbackGroup=null;
-    speedMenuOpen=false;legacyAuto=false;legacySpeed=1;legacyMenu=false;
+    autoButton=skipButton=null;
+    legacyAuto=false;legacySpeed=1;legacyMenu=false;
     storyRenderKey="";
     currentDialogueEntry=paragraphId;
     const scripted = Boolean(paragraphId);
@@ -1844,7 +1829,7 @@ function openBagPanel() {
     const isInput = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
     if (!running || (!dialogOpen && isInput)) return;
     const code = event.code;
-    if(dialogOpen && code!=='Escape' && document.activeElement?.closest?.('.npc-dialogue-playback,.npc-dialogue-back-arrow'))return;
+    if(dialogOpen && code!=='Escape' && document.activeElement?.closest?.('.npc-dialogue-auto,.npc-dialogue-back-arrow'))return;
     if (movementAllowed() && ['ArrowLeft','KeyA','ArrowRight','KeyD'].includes(code) && !event.repeat) {
       const now = performance.now();
       if (now - (lastTapByKey.get(code) ?? -Infinity) <= RUN_DOUBLE_TAP_MS) runningFast = true;
