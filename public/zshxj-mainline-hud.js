@@ -162,7 +162,7 @@ function showUnlockToast(text) {
   const flourish=document.createElement('span');
   flourish.className='room-toast-flourish';
   const picture=document.createElement('img');
-  picture.src='/assets/room/toast-rule.png';
+  picture.src='/assets/room/toast-rule.webp';
   picture.width=2106;
   picture.height=232;
   picture.alt='';

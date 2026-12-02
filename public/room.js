@@ -164,7 +164,7 @@ export function createRoom({
   const walletNode = node('strong', undefined, topbar); walletNode.className = 'room-wallet';
   const walletCoin = node('img', undefined, walletNode);
   walletCoin.className = 'room-wallet-coin';
-  walletCoin.src = ROOM_ART + 'bronze-coin.png';
+  walletCoin.src = ROOM_ART + 'bronze-coin.webp';
   walletCoin.alt = '';
   walletCoin.setAttribute('aria-hidden', 'true');
   node('span', '铜钱', walletNode).className = 'room-wallet-sr';
@@ -292,7 +292,7 @@ export function createRoom({
   taskHeading.className = 'room-taskbar-heading';
   const headingLabel = node('strong', sceneHere ? '当前任务' : '主线任务', taskHeading);
   const taskOrnament = node('img', undefined, taskToggle);
-  taskOrnament.src = ROOM_ART + 'quest-heading-rule.png';
+  taskOrnament.src = ROOM_ART + 'quest-heading-rule.webp';
   taskOrnament.alt = ''; taskOrnament.setAttribute('aria-hidden', 'true');
   const taskContent = node('div', undefined, taskbar);
   taskContent.className = 'room-taskbar-content';
@@ -335,7 +335,7 @@ const bagClose = control('', bagShell, () => {
 });
 bagClose.className = 'room-bag-close';
 const bagCloseIcon = node('img', undefined, bagClose);
-bagCloseIcon.src = '/assets/quests/close-icon.png';
+bagCloseIcon.src = '/assets/quests/close-icon.webp';
 bagCloseIcon.alt = '关闭行囊';
 bagCloseIcon.className = 'room-bag-close-icon';
 
@@ -623,7 +623,7 @@ function openBagPanel() {
     const flourish = node('span', undefined, tip);
     flourish.className = 'room-toast-flourish';
     const rule = node('img', undefined, flourish);
-    rule.src = ROOM_ART + 'toast-rule.png';
+    rule.src = ROOM_ART + 'toast-rule.webp';
     // Reserve the original ornament's intrinsic aspect ratio before image load.
     // The intact image is sized by the text-width toast, never clipped.
     rule.width = 2106;
@@ -799,7 +799,7 @@ function openBagPanel() {
     const close = control('', shell, closeTaskPanel);
     close.className = 'room-quest-close';
     close.setAttribute('aria-label', '关闭任务');
-    img(close, 'close-icon.png', 'room-quest-close-icon');
+    img(close, 'close-icon.webp', 'room-quest-close-icon');
 
     const left = node('nav', undefined, book);
     left.className = 'room-quest-left';
@@ -817,7 +817,7 @@ function openBagPanel() {
     chapterButton.setAttribute('aria-expanded', String(chapterExpanded));
     node('span', `第${chapter.order || 1}章 · ${chapter.spaceTitle || chapter.room || '当前章节'}`, chapterButton)
       .className = 'room-quest-chapter-name';
-    img(chapterButton, 'chapter-chevron.png', 'room-quest-chapter-chevron');
+    img(chapterButton, 'chapter-chevron.webp', 'room-quest-chapter-chevron');
 
     const sections = node('div', undefined, left);
     sections.className = 'room-quest-sections' + (chapterExpanded ? '' : ' is-collapsed');
@@ -841,7 +841,7 @@ function openBagPanel() {
       current ? questBookDescription(current.quest,chapter) : '', header);
 
     // The ornament remains in layout flow: long introductions push it down.
-    img(right, 'intro-divider.png', 'room-quest-ornament');
+    img(right, 'intro-divider.webp', 'room-quest-ornament');
 
     const objectives = node('div', undefined, right);
     objectives.className = 'room-quest-objectives';
@@ -884,7 +884,7 @@ function openBagPanel() {
         const prefix = sceneConfig(chapter, current.quest) ? (active ? '当前 · ' : '') : '';
         node('span', prefix + step.title, row).className = 'room-quest-objective-text';
         if (done) row.className += ' is-done';
-        if (active) img(row, 'current-step-marker.png', 'room-quest-current');
+        if (active) img(row, 'current-step-marker.webp', 'room-quest-current');
       }
     }
 
@@ -1778,7 +1778,7 @@ function openBagPanel() {
       storyBackButton.setAttribute('aria-label','回到上一句');
       storyBackButton.title = '回到上一句';
       const backArtwork = node('img',undefined,storyBackButton);
-      backArtwork.src = '/assets/room/dialogue-back-arrow.png';
+      backArtwork.src = '/assets/room/dialogue-back-arrow.webp';
       backArtwork.alt = '';backArtwork.setAttribute('aria-hidden','true');
       storyBackButton.disabled = true;
       try {

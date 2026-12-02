@@ -20,7 +20,7 @@ const PATH = "/assets/ui/";
 const COLORS = ["purple", "blue"];
 
 function imageName(color, pressed) {
-  return `${PATH}jade-knife-${color}${pressed ? "-pressed" : ""}.png`;
+  return `${PATH}jade-knife-${color}${pressed ? "-pressed" : ""}.webp`;
 }
 
 function ensureStyles() {

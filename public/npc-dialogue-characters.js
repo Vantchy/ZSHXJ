@@ -17,7 +17,7 @@
   function makeCharacter(artId, displayName) {
     const expressions = {};
     for (const expression of expressionKeys) {
-      expressions[expression] = `${portraitBase}/${artId}/${artId}_${expression}.png`;
+      expressions[expression] = `${portraitBase}/${artId}/${artId}_${expression}.webp`;
     }
     return {
       name: displayName,

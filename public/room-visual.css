@@ -196,7 +196,7 @@
      逐级放大字号，牌面本身不变。 */
   font:600 calc(15px * var(--room-actor-scale,1) * var(--nametag-font-zoom,1))/1.15 var(--room-seal-font);
   letter-spacing:.11em; pointer-events:none;
-  background:url('/assets/room/npc-nameplate.png') center / 100% 100% no-repeat;
+  background:url('/assets/room/npc-nameplate.webp') center / 100% 100% no-repeat;
 }
 #app.page--room .room-status,#app.page--room .room-scene-title,#app.page--room .room-instructions {
   position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
@@ -365,7 +365,7 @@
   display:block;width:68%;height:clamp(160px,19.15vh,193px);
   min-height:0;max-width:none;max-height:none;margin:0;padding:0;
   overflow:visible;border:0;border-radius:0;box-shadow:none;
-  color:#342218;background:url('/assets/room/dialogue-frame.png') center / 100% 100% no-repeat;
+  color:#342218;background:url('/assets/room/dialogue-frame.webp') center / 100% 100% no-repeat;
   transform:none;
 }
 #app.page--room .room-dialogue.room-dialogue--open::before {content:none;display:none;}
@@ -381,7 +381,7 @@
   width:auto;height:80%;aspect-ratio:399/990;padding:13px 12px;margin:0;
   color:#eab66d;font:1000 clamp(17px,2.0vw,22px)/1.1 var(--room-seal-font);
   writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.08em;
-  background:url('/assets/room/npc-nameplate.png') center / 100% 100% no-repeat;
+  background:url('/assets/room/npc-nameplate.webp') center / 100% 100% no-repeat;
   border:0;box-shadow:none;text-align:center;white-space:nowrap;
   /* Scale the whole decorated nameplate as one layer; preserve its top-left
      contact anchor without changing the dialogue layout or hit targets. */
@@ -467,7 +467,7 @@
   grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
   width:clamp(51.6px,3.9vw,64.8px);height:clamp(57.6px,6.84vh,66px);
   padding:6px 4.8px 6px;margin:0;min-width:0;min-height:0;gap:0;
-  color:#f0dab3;background:url('/assets/room/shortcut-frame.png') center /100% 100% no-repeat;
+  color:#f0dab3;background:url('/assets/room/shortcut-frame.webp') center /100% 100% no-repeat;
   border:0;border-radius:0;box-shadow:none;
   font-family:var(--room-font);cursor:pointer;
   transition:filter .16s ease,transform .16s ease;
@@ -520,7 +520,7 @@
 /* The moving layer must never contain fixed HUD ornaments. */
 #app.page--room .room-stage::after {
   content:"";position:absolute;z-index:9;left:-22px;bottom:0;width:calc(100% + 44px);height:47px;
-  pointer-events:none;background:url('/assets/room/bottom-border-desktop.png') center bottom /100% 100% no-repeat;
+  pointer-events:none;background:url('/assets/room/bottom-border-desktop.webp') center bottom /100% 100% no-repeat;
   opacity:.78;
 }
 #app.page--room .room-touch-controls {display:none;}
@@ -534,7 +534,7 @@
 /* Tablet landscape & short windows keep all visual controls in safe areas. */
 @media (max-width:1180px) and (min-width:761px) {
   #app.page--room {--room-dialogue-type-size:clamp(12px,1.28vw,15px);}
-  #app.page--room .room-stage::after {background-image:url('/assets/room/bottom-border-tablet.png');}
+  #app.page--room .room-stage::after {background-image:url('/assets/room/bottom-border-tablet.webp');}
   #app.page--room .room-taskbar {width:min(330px,34vw);padding-left:11px;}
   #app.page--room .room-taskbar-heading strong {font-size:18px;}
   #app.page--room .room-taskbar-toggle {height:46px;min-height:46px;}
@@ -661,13 +661,13 @@
   #app.page--room .room-paper-toast::before {inset:-8px -9px -6px -7px;}
   #app.page--room .room-stage::after {
     left:-16px;width:calc(100% + 32px);height:31px;
-    background-image:url('/assets/room/bottom-border-phone.png');
+    background-image:url('/assets/room/bottom-border-phone.webp');
     background-size:100% 100%;
   }
 }
 @media (max-width:359px) {
   #app.page--room .room-stage::after {
-    background-image:url('/assets/room/bottom-border-phone-narrow.png');
+    background-image:url('/assets/room/bottom-border-phone-narrow.webp');
   }
 }
 @media (max-width:420px) {
@@ -752,7 +752,7 @@
 }
 #app:is(.page--room,.page--map) .room-quest-book {
   position:relative;width:100%;height:100%;
-  background:url('/assets/quests/book-spread.png') center/100% 100% no-repeat;
+  background:url('/assets/quests/book-spread.webp') center/100% 100% no-repeat;
   color:#4d3522;isolation:isolate;overflow:hidden;
 }
 /* Instead of a floating heading tab, use the artwork's existing dark spine.
@@ -795,7 +795,7 @@
   width:100%;height:clamp(35px,4.35vw,55px);
   padding:0 clamp(12px,1.1vw,17px) 0 clamp(30px,3vw,43px);margin:0;
   border:0;border-radius:0;box-shadow:none;
-  color:#f1ddb5;background:url('/assets/quests/chapter-tab.png') center/100% 100% no-repeat;
+  color:#f1ddb5;background:url('/assets/quests/chapter-tab.webp') center/100% 100% no-repeat;
   font:650 clamp(12px,1.15vw,17px)/1.2 var(--room-font);
   cursor:pointer;text-align:center;
 }
@@ -869,7 +869,7 @@
 #app:is(.page--room,.page--map) .room-quest-objective {
   flex:0 0 auto;display:flex;align-items:center;gap:10px;
   min-height:clamp(39px,4.1vw,54px);padding:7px 13px;
-  color:#67462d;background:url('/assets/quests/objective-row.png') center/100% 100% no-repeat;
+  color:#67462d;background:url('/assets/quests/objective-row.webp') center/100% 100% no-repeat;
 }
 #app:is(.page--room,.page--map) .room-quest-objective-text {
   flex:1 1 auto;min-width:0;color:#47311e;
@@ -1058,7 +1058,7 @@
     height:auto;
   }
   #app:is(.page--room,.page--map) .room-quest-book {
-    border:0;border-radius:0;background:transparent url('/assets/quests/book-portrait.png') center/100% 100% no-repeat;
+    border:0;border-radius:0;background:transparent url('/assets/quests/book-portrait.webp') center/100% 100% no-repeat;
     background-color:transparent;
   }
   #app:is(.page--room,.page--map) .room-quest-book::before {content:none;}
@@ -1177,7 +1177,7 @@
   width:min(1210px,92vw,calc((100dvh - 144px) * 1774 / 887));
   max-height:calc(100dvh - 144px);
   height:auto; aspect-ratio:1774 / 887;
-  padding:0; background: url('/assets/room/bag-board-landscape.png') center/100% 100% no-repeat;
+  padding:0; background: url('/assets/room/bag-board-landscape.webp') center/100% 100% no-repeat;
   filter:drop-shadow(0 12px 24px rgba(0,0,0,.28));
 }
 #app.page--room .room-bag-content {
@@ -1187,7 +1187,7 @@
   top:var(--bag-inner-top);
   bottom:var(--bag-inner-bottom);
   overflow:hidden;
-  background:url('/assets/room/bag-content-panel-landscape-clean.png') center/100% 100% no-repeat;
+  background:url('/assets/room/bag-content-panel-landscape-clean.webp') center/100% 100% no-repeat;
 }
 #app.page--room .room-bag-content > * { position:relative; z-index:2; }
 /* The tab strip is a SIBLING of the inner board. Both share
@@ -1230,11 +1230,11 @@
    bottom 3px, avoiding the bright seam shown in the previous screenshot. */
 #app.page--room .room-bag-tab.is-selected {
   color:#3b2b1d;
-  background-image:url('/assets/room/bag-category-tab-selected.png');
+  background-image:url('/assets/room/bag-category-tab-selected.webp');
 }
 #app.page--room .room-bag-tab.is-unselected {
   color:#66513a;
-  background-image:url('/assets/room/bag-category-tab-unselected.png');
+  background-image:url('/assets/room/bag-category-tab-unselected.webp');
 }
 #app.page--room .room-bag-tab:is(:hover,:focus-visible) {
   transform:none !important; filter:brightness(1.04);
@@ -1252,7 +1252,7 @@
   box-sizing:border-box; display:grid; place-items:center;
   min-width:0; min-height:0; width:52px; height:52px;
   padding:3px; margin:0; border:0; border-radius:7px;
-  background:url('/assets/room/bag-item-slot.png') center/100% 100% no-repeat;
+  background:url('/assets/room/bag-item-slot.webp') center/100% 100% no-repeat;
   color:#573d27; font:600 10px/1.1 var(--font-ui);
   text-align:center; white-space:normal; overflow-wrap:anywhere;
   box-shadow:none; transform:none !important;
@@ -1301,7 +1301,7 @@
     width:min(92vw,calc((100dvh - 54px) * 941 / 1672));
     max-height:calc(100dvh - 54px);
     aspect-ratio:941 / 1672;
-    background-image:url('/assets/room/bag-board-portrait.png');
+    background-image:url('/assets/room/bag-board-portrait.webp');
   }
   #app.page--room .room-bag-tabs {
     left:calc(var(--bag-inner-left) + 3.8%);
@@ -1327,7 +1327,7 @@
     right:-7px;
     width:31px;height:31px;
   }
-  #app.page--room .room-bag-content {background-image:url('/assets/room/bag-content-panel-portrait-clean.png');}
+  #app.page--room .room-bag-content {background-image:url('/assets/room/bag-content-panel-portrait-clean.webp');}
   #app.page--room .room-bag-description {font-size:8px;}
 }
 @media(max-width:360px) and (orientation:portrait) {
@@ -1418,7 +1418,7 @@
   border-radius: 0;
   box-shadow: none;
   color: #342218;
-  background: url('/assets/room/dialogue-frame.png') center / 100% 100% no-repeat;
+  background: url('/assets/room/dialogue-frame.webp') center / 100% 100% no-repeat;
   transform: translateX(-50%);
 }
 

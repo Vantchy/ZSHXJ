@@ -1594,7 +1594,7 @@ body:has(#app.page--auth),
 body:has(#app.page--home) {
   min-height: 100dvh;
   background-color: #b29a76;
-  background-image: url("/assets/scenes/landing-tall.png");
+  background-image: url("/assets/scenes/landing-tall.webp");
   background-repeat: no-repeat;
   background-position: center bottom;
   background-size: cover;
@@ -1604,7 +1604,7 @@ body:has(#app.page--home) {
         body:has(#app.page--landing),
         body:has(#app.page--auth),
         body:has(#app.page--home) {
-          background-image: url("/assets/scenes/landing-landscape.png");
+          background-image: url("/assets/scenes/landing-landscape.webp");
           background-position: center center;
         }
       }
@@ -1732,7 +1732,7 @@ body:has(#app.page--auth)::before {
   z-index: -1;
   pointer-events: none;
   border: 0;
-  background: url("/assets/scenes/login-paper-compact.png") center center / 100% 100% no-repeat;
+  background: url("/assets/scenes/login-paper-compact.webp") center center / 100% 100% no-repeat;
   opacity: .86; /* 纸面约 86% 不透明，山河与城邑轻轻透出；真实表单不降透明度 */
   box-shadow: none;
 }
@@ -1746,7 +1746,7 @@ body:has(#app.page--auth)::before {
 }
 #app.page--auth[data-auth-mode="register"]::before,
 #app.page--auth[data-auth-mode="setup"]::before {
-  background-image: url("/assets/scenes/login-paper.png");
+  background-image: url("/assets/scenes/login-paper.webp");
 }
 #app.page--auth > .page-title {
   display: flex;

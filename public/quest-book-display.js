@@ -129,7 +129,7 @@ export function renderQuestBookGroups({
   };
   const heading=(title,parent)=>{
     const header=make('div','room-quest-group-heading',undefined,parent);
-    image(header,'quest-group-marker.png','room-quest-group-icon');
+    image(header,'quest-group-marker.webp','room-quest-group-icon');
     make('strong','',title,header);
   };
   const taskButton=(entry,parent,title)=>{

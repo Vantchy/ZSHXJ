@@ -307,7 +307,7 @@
   width:min(1200px,98vw,calc((100dvh - var(--ui-header-height,58px) - 18px) * 1448 / 1086));
   aspect-ratio:1448 / 1086;height:auto;min-width:0;min-height:0;
   padding:0;margin:0;border:0;border-radius:0;box-shadow:none;
-  background:transparent url('/assets/room/teaching-jade-dragon.png') center / 100% 100% no-repeat;
+  background:transparent url('/assets/room/teaching-jade-dragon.webp') center / 100% 100% no-repeat;
   container-type:inline-size;
 }
 /* The requested carved-body rectangle maps to source pixels ≈408..888 x
@@ -461,7 +461,7 @@
   .room-quest-task.is-current-quest)::before {
   content:"";position:absolute;pointer-events:none;
   left:3px;top:50%;width:21px;height:20px;
-  background:url('/assets/room/dialogue-back-arrow.png') center/contain no-repeat;
+  background:url('/assets/room/dialogue-back-arrow.webp') center/contain no-repeat;
   transform:translateY(-50%) scaleX(-1) scaleY(.68);
   filter:drop-shadow(0 1px 1px rgba(85,54,20,.3));
 }

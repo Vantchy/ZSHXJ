@@ -68,7 +68,7 @@
   inset: 0;
   pointer-events: none;
   border: 1px solid transparent;
-  border-image-source: url("/assets/scenes/level-intro-panel.png");
+  border-image-source: url("/assets/scenes/level-intro-panel.webp");
   border-image-slice: 241 128 121 128 fill;
   border-image-width:
     clamp(57px, 8vw, 101px)
@@ -229,10 +229,10 @@
   border: 0 !important;
   border-radius: 0 !important;
   background:
-    url("/assets/ui/circuit-bar/corner-tl.png?v=9") left top / 114px 40px no-repeat,
-    url("/assets/ui/circuit-bar/corner-tr.png?v=9") right top / 114px 40px no-repeat,
-    url("/assets/ui/circuit-bar/corner-bl.png?v=9") left bottom / 114px 40px no-repeat,
-    url("/assets/ui/circuit-bar/corner-br.png?v=9") right bottom / 114px 40px no-repeat
+    url("/assets/ui/circuit-bar/corner-tl.webp?v=9") left top / 114px 40px no-repeat,
+    url("/assets/ui/circuit-bar/corner-tr.webp?v=9") right top / 114px 40px no-repeat,
+    url("/assets/ui/circuit-bar/corner-bl.webp?v=9") left bottom / 114px 40px no-repeat,
+    url("/assets/ui/circuit-bar/corner-br.webp?v=9") right bottom / 114px 40px no-repeat
     !important;
   box-shadow: none !important;
   color: #79533c !important;

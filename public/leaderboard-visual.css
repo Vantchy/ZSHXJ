@@ -4,7 +4,7 @@
 
 body:has(#app.page--leaderboard) {
   background-color:#e8c49b;
-  background-image:url("/assets/leaderboard/dragon-background.png");
+  background-image:url("/assets/leaderboard/dragon-background.webp");
   background-size:cover;
   background-position:center;
   background-repeat:no-repeat;
@@ -67,7 +67,7 @@ body:has(#app.page--leaderboard) {
   border-style:solid;
   border-color:transparent;
   border-width:96px clamp(62px,7.5vw,115px) clamp(76px,9.7vh,108px);
-  border-image-source:url("/assets/leaderboard/phoenix-frame.png");
+  border-image-source:url("/assets/leaderboard/phoenix-frame.webp");
   border-image-slice:188 185 170 185 fill;
   border-image-width:1;
   border-image-outset:0;
