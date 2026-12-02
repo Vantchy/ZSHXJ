@@ -1,5 +1,5 @@
 body:has(#app.page--settings) {
-  background: #ecddc3 url('/assets/results/phoenix-background.png') center / cover fixed no-repeat;
+  background: #ecddc3 url('/assets/results/phoenix-background.webp') center / cover fixed no-repeat;
 }
 #app.page--settings {
   box-sizing: border-box; width: 100%; max-width: none; min-height: 100dvh;

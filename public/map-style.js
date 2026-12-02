@@ -27,7 +27,7 @@ export function getMapStyle() {
   return {
     id: redrawn ? 'redrawn' : 'classic',
     sites: redrawn ? redrawnSites : classicSites,
-    worldArtwork: redrawn ? WORLD_ARTWORK : '/assets/scenes/world-map-grand.png',
+    worldArtwork: redrawn ? WORLD_ARTWORK : '/assets/scenes/world-map-grand.webp',
     chapterArtwork: region => redrawn ? chapterMapArtwork(region) : region?.imageUrl,
     createCamera: redrawn ? redrawnCamera : classicCamera,
     mountLocators: redrawn ? redrawnLocators : classicLocators,
