@@ -1662,33 +1662,23 @@
   pointer-events:none;
 }
 
-/* Dialogue controls (auto-play, speed, skip) added by the feature merge. */
+/* The combined auto/speed button carries the dialogue option class and is
+   styled by the option rules; only its hidden state needs a guard here. */
 .npc-dialogue-layout{position:relative;}
-.npc-dialogue-playback{position:absolute;right:22px;top:-28px;display:flex;gap:10px;align-items:center;background:#ede1cb;border:1px solid #b59b77;padding:5px 12px;z-index:5;}
 .npc-dialogue-auto-group{display:flex;gap:10px;align-items:center;}
 .npc-dialogue-auto-group[hidden],.npc-dialogue-layout[hidden]{display:none!important;}
-.npc-dialogue-playback button,.npc-dialogue-playback select{font:inherit;color:#473a2c;background:#f5ecd9;border:1px solid #b59b77;padding:4px 9px;}
-.npc-dialogue-playback button:disabled{opacity:.5;}
-@media(max-width:650px){.npc-dialogue-playback{right:0;top:-35px;font-size:13px;gap:4px;padding:3px}}
+#app.page--room .npc-dialogue-auto[hidden]{display:none!important;}
 
-/* dialogue-controls-20261201-r4: one toolbar, upward speed menu. */
+/* dialogue-controls-20261201-r4: controls share the options row. */
 #app.page--room .room-dialogue--open,
 #app.page--room .room-dialogue--open .npc-dialogue-layout,
 #app.page--room .room-dialogue--open .npc-dialogue-body,
 #app.page--room .room-dialogue--open .npc-dialogue-options {overflow:visible!important;position:relative;z-index:15;}
 #app.page--room .room-dialogue--open .npc-dialogue-options {display:flex;flex-direction:row;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px 12px;}
 #app.page--room .room-dialogue--open .npc-dialogue-options>.npc-dialogue-option {width:auto;flex:0 1 auto;}
-#app.page--room .npc-dialogue-playback {position:relative;top:auto;right:auto;display:inline-flex;align-items:center;flex:0 0 auto;gap:0;padding:0;background:none;border:0;box-shadow:none;z-index:12;}
-#app.page--room .npc-dialogue-playback[hidden] {display:none!important;}
-#app.page--room .npc-dialogue-playback>button {background:none;border:0;box-shadow:none;color:#513c27;font:inherit;min-height:40px;padding:5px 8px;}
-#app.page--room .npc-dialogue-speed-menu {position:absolute;bottom:100%;left:50%;transform:translateX(-50%);z-index:50;display:flex;flex-direction:column;background:#eee0c4;border:1px solid #ac895c;padding:5px;box-shadow:0 4px 14px #38251244;}
-#app.page--room .npc-dialogue-speed-menu[hidden] {display:none!important;}
-#app.page--room .npc-dialogue-speed-menu button {white-space:nowrap;min-height:36px;background:#eee0c4;color:#513c27;border:0;}
-#app.page--room .npc-dialogue-speed-menu button[aria-pressed="true"] {font-weight:bold;text-decoration:underline;}
 #app.page--room button.room-quest-go-note {cursor:pointer;text-decoration:underline;}
-@media(max-width:560px){#app.page--room .npc-dialogue-playback {font-size:15px;}#app.page--room .room-dialogue--open .npc-dialogue-options {gap:2px 5px;}}
+@media(max-width:560px){#app.page--room .room-dialogue--open .npc-dialogue-options {gap:2px 5px;}}
 #app.page--room .room-dialogue.room-dialogue--story .npc-dialogue-options.npc-dialogue-options--ready {flex-flow:row nowrap;gap:4px 6px;}
 @media(max-width:560px){
   #app.page--room .room-dialogue.room-dialogue--story .npc-dialogue-options>.npc-dialogue-option {font-size:14px;min-width:0;padding:4px 3px;}
-  #app.page--room .npc-dialogue-playback>button {font-size:14px;padding:4px 3px;letter-spacing:0;}
 }
