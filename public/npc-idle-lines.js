@@ -575,7 +575,7 @@ function syncPortrait() {
   portrayedLayouts.add(layout);
   const speaker = layout.querySelector(".npc-dialogue-speaker");
   const name = speaker?.textContent?.trim() ||
-    actor.querySelector(".room-actor-nameplate-letters")?.textContent?.trim() ||
+    actor.querySelector(".room-actor-nametag")?.textContent?.trim() ||
     actor.title?.replace(/^与|交谈$/g, "") || "人物";
   // Only assets already in the user's project are requested here.
   window.NPCDialogueDisplay?.setSpeaker?.({

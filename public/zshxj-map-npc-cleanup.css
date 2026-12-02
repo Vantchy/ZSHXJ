@@ -25,75 +25,7 @@
   transition: opacity .22s ease !important;
 }
 
-/*
- * Every illustrated NPC has --actor-art-height set by room-world.js.
- * Fallback uses the exact same standing-figure height as story-visual-feel.css.
- * Head detection can refine both values by scanning the transparent figure
- * image; CSS fallback works before that asset loads.
- *
- * Both variables are in displayed CSS pixels relative to the actor's FOOT.
- * No special cases for a character's name or room are necessary.
- */
-#app.page--room.page--room
-.room-actor--npc[data-visual-actor]:not([data-visual-prompt])
-> .room-actor-nameplate {
-  position: absolute !important;
-  z-index: 5;
-  left: calc(50% + var(--zshxj-head-offset-x, 0px)) !important;
-  right: auto !important;
-  top: auto !important;
-  bottom: calc(
-    var(--zshxj-head-rise,
-      calc(var(--actor-art-height, 300px) * var(--room-actor-scale, 1))
-    ) + 8px
-  ) !important;
-  transform: translateX(-50%) !important;
-  transform-origin: center bottom;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 3px rgba(30,22,15,.22));
-}
 
-/*
- * Real illustrated NPCs: adopt the SMALL HORIZONTAL prompt plaque used by
- * Mao's later placeholder NPCs (PearCrown story-visual-feel.css).
- * Do not adjust left / bottom / transform from the head-alignment rule above.
- * The original room/npc-nameplate.png art is still used.
- */
-#app.page--room.page--room .room-actor--npc[data-visual-actor]:not([data-visual-prompt])
-> .room-actor-nameplate {
-  display: grid !important;
-  place-items: center !important;
-  width: max-content !important;
-  min-width: 62px !important;
-  max-width: max-content !important;
-  height: 28px !important;
-  min-height: 28px !important;
-  padding: 0 9px !important;
-  white-space: nowrap !important;
-}
-#app.page--room.page--room .room-actor--npc[data-visual-actor]:not([data-visual-prompt])
-> .room-actor-nameplate .room-actor-nameplate-art {
-  position: absolute !important;
-  inset: 0 !important;
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: fill;
-}
-#app.page--room.page--room .room-actor--npc[data-visual-actor]:not([data-visual-prompt])
-> .room-actor-nameplate .room-actor-nameplate-letters {
-  position: relative !important;
-  inset: auto !important;
-  display: block !important;
-  writing-mode: horizontal-tb !important;
-  text-orientation: mixed !important;
-  white-space: nowrap !important;
-  font-size: 13px !important;
-  line-height: 1.2 !important;
-  letter-spacing: .04em !important;
-}
-
-/* Missing portraits keep the existing small ground plaque unchanged. */
 
 /*
  * The game previously used overflow:auto on the dialogue text,

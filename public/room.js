@@ -56,7 +56,7 @@ export function createRoom({
   onSave: saveDirect, onStartLevel: startLevelDirect,
   onVisitStoryAct = null,
   onGoToLevel: goToLevelDirect = null, onGetLevelResults = async () => [],
-  onExit: exitDirect, onWorldMap: worldDirect = exitDirect, onError,
+  onExit: exitDirect, onWorldMap: worldDirect = exitDirect, onTravelToLocation: travelDirect = null, onError,
 }) {
   state.schemaVersion = Math.max(Number(state.schemaVersion) || 0, 2);
   state.roomId = `${chapter.id}-room`;
@@ -133,6 +133,34 @@ export function createRoom({
     if (destination === 'chapter') return perform(onExit);
     return undefined;
   }, {chapterLabel: /^(孟津|陶寺|嫣沩|景亳|西麓山居)[·（\s]/.exec(location.name||'')?.[1] || (chapter.id==='ch1'?'孟津':'小地图')});
+  // 顶栏文字入口：成就、排行、行囊、商店，位于铜钱左侧；处理与原底部快捷入口相同。
+  const topbarEntries = node('nav', undefined, topbar);
+  topbarEntries.className = 'topbar-entries';
+  topbarEntries.setAttribute('aria-label', '功能入口');
+  control('成就', topbarEntries, async () => {
+    clearTimeout(saveTimer);
+    closeDialogue();
+    await onSave('room_open_achievements');
+    await onAchievements();
+  }).className = 'topbar-entry';
+  control('排行', topbarEntries, async () => {
+    clearTimeout(saveTimer);
+    closeDialogue();
+    await onSave('room_open_ranking');
+    await afterQuestStability(() => onLeaderboard());
+  }).className = 'topbar-entry';
+  const topbarBagButton = control('行囊', topbarEntries, async () => {
+    itemInspector.close();
+    closeTaskPanel();
+    if (inventoryBar.hidden) openBagPanel(); else closeBagPanel();
+  });
+  topbarBagButton.className = 'topbar-entry topbar-entry--bag';
+  control('商店', topbarEntries, async () => {
+    clearTimeout(saveTimer);
+    closeDialogue();
+    await onSave('room_open_shop');
+    await onShop();
+  }).className = 'topbar-entry';
   const walletNode = node('strong', undefined, topbar); walletNode.className = 'room-wallet';
   const walletCoin = node('img', undefined, walletNode);
   walletCoin.className = 'room-wallet-coin';
@@ -175,7 +203,7 @@ export function createRoom({
   const scene = createRoomWorld({
     stage, background: location.background, npcName: location.npc || chapter.npc,
     playerName: roomPlayerName,
-    npcPlacements:actors.map(actor=>({...actor,fullArt:npcArtForLocation(location.id, actor)?.full})), getPlayerX: () => state.position.x,
+    npcPlacements:actors.map(actor=>({...actor,fullArt:npcArtForLocation(location.id, actor, characters)?.full})), getPlayerX: () => state.position.x,
     onNpcClick: actorId => {
       if (boardOpen || dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
       return approachActor(actors.find(item => item.id === actorId));
@@ -250,8 +278,12 @@ export function createRoom({
   const taskbar = node('section', undefined, host);
   taskbar.className = 'room-taskbar';
   const taskToggle = control('', taskbar, () => {
-    if (taskPanel.hidden) openTaskPanel();
-    else closeTaskPanel();
+    if (!taskPanel.hidden) { closeTaskPanel(); return; }
+    // 对话等进行中的状态下，点任务书不作任何反应：不打开任务书，
+    // 也不像从前那样顺带把对话关掉。拦截只放在这一处入口，
+    // 任务书内部不再另设忙碌时禁止前往的判断。
+    if (dialogOpen || boardOpen || sceneBusy || actionBusy || questMutationPending) return;
+    openTaskPanel();
   });
   taskToggle.className = 'room-taskbar-toggle';
   taskToggle.setAttribute('aria-expanded', 'false');
@@ -704,6 +736,24 @@ function openBagPanel() {
     openTaskPanel();
     taskPanel.querySelector('.room-quest-close')?.focus();
   }
+  // 一个任务的全部对白都在同一个房间里发生（场景锚定在任务的地点上，
+  // 对白条目本身不带地点）。重温时按任务步骤的顺序把对白排成一张表：
+  // 开场对白、各步对白、关卡步的陪衬对白，最后是结尾对白，去重保序。
+  function sceneReviewPlaylist(quest) {
+    const targets = chapter.questTargets?.[quest?.id];
+    if (!targets) return [];
+    const scene = targets.scene || {};
+    const ids = [];
+    const push = id => { if (id && !ids.includes(id)) ids.push(id); };
+    push(scene.reviewEntryId || targets.review?.id);
+    for (const step of quest?.steps || []) {
+      const target = targets.steps?.[step.id];
+      if (target?.type === 'dialogue') push(target.id);
+      push(scene.supportingDialogues?.[step.id]);
+    }
+    push(targets.review?.id);
+    return ids;
+  }
   function taskDestination(entry) {
     return resolveQuestDestination({
       entry, chapter, state, locationId:location.id,
@@ -831,7 +881,7 @@ function openBagPanel() {
         const active = progress?.status === 'current';
         row.className = 'room-quest-objective' + (active ? ' is-current' : '');
         const done = progress?.status === 'done';
-        const prefix = sceneConfig(chapter, current.quest) ? (done ? '✓ ' : active ? '当前 · ' : '') : '';
+        const prefix = sceneConfig(chapter, current.quest) ? (active ? '当前 · ' : '') : '';
         node('span', prefix + step.title, row).className = 'room-quest-objective-text';
         if (done) row.className += ' is-done';
         if (active) img(row, 'current-step-marker.png', 'room-quest-current');
@@ -850,20 +900,49 @@ function openBagPanel() {
     }
     const destination = taskDestination(current);
     const status = current?.progress?.status || 'not-accepted';
-    const recallTask = ['completed','submitted'].includes(status) && destination.target?.type==='dialogue' && /回看|重温|回顾/.test(destination.target.title||'');
-    const note = recallTask ? control(destination.target.title,footer,()=>{
+    // 底部这一行的状态只取决于任务本身，与玩家当前站在哪个房间无关：
+    // 另按任务自己的地点算一份目的地，重温相关的判断都以它为准，
+    // 这样在别的房间、以及地图上看到的，都与在本房间一致。
+    const questHomeId = current?.quest?.locationId || location.id;
+    const homeDestination = questHomeId === location.id ? destination
+      : resolveQuestDestination({entry: current, chapter, state, locationId: questHomeId,
+          canGoToLevel: Boolean(goToLevelDirect),
+          reviewTarget: sceneReviewTarget(chapter, current?.quest, questHomeId)});
+    const recallTask = ['completed','submitted'].includes(status) && homeDestination.target?.type==='dialogue' && /回看|重温|回顾/.test(homeDestination.target.title||'');
+    // 任务在其它地点时不再拦：小字显示目标地点名，「前往」直接进对应房间。
+    // 前置未完成等其它原因仍按原样拦住（解析器先判前置、后判地点）。
+    const travelTargetId = current?.quest?.locationId;
+    const travelable = Boolean(travelTargetId && travelTargetId !== location.id &&
+      destination.reason === '请先前往任务对应地点');
+    const note = recallTask ? control('重温对白',footer,()=>{
       const targets=chapter.questTargets?.[current.quest.id];
-      const entryId=targets?.scene?.reviewEntryId||targets?.review?.id||destination.target.id;
+      const entryId=targets?.scene?.reviewEntryId||targets?.review?.id||homeDestination.target.id;
+      if (travelable) {
+        // 人不在任务的房间：先前往，进房间后自动接着播放重温对白。
+        questNavigationBusy = true;
+        renderTaskPanel();
+        return perform(async () => {
+          closeTaskPanel();
+          await travelDirect?.(travelTargetId, {questId: current.quest.id, mode: 'dialogue'});
+        }).finally(() => {
+          questNavigationBusy = false;
+          if (running) renderTaskPanel();
+        });
+      }
       closeTaskPanel();closeDialogue();
       openDialogue(false,{kind:'scene-review',questId:current.quest.id,entryId});
-    }) : node('span', destination.reason || destination.target.title || destination.level.title, footer);
+    }) : node('span', travelable
+        ? (chapter.locations?.find(item => item.id === travelTargetId)?.name || destination.reason)
+        : (destination.reason || destination.target.title || destination.level.title), footer);
     note.className = 'room-quest-go-note';
     note.hidden = false;
+    const homeSpotReviews = questHomeId === location.id ? spotReviews
+      : reviewScenesAtSpot(chapter, state, questHomeId);
     const replayThisScene=Boolean(current &&
-      sceneConfig(chapter,current.quest,location.id) &&
+      sceneConfig(chapter,current.quest,questHomeId) &&
       status === 'submitted' &&
       !activeSceneStep(current.quest,current.progress) &&
-      spotReviews.some(item=>item.questId===current.quest.id));
+      homeSpotReviews.some(item=>item.questId===current.quest.id));
     const labelGo = replayThisScene ? '重温本场'
       : sceneConfig(chapter,current?.quest,location.id) ? '前往'
       : status === 'not-accepted' && !destination.reason ? '接取并前往'
@@ -872,8 +951,31 @@ function openBagPanel() {
       if (!running || questMutationPending || questNavigationBusy ||
           sceneBusy || actionBusy || !current) return;
       if (replayThisScene) {
+        if (questHomeId !== location.id) {
+          // 人不在任务的房间：先前往，进房间后自动打开本场重温列表。
+          questNavigationBusy = true;
+          renderTaskPanel();
+          return perform(async () => {
+            closeTaskPanel();
+            await travelDirect?.(questHomeId, {questId: current.quest.id, mode: 'list'});
+          }).finally(() => {
+            questNavigationBusy = false;
+            if (running) renderTaskPanel();
+          });
+        }
         openSpotReviewInTaskBook(current.quest.id);
         return;
+      }
+      if (travelable) {
+        questNavigationBusy = true;
+        renderTaskPanel();
+        return perform(async () => {
+          closeTaskPanel();
+          await travelDirect?.(travelTargetId);
+        }).finally(() => {
+          questNavigationBusy = false;
+          if (running) renderTaskPanel();
+        });
       }
       if (destination.reason) return;
       questNavigationBusy = true;
@@ -940,7 +1042,7 @@ function openBagPanel() {
       });
     });
     go.className = 'room-quest-go';
-    go.disabled = (!replayThisScene && Boolean(destination.reason)) ||
+    go.disabled = (!replayThisScene && Boolean(destination.reason) && !travelable) ||
       Boolean(questMutationPending) || questNavigationBusy;
   }
   function refreshTaskbar() {
@@ -1020,11 +1122,8 @@ function openBagPanel() {
     node('span', label, b).className = 'room-shortcut-label';
     return b;
   }
-  const bagButton = addShortcut('行囊', 'bag', 'shortcut-inventory.png', async () => {
-    itemInspector.close();
-    closeTaskPanel();
-    if (inventoryBar.hidden) openBagPanel(); else closeBagPanel();
-  });
+  // 行囊入口已移至顶栏，角标挂在顶栏按钮上。
+  const bagButton = topbarBagButton;
   const bagBadge = node('span', '', bagButton); bagBadge.className = 'room-bag-badge';
   function refreshBagBadge() {
     const count = inventory.filter(Boolean).length;
@@ -1032,26 +1131,6 @@ function openBagPanel() {
     bagBadge.hidden = count === 0;
   }
   refreshBagBadge();
-  addShortcut('成就', 'achievement', 'shortcut-achievements.png', async () => {
-    clearTimeout(saveTimer);
-    closeDialogue();
-    await onSave('room_open_achievements');
-    await onAchievements();
-  });
-  addShortcut('商店', 'shop', 'shortcut-shop.png', async () => {
-    clearTimeout(saveTimer);
-    closeDialogue();
-    await onSave('room_open_shop');
-    await onShop();
-  });
-  addShortcut('排行', 'ranking', 'shortcut-ranking.png', async () => {
-    clearTimeout(saveTimer);
-    closeDialogue();
-    await onSave('room_open_ranking');
-    // A pending quest acceptance can start while the profile GET is waiting.
-    // Do not switch pages until its optimistic state is committed or reverted.
-    await afterQuestStability(() => onLeaderboard());
-  });
 
   function cancelDialogueTimers() {
     clearTimeout(typingTimer);
@@ -1551,7 +1630,7 @@ function openBagPanel() {
     speakerNode.textContent = snapshot.speaker.name;
     dialogue.setAttribute('aria-label', `与${snapshot.speaker.name}对话`);
     lineNode.setAttribute('aria-label', `${snapshot.speaker.name}：${snapshot.fullText}`);
-    window.NPCDialogueDisplay?.setSpeaker(dialogueArtForSpeaker(location.id, snapshot.speaker));
+    window.NPCDialogueDisplay?.setSpeaker(dialogueArtForSpeaker(location.id, snapshot.speaker, characters));
     const restoreFocus=autoButton&&document.activeElement===autoButton?autoButton:null;
     optionsHost.replaceChildren();
     optionButtons = [];
@@ -1569,7 +1648,19 @@ function openBagPanel() {
     if (snapshot.phase === 'choices') optionButtons[0]?.focus?.();
   }
   async function finishStoryText() {
-    if(storyContext?.kind==='scene-review'||storyContext?.kind==='catalog-review'){returnToRoom();return;}
+    if(storyContext?.kind==='scene-review'){
+      const list=storyContext.reviewPlaylist||[];
+      const nextIndex=(storyContext.reviewIndex??0)+1;
+      if(list[nextIndex]){
+        const questId=storyContext.questId;
+        closeDialogue();
+        openDialogue(false,{kind:'scene-review',questId,entryId:list[nextIndex],
+          reviewPlaylist:list,reviewIndex:nextIndex});
+        return;
+      }
+      returnToRoom();return;
+    }
+    if(storyContext?.kind==='catalog-review'){returnToRoom();return;}
     if(storyContext?.kind==='scene-flow'){
       const actions=sceneEndActions(chapter,sceneQuest,currentSceneProgress(),storyContext).filter(a=>!/稍后/.test(a.label||''));
       const required=actions.filter(a=>['complete','complete-and-level','complete-and-submit'].includes(a.action));
@@ -1603,6 +1694,14 @@ function openBagPanel() {
 
   function openDialogue(legacy = false, context = null) {
     storyContext = context;
+    if (context?.kind === 'scene-review' && context.questId &&
+        !Array.isArray(context.reviewPlaylist)) {
+      const quest = [chapter?.quests?.main, ...(chapter?.quests?.side || [])]
+        .find(item => item?.id === context.questId);
+      const playlist = quest ? sceneReviewPlaylist(quest) : [];
+      const index = Math.max(0, playlist.indexOf(context.entryId));
+      storyContext = {...context, reviewPlaylist: playlist, reviewIndex: index};
+    }
     const paragraphId = legacy ? null : context?.entryId || activeActor?.dialogueId ||
       (actors.length === 1 ? location.dialogueId : null);
     autoButton=skipButton=null;
@@ -1638,7 +1737,7 @@ function openBagPanel() {
     const portrait = node('div', undefined, layout);
     portrait.className = 'npc-dialogue-portrait';
     portrait.setAttribute('aria-label', '预留角色立绘区域');
-    const actorArt = npcArtForLocation(location.id, activeActor || {name:location.npc});
+    const actorArt = npcArtForLocation(location.id, activeActor || {name:location.npc}, characters);
     if(actorArt) {
       const image=node('img',undefined,portrait);
       image.className='npc-dialogue-portrait-image';
@@ -1649,7 +1748,7 @@ function openBagPanel() {
       window.NPCDialogueDisplay?.setSpeaker({name:activeActor?.name || location.npc,portrait:image.src,hidePortrait:false});
     } else {
       dialogue.removeAttribute('data-npc-art');
-      window.NPCDialogueDisplay?.setSpeaker(dialogueArtForSpeaker(location.id, activeActor || {name:location.npc}));
+      window.NPCDialogueDisplay?.setSpeaker(dialogueArtForSpeaker(location.id, activeActor || {name:location.npc}, characters));
     }
     const speaker = node('span', activeActor?.name || chapter.npc, layout);
     speaker.className = 'npc-dialogue-speaker';
@@ -2014,6 +2113,19 @@ function openBagPanel() {
   // createRoom's public return type or introducing a new UI dependency.
   dispose.refreshTaskView = () => {
     if (running) { renderTaskPanel(); refreshTaskbar(); }
+  };
+  // 地图任务书与房间内跨地点重温的落点：进入房间后由 app.js 调用，
+  // 把玩家刚才点的「重温对白 / 重温本场」接着打开，
+  // 行为与直接在本房间里点这两个入口相同。
+  dispose.openQuestReview = (questId, mode) => {
+    if (!running) return;
+    if (mode === 'dialogue') {
+      const targets = chapter.questTargets?.[questId];
+      const entryId = targets?.scene?.reviewEntryId || targets?.review?.id;
+      if (entryId) openDialogue(false, {kind:'scene-review', questId, entryId});
+      return;
+    }
+    openSpotReviewInTaskBook(questId);
   };
   return dispose;
 }

@@ -16,7 +16,7 @@
   --font-dialogue: var(--room-font);
   --font-heading: var(--room-font);
   --font-body: var(--room-font);
-  --room-dialogue-type-size: clamp(14.4px,1.128vw,18.6px);
+  --room-dialogue-type-size: clamp(16px, 1.2vw, 19px);
   box-sizing: border-box;
   width: 100%; max-width: none; height: 100vh; height: 100dvh;
   min-height: 0; margin: 0; padding: 0; gap: 0;
@@ -149,7 +149,7 @@
   transition:none; overflow:visible;
 }
 #app.page--room .room-actor--npc {pointer-events:auto;cursor:pointer;}
-#app.page--room .room-actor--npc:hover .room-actor-nameplate {filter:brightness(1.15);}
+#app.page--room .room-actor--npc:hover .room-actor-nametag {filter:brightness(1.15);}
 #app.page--room .room-actor-shadow {
   position:absolute; left:6%; right:6%; bottom:-3%; height:9%; border-radius:50%;
   background:rgba(29,22,16,.28); filter:blur(4px); pointer-events:none;
@@ -174,18 +174,29 @@
 }
 #app.page--room .room-actor--npc .room-actor-body::before {background:#372823;}
 #app.page--room .room-actor--npc .room-actor-body::after {background:#a34e2d; opacity:.9;}
-#app.page--room .room-actor-nameplate {
-  position:absolute; z-index:4; left:50%; bottom:102%;
-  width:calc(44px * var(--room-actor-scale,1));
-  height:calc(85px * var(--room-actor-scale,1));
-  transform:translateX(-50%); pointer-events:none;
-}
-#app.page--room .room-actor-nameplate-art {display:block;width:100%;height:100%;object-fit:fill;}
-#app.page--room .room-actor-nameplate-letters {
-  position:absolute; inset:13% 14% 14%; display:flex; justify-content:center; align-items:center;
-  color:#efb86b; writing-mode:vertical-rl; text-orientation:upright;
-  white-space:nowrap; font:600 calc(17px * var(--room-actor-scale,1))/1.1 var(--room-seal-font);
-  letter-spacing:.12em;
+/* 人名标签：贴在人物头部右侧的竖牌，底图、字色、字体都与对话框里的人名牌一致。 */
+#app.page--room .room-actor-nametag {
+  position:absolute; z-index:4; left:100%;
+  /* 牌面竖直中心对准人物头顶：一半在头顶上方，一半在下方。
+     62px 是牌高 124px 的一半；后面的 max() 仍是按立绘高度的抬升。 */
+  top:calc((2px - 62px - max(0px, var(--actor-art-height, 159px) - 159px)) * var(--room-actor-scale,1));
+  /* 固定尺寸：宽高按素材原图比例（399:990），素材不拉伸。
+     牌高 124px：上方约 30% 是尖顶花纹，名字排在花纹下方的素面里，
+     四个字（15px 字号）可以完整显示。 */
+  height:calc(124px * var(--room-actor-scale,1));
+  aspect-ratio:399/990;
+  display:flex; justify-content:center; align-items:center;
+  /* 上内边距把名字推到花纹下方，下内边距避开底部小菱纹。 */
+  padding:calc(20px * var(--room-actor-scale,1))
+          calc(5px * var(--room-actor-scale,1))
+          calc(12px * var(--room-actor-scale,1));
+  color:#eab66d; writing-mode:vertical-rl; text-orientation:upright;
+  white-space:nowrap;
+  /* 字号基准对应四字名；名字更短时由 room-world.js 给 --nametag-font-zoom
+     逐级放大字号，牌面本身不变。 */
+  font:600 calc(15px * var(--room-actor-scale,1) * var(--nametag-font-zoom,1))/1.15 var(--room-seal-font);
+  letter-spacing:.11em; pointer-events:none;
+  background:url('/assets/room/npc-nameplate.png') center / 100% 100% no-repeat;
 }
 #app.page--room .room-status,#app.page--room .room-scene-title,#app.page--room .room-instructions {
   position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
@@ -367,9 +378,9 @@
 #app.page--room .npc-dialogue-speaker {
   position:absolute;z-index:3;left:19.6%;top:-4.3%;
   display:flex;justify-content:center;align-items:center;
-  width:6.7%;min-width:0;height:80%;padding:13px 12px;margin:0;
-  color:#eab66d;font:600 clamp(17px,1.35vw,23px)/1.15 var(--room-seal-font);
-  writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.11em;
+  width:auto;height:80%;aspect-ratio:399/990;padding:13px 12px;margin:0;
+  color:#eab66d;font:1000 clamp(17px,2.0vw,22px)/1.1 var(--room-seal-font);
+  writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.08em;
   background:url('/assets/room/npc-nameplate.png') center / 100% 100% no-repeat;
   border:0;box-shadow:none;text-align:center;white-space:nowrap;
   /* Scale the whole decorated nameplate as one layer; preserve its top-left
@@ -618,7 +629,7 @@
     left:2%;bottom:calc(110px + env(safe-area-inset-bottom, 0px));width:96%;height:clamp(173px,27vh,216px);
   }
   #app.page--room .npc-dialogue-speaker {
-    left:19%;top:-4%;width:9%;height:76%;padding:9px 3px;font-size:clamp(12px,3.1vw,17px);
+    left:19%;top:-4%;height:76%;padding:9px 3px;font-size:clamp(15px,3.9vw,21px);font-weight:700;
   }
   #app.page--room .npc-dialogue-body {left:30%;right:4%;top:12%;bottom:11%;gap:4px;}
   #app.page--room .room-dialogue .npc-dialogue-line,#app.page--room .room-dialogue p.npc-dialogue-line:first-child {
@@ -866,7 +877,7 @@
   overflow-wrap:anywhere;
 }
 #app:is(.page--room,.page--map) .room-quest-objective.is-done .room-quest-objective-text {
-  color:#596b4c;
+  color:#9a8271;text-decoration:line-through;text-decoration-thickness:2px;
 }
 #app:is(.page--room,.page--map) .room-quest-current {
   flex:0 0 auto;width:20px;height:27px;object-fit:contain;
@@ -1140,7 +1151,6 @@
 }
 #app.page--room .room-actor-body::before,
 #app.page--room .room-actor-body::after {content:none;display:none;}
-#app.page--room .room-actor-nameplate {display:none;}
 /* Inventory overlay: decorative book is the outside frame; its inset
    parchment is an independent panel. The inner panel and tabs are shifted
    upward together (top -2%, bottom +2%), leaving the lower book ornament
@@ -1590,7 +1600,7 @@
 #app.page--room .room-dialogue.room-dialogue--story p.npc-dialogue-line:first-child {
   flex: 1 1 auto; max-height: none; min-height: 0;
   font-family: system-ui, "Microsoft YaHei", "PingFang SC", sans-serif;
-  font-size: clamp(16px, 1.2vw, 20px); line-height: 1.7;
+  font-size: clamp(16px, 1.8vw, 20px); line-height: 1.7;
   letter-spacing: .025em; overflow-y: auto;
 }
 #app.page--room .room-dialogue--story .npc-dialogue-speaker {
@@ -1636,10 +1646,6 @@
 
 /* Multiple NPCs have separate, accessible click targets and identifying labels.
    The existing lone NPC retains the V8 appearance and hidden label. */
-#app.page--room .room-world--multi .room-actor-nameplate {display:block;}
-#app.page--room .room-world--multi .room-actor--selected .room-actor-nameplate-letters {
-  color:#ffe0ac; text-shadow:0 0 6px rgba(48,35,23,.72);
-}
 #app.page--room .room-world--multi .room-actor--selected .room-actor-body {
   outline:1px solid rgba(232,193,132,.6);outline-offset:3px;
 }
@@ -1681,4 +1687,51 @@
 #app.page--room .room-dialogue.room-dialogue--story .npc-dialogue-options.npc-dialogue-options--ready {flex-flow:row nowrap;gap:4px 6px;}
 @media(max-width:560px){
   #app.page--room .room-dialogue.room-dialogue--story .npc-dialogue-options>.npc-dialogue-option {font-size:14px;min-width:0;padding:4px 3px;}
+}
+
+/* 顶栏文字入口：成就、排行、行囊、商店，铜钱左侧，竖线分隔。 */
+#app:is(.page--room,.page--map) .room-topbar .topbar-entries {
+  display:flex;align-items:center;flex:none;margin:0;padding:0;
+}
+#app:is(.page--room,.page--map) .room-topbar .topbar-entry {
+  position:relative;padding:3px 12px;
+  font-size:var(--ui-navigation-font);letter-spacing:.03em;
+}
+#app:is(.page--room,.page--map) .room-topbar .topbar-entries > .topbar-entry + .topbar-entry {
+  border-left:1px solid rgba(234,220,190,.35);
+}
+
+/* 直接交互（非剧情）对话框与剧情对话框统一位置与尺寸：
+   同 --story 的面板宽高、固定定位与居中方式，其余样式不变。 */
+#app.page--room .room-dialogue.room-dialogue--open:not(.room-dialogue--story),
+#app.page--room .room-dialogue.room-dialogue--open:not(.room-dialogue--story):not(:empty) {
+  --npc-panel-width: min(76vw, 1040px);
+  --npc-panel-height: clamp(220px, 27vh, 285px);
+  position: fixed;
+  left: max(calc(var(--npc-panel-width) / 2 + 12px), 40%);
+  right: auto;
+  transform: translateX(-50%);
+}
+@media (max-width: 950px) {
+  #app.page--room .room-dialogue.room-dialogue--open:not(.room-dialogue--story),
+  #app.page--room .room-dialogue.room-dialogue--open:not(.room-dialogue--story):not(:empty) {
+    --npc-panel-width: min(96vw, 800px);
+    --npc-panel-height: clamp(230px, 32vh, 290px);
+    left: 50%;
+  }
+}
+@media (max-width: 560px) {
+  #app.page--room .room-dialogue.room-dialogue--open:not(.room-dialogue--story),
+  #app.page--room .room-dialogue.room-dialogue--open:not(.room-dialogue--story):not(:empty) {
+    --npc-panel-width: 98vw;
+    --npc-panel-height: clamp(275px, 41vh, 340px);
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  #app.page--room .room-dialogue.room-dialogue--open:not(.room-dialogue--story),
+  #app.page--room .room-dialogue.room-dialogue--open:not(.room-dialogue--story):not(:empty) {
+    --npc-panel-width: min(94vw, 1040px);
+    --npc-panel-height: 220px;
+    --npc-panel-bottom: 8px;
+  }
 }

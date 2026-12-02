@@ -19,7 +19,7 @@ import { WORLD_MAP_SITES, WORLD_MAP_INITIAL_FOCUS,
 import { mountNavigationPath } from "./navigation-path.js?v=chapter-ui-5";
 import { normalizeQuestCollection, changeQuestStatus,
          questPrerequisitesSatisfied } from "./task-model.js";
-import {sceneConfig,sceneHint} from './quest-scene.js';
+import {sceneConfig,sceneHint,sceneReviewTarget,activeSceneStep} from './quest-scene.js';
 import {visibleTaskEntries, selectVisibleTaskKey} from './story-task-presentation.js';
 import {questBookPlainTitle,questBookDisplayTitle,questBookDescription,questBookCurrentKey,renderQuestBookGroups} from './quest-book-display.js?v=chapter-ui-7';
 import {syncFlowOfficialPass} from './quest-flow.js';
@@ -36,8 +36,23 @@ const storyFeel = mountStoryFeel(root);
 // Shared UI requests keep the existing app router and callbacks.
 window.addEventListener("zshxj:ui-home-request", () => showHome());
 window.addEventListener("zshxj:ui-settings-request", () => showSettings());
+// 关卡页顶栏的成绩与排行榜：打开对应页面，返回时重新进入当前关卡。
+window.addEventListener("zshxj:circuit:scores-request", (event) => {
+  if (!currentLevelRoute) return;
+  event.preventDefault();
+  const { chapterId, levelId } = currentLevelRoute;
+  pendingScoresReturnTo = () => showLevel(chapterId, levelId);
+  showMyScores();
+});
+window.addEventListener("zshxj:circuit:leaderboard-request", (event) => {
+  if (!currentLevelRoute) return;
+  event.preventDefault();
+  const { chapterId, levelId } = currentLevelRoute;
+  showLeaderboard(() => showLevel(chapterId, levelId));
+});
 
 let me = null;
+let currentLevelRoute = null;
 let chapters = [];
 let characters = {};
 let roomDispose = null;
@@ -397,20 +412,63 @@ function showHome() {
   button("退出登录", root, logout);
 }
 /**
- * 成绩与排行共用独立顶栏：标题仅一处，左上并列“返回 / 菜单”。
- * 返回使用来源界面的回调；菜单总是返回主界面。
+ * 成绩与排行共用独立顶栏：标题仅一处，左上只有一个窄底板返回按钮，
+ * 整张按钮图为专用返回键素材（窄底板加箭头）。点击回到打开本页之前的位置（来源回调）。
+ */
+/**
+ * 成绩与排行共用顶栏：与房间、地图相同的标准顶栏——左侧品牌，
+ * 功能入口（成就、成绩、排行榜、行囊、商店）在铜钱左侧、竖线分隔，
+ * 右端为返回（回到来源页）与设置。顶栏下方是居中标题。
  */
 function renderResultsHeader(label, returnTo = showHome) {
+  const topbar = el("header", undefined, root);
+  topbar.className = "results-standard-topbar";
+  const brand = button("铸算·华夏纪", topbar, showHome);
+  brand.className = "results-brand room-brand";
+  const entries = el("nav", undefined, topbar);
+  entries.className = "topbar-entries";
+  entries.setAttribute("aria-label", "功能入口");
+  const currentName = label === "排行" ? "排行榜" : label;
+  const reopenSelf = label === "成绩"
+    ? () => { pendingScoresReturnTo = returnTo; showMyScores(); }
+    : () => showLeaderboard(returnTo);
+  const entryDefs = [
+    ["成就", () => showPlaceholder("成就", reopenSelf)],
+    ["排行榜", () => showLeaderboard(returnTo)],
+    ["行囊", () => showPlaceholder("行囊", reopenSelf)],
+    ["商店", () => showPlaceholder("商店（敬请期待）", reopenSelf)],
+  ];
+  for (const [name, go] of entryDefs) {
+    if (name === currentName) {
+      const current = el("span", name, entries);
+      current.className = "topbar-entry topbar-entry--current";
+      current.setAttribute("aria-current", "page");
+    } else {
+      button(name, entries, go).className = "topbar-entry";
+    }
+  }
+  const wallet = el("strong", undefined, topbar);
+  wallet.className = "results-wallet";
+  const coin = el("img", undefined, wallet);
+  coin.className = "results-wallet-coin";
+  coin.src = "/assets/room/bronze-coin.png";
+  coin.alt = "";
+  coin.setAttribute("aria-hidden", "true");
+  el("span", "铜钱", wallet).className = "room-wallet-sr";
+  el("span", String(gameProfile.balance || 0), wallet);
+  button("返回", topbar, returnTo).className = "results-top-action";
+  button("设置", topbar, showSettings).className = "results-top-action";
   const header = el("header", undefined, root);
   header.className = "results-header";
   const nav = el("nav", undefined, header);
   nav.className = "results-header-actions";
   nav.setAttribute("aria-label", "页面导航");
-  button("返回", nav, returnTo).className = "results-header-button";
-  button("菜单", nav, showHome).className = "results-header-button";
+  const backButton = button("", nav, returnTo);
+  backButton.className = "results-header-button results-header-back";
+  backButton.setAttribute("aria-label", "返回");
   el("h1", label, header).className = "results-page-title";
 }
-/** 排行榜业务未接入：只保留真实的列标题与未开放说明。 */
+
 function showLeaderboard(returnTo = showHome) {
   page("", "leaderboard");
   renderResultsHeader("排行", returnTo);
@@ -439,9 +497,9 @@ function showLeaderboard(returnTo = showHome) {
   el("h2", "静候揭榜", empty).className = "leaderboard-empty-title";
   el("p", "排行榜功能尚未开放。", empty).className = "leaderboard-empty-copy";
 }
-function showPlaceholder(title) {
+function showPlaceholder(title, returnTo = showHome) {
   if (title === "排行榜") return showLeaderboard();
-  page(title, "placeholder"); el("p", "待开发", root); button("返回主界面", root, showHome);
+  page(title, "placeholder"); el("p", "待开发", root); button("返回", root, returnTo);
 }
 function showSettings() {
   page("设置", "settings");
@@ -468,7 +526,7 @@ const MAP_LANDMARKS = Object.freeze({
 /** Map pages are true replacement scenes: never render the former header,
  * framed map card, explanatory text or footer from previous prototypes. */
 function mountMapScene({type, source, width, height, marker, markers, back, backLabel,
-  focus, contentBounds = null, regionName = null, temporarySample = null, chapterId = 'ch1'}) {
+  focus, contentBounds = null, regionName = null, temporarySample = null, chapterId = 'ch1', reopen = null}) {
   const label = type === 'world' ? '大地图' : regionName ? `${regionName}小地图` : '小地图';
   page(label, `map map--${type}`);
   // A map has the same semantic header and controls as a room, rather than
@@ -483,6 +541,13 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
       enter: {el: () => document.querySelector('.map-camera-scene')},
     });
   }, {chapterLabel:regionName?.replace(/（.*）$/, '') || '小地图'});
+  const mapEntries = el('nav', undefined, topbar);
+  mapEntries.className = 'topbar-entries';
+  mapEntries.setAttribute('aria-label', '功能入口');
+  button('成就', mapEntries, () => showPlaceholder('成就', reopen || showHome)).className = 'topbar-entry';
+  button('排行', mapEntries, () => showLeaderboard(reopen || showHome)).className = 'topbar-entry';
+  button('行囊', mapEntries, () => showPlaceholder('行囊', reopen || showHome)).className = 'topbar-entry';
+  button('商店', mapEntries, () => showPlaceholder('商店（敬请期待）', reopen || showHome)).className = 'topbar-entry';
   const wallet = el('strong', undefined, topbar);
   wallet.className = 'room-wallet';
   const coin = el('img', undefined, wallet);
@@ -616,7 +681,7 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
       const active=progress?.status==='current';const done=progress?.status==='done';
       const row=el('div',undefined,objectives);
       row.className='room-quest-objective'+(active?' is-current':'')+(done?' is-done':'');
-      el('span',(done?'✓ ':active?'当前 · ':'')+step.title,row).className='room-quest-objective-text';
+      el('span',(active?'当前 · ':'')+step.title,row).className='room-quest-objective-text';
       if(active)mapBookImage(row,'current-step-marker.png','room-quest-current');
     }
     const footer=el('div',undefined,right);footer.className='room-quest-footer';
@@ -626,17 +691,39 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
       questPrerequisitesSatisfied(hudChapter,hudState,current.quest)&&
       (!location.entryPrerequisites?.length||questPrerequisitesSatisfied(
         hudChapter,hudState,{id:'map-task-destination',prerequisites:location.entryPrerequisites})));
-    const note=el('span',!location?'请先在地图中选择任务地点':
-      !accessible?'尚未完成前置任务':'',footer);
-    note.className='room-quest-go-note';note.hidden=accessible;
-    const go=button('前往',footer,async()=>{
+    // 与房间任务书同一套口径：底部状态只取决于任务本身，
+    // 在地图上看到的与进房间看到的一致。重温入口在地图上点了，
+    // 会先进入任务所在房间，再由房间接着打开。
+    const qStatus=current?.progress?.status||'not-accepted';
+    const homeDest=(current&&locationId&&hudChapter)?resolveQuestDestination({
+      entry:current,chapter:hudChapter,state:hudState,locationId,
+      canGoToLevel:true,
+      reviewTarget:sceneReviewTarget(hudChapter,current.quest,locationId)}):null;
+    const recallMap=['completed','submitted'].includes(qStatus)&&
+      homeDest?.target?.type==='dialogue'&&/回看|重温|回顾/.test(homeDest.target.title||'');
+    const replayMap=Boolean(current&&locationId&&hudChapter&&
+      sceneConfig(hudChapter,current.quest,locationId)&&
+      qStatus==='submitted'&&!activeSceneStep(current.quest,current.progress)&&
+      reviewScenesAtSpot(hudChapter,hudState,locationId).some(item=>item.questId===current.quest.id));
+    const travelWith=(mode)=>async()=>{
       if(!accessible||!location)return;
+      pendingRoomReview=mode?{chapterId:hudChapter.id,locationId,
+        questId:current.quest.id,mode}:null;
       closeMapTaskPanel();
       await cloudDescend(()=>showRoom(hudChapter.id,location.id),{
         exit:{el:()=>document.querySelector('.map-camera-scene'),to:1.20},
         enter:{el:()=>document.querySelector('.room-stage')},
       });
-    });
+    };
+    let note;
+    if(recallMap){
+      note=button('重温对白',footer,travelWith('dialogue'));
+    }else{
+      note=el('span',!location?'请先在地图中选择任务地点':
+        !accessible?'请先完成前置任务':(location?.name||''),footer);
+    }
+    note.className='room-quest-go-note';note.hidden=false;
+    const go=button(replayMap?'重温本场':'前往',footer,travelWith(replayMap?'list':null));
     go.className='room-quest-go';go.disabled=!accessible;
   }
   function openMapTaskPanel(){
@@ -765,7 +852,7 @@ function showMap() {
     contentBounds: WORLD_MAP_DRAG_BOUNDS,
     markers: worldMarkers,
     focus: WORLD_MAP_INITIAL_FOCUS,
-    back: showHome, backLabel: '返回主界面',
+    back: showHome, backLabel: '返回主界面', reopen: () => showMap(),
   });
 }
 function chapterState(chapterId) { return saved.get(chapterId)?.state || defaultState(chapterId); }
@@ -790,6 +877,11 @@ function showChapterMap(chapterId, regionId = 'mengjin') {
     openingSpot = true;
     const session = getAuthSnapshot();
     const mapView = viewGeneration;
+    // Hide the terrain name sign before the transition starts: it lives in
+    // its own layer outside the fading camera scene, so without this it
+    // stays fully visible over the incoming room until the page swap.
+    const terrainSign = document.querySelector('.map-terrain__name');
+    if (terrainSign) { terrainSign.classList.remove('is-visible'); terrainSign.hidden = true; }
     try {
       await cloudDescend(async () => {
         await progressQueue.whenIdle(chapterId, session);
@@ -877,7 +969,7 @@ function showChapterMap(chapterId, regionId = 'mengjin') {
     back: () => cloudDescend(showMap, {
       enter: {el: () => document.querySelector('.map-camera-scene')},
     }),
-    backLabel:'返回大地图', temporarySample:null,
+    backLabel:'返回大地图', temporarySample:null, reopen: () => showChapterMap(chapterId, regionId),
   });
 
 }
@@ -959,6 +1051,31 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       enter: {el: () => document.querySelector('.map-camera-scene')},
     });
   }
+  // 房间内从任务书直接前往另一地点的房间：与退出房间相同的存档口径，
+  // 云雾转场后直接进入目标房间，不经过地图（与地图上点「前往」一致）。
+  async function travelRoomTo(targetLocationId, reviewIntent = null) {
+    if (!stillOnView(roomView, roomSession)) return;
+    state.flags ??= {};
+    state.flags.completedLocations ??= [];
+    if (location.roomType !== 'story-preview' &&
+        state.tasks?.main?.status === "submitted" &&
+        !state.flags.completedLocations.includes(location.id)) {
+      state.flags.completedLocations.push(location.id);
+    }
+    captureRoomLocationPosition(state, location.id);
+    await cloudDescend(async () => {
+      await saveChapter(chapterId, state, "exit_room", roomSession);
+      if (!stillOnView(roomView, roomSession)) return;
+      await loadGame();
+      if (!stillOnView(roomView, roomSession)) return;
+      pendingRoomReview = reviewIntent
+        ? {chapterId, locationId: targetLocationId, ...reviewIntent} : null;
+      showRoom(chapterId, targetLocationId);
+    }, {
+      exit: {el: () => document.querySelector('.room-stage'), to: 1.20},
+      enter: {el: () => document.querySelector('.room-stage')},
+    });
+  }
   const host = page(`${chapter.spaceTitle || chapter.title} · ${location.name}`, "room");
   const roomView = viewGeneration;
   roomDispose = createRoom({
@@ -990,8 +1107,8 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
     },
     onHome: showHome,
     onSettings: showSettings,
-    onAchievements: () => showPlaceholder("成就"),
-    onShop: () => showPlaceholder("商店（敬请期待）"),
+    onAchievements: () => showPlaceholder("成就", () => showRoom(chapterId, location.id)),
+    onShop: () => showPlaceholder("商店（敬请期待）", () => showRoom(chapterId, location.id)),
     onLeaderboard: async () => {
       // The room already saved checkpoint room_open_ranking behind its quest
       // transaction barrier. A second unsynchronized whole-chapter PUT here
@@ -1131,8 +1248,17 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
     },
     onExit: () => exitRoomTo('chapter'),
     onWorldMap: () => exitRoomTo('world'),
+    onTravelToLocation: (targetLocationId, reviewIntent) => travelRoomTo(targetLocationId, reviewIntent),
     onError: showError,
   });
+  // 从地图或别的房间带着重温意图进来时，进房后接着打开，
+  // 与直接在本房间点「重温对白 / 重温本场」一致。
+  if (pendingRoomReview && pendingRoomReview.chapterId === chapterId &&
+      pendingRoomReview.locationId === location.id) {
+    const intent = pendingRoomReview;
+    pendingRoomReview = null;
+    roomDispose?.openQuestReview?.(intent.questId, intent.mode);
+  }
   if (!saved.has(chapterId)) {
     try {
       captureRoomLocationPosition(state, location.id);
@@ -1240,6 +1366,7 @@ async function showLevel(chapterId, selectedLevelId) {
     `${selectedLevel?.lineage || "正式关卡"} · ${selectedLevel?.title || spec.title}`,
     "level circuit-level-page"
   );
+  currentLevelRoute = { chapterId, levelId: selectedLevelId };
   const levelView = viewGeneration;
   const levelState = copy(saved.get(chapterId)?.state || defaultState(chapterId));
   const returnContext = readQuestReturnContext(levelState.questReturn, {
@@ -1378,6 +1505,8 @@ function formatCompletionDuration(record) {
 async function showMyScores() {
   const session = getAuthSnapshot();
   const navigation = beginNavigation();
+  const returnTo = pendingScoresReturnTo || showHome;
+  pendingScoresReturnTo = null;
   // One request, one render. Date remains available as a cell tooltip.
   let reply;
   try {
@@ -1389,7 +1518,7 @@ async function showMyScores() {
   if (!stillNavigating(navigation, session)) return;
   const records = Array.isArray(reply.results) ? reply.results : [];
   page("", "scores");
-  renderResultsHeader("成绩");
+  renderResultsHeader("成绩", returnTo);
   // 成绩直接显示在凤鸟背景上，不再创建装饰底板或纸质容器。
   // 保留真实接口、表格字段与独立滚动；仅在需要时横向滚动表格。
   const content = el("main", undefined, root);
@@ -1413,6 +1542,13 @@ async function showMyScores() {
       ]), { scoreDates: records.map((record) => record.completedDate || record.completedAt || null) });
   }
 }
+// 顶栏跳转到成绩页时，来源页的返回目标先暂存于此（showMyScores 保持零参签名）。
+// 声明紧挨 showMyScores 之后：仓库的导航生命周期测试按函数区间截取源码运行，
+// 声明放远了它截不到，会误报未定义。
+let pendingScoresReturnTo = null;
+// 从地图任务书或别的房间点「重温对白 / 重温本场」时，先记下意图，
+// 进入任务所在房间后由 showRoom 交给房间接着打开。
+let pendingRoomReview = null;
 async function boot() {
   // Visiting the site always starts with the scenic entry screen.
   // Existing sessions are verified before the entry button can lead to Home.

@@ -310,7 +310,15 @@
       const event = safeDispatch(root, 'zshxj:circuit:settings-request', { title: levelName });
       if (!event.defaultPrevented) showSettingsPlaceholder(root);
     });
-    navigation.append(back, settings);
+    const scores = button('ce-v2-nav-scores', '成绩', '成绩');
+    scores.addEventListener('click', () => {
+      safeDispatch(root, 'zshxj:circuit:scores-request', { title: levelName });
+    });
+    const leaderboard = button('ce-v2-nav-leaderboard', '排行榜', '排行榜');
+    leaderboard.addEventListener('click', () => {
+      safeDispatch(root, 'zshxj:circuit:leaderboard-request', { title: levelName });
+    });
+    navigation.append(scores, leaderboard, back, settings);
     heading.append(titleTrigger, navigation);
 
     // ----- Horizontal palette: original component cards and original listeners -----

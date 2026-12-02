@@ -80,7 +80,7 @@ function grouped(tasks,optional) {
     const title=questBookPlainTitle(entry.quest);
     const displayTitle=isEnding?`结局·${title}`:`其${numeral(number)}·${title}`;
     entries.push({...entry,isEnding,
-      displayTitle:optional?`${displayTitle}（可选）`:displayTitle});
+      displayTitle:optional?`${displayTitle}`:displayTitle});
   }
   return [...branches].sort((a,b)=>
     (EARTHLY_BRANCHES.indexOf(a[0])<0?999:EARTHLY_BRANCHES.indexOf(a[0]))-

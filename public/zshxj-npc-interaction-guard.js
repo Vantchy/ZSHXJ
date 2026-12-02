@@ -117,7 +117,7 @@ function actorInfo(root, id) {
     selectedNPC(root);
   if (!actor) return null;
   const actorId = actor.getAttribute("data-npc-id") || id;
-  const label = actor.querySelector(".room-actor-nameplate-letters")?.textContent?.trim();
+  const label = actor.querySelector(".room-actor-nametag")?.textContent?.trim();
   const name = label || actor.title?.replace(/^与/, "").replace(/交谈$/, "") || "人物";
   return {id:actorId, name, actor};
 }
