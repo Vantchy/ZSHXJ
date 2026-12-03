@@ -206,6 +206,7 @@
 /* The ink wash belongs to its own pseudo-layer, NOT to a masked HUD container.
    Therefore words and ornaments remain fully opaque even where the wash fades.
    The wash height is naturally governed by every visible quest row. */
+#app.page--room .room-taskbar[hidden] {display:none;}
 #app.page--room .room-taskbar {
   position:absolute;z-index:20;top:clamp(14px,3.8vh,36px);left:clamp(12px,2.2vw,36px);
   width:clamp(240px,24.2vw,392px);max-width:calc(100% - 24px);
@@ -1699,6 +1700,76 @@
 }
 #app:is(.page--room,.page--map) .room-topbar .topbar-entries > .topbar-entry + .topbar-entry {
   border-left:1px solid rgba(234,220,190,.35);
+}
+
+/* 回顾与播放控件共用正文底部行，按文字基线对齐。 */
+#app.page--room .room-dialogue .npc-dialogue-controls-row {
+  display:flex;align-items:baseline;gap:12px;flex:0 0 auto;
+  width:100%;min-width:0;max-height:48%;
+}
+#app.page--room .room-dialogue .npc-dialogue-recall-button {
+  position:relative;flex:0 0 auto;z-index:30;
+  display:flex;align-items:center;justify-content:center;
+  width:auto;min-width:88px;min-height:36px;margin:0;padding:6px 12px;
+  border:0;border-radius:0;background:none;box-shadow:none;text-shadow:none;
+  color:#503820;font:700 clamp(16px,1.2vw,19px)/1.35 var(--room-font);
+  letter-spacing:.025em!important;cursor:pointer;
+}
+#app.page--room .npc-dialogue-recall-button:hover {
+  color:var(--cinnabar);background:none;
+}
+#app.page--room .npc-dialogue-recall-button:focus-visible {
+  color:var(--cinnabar);outline:none;
+  text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;
+}
+#app.page--room .room-dialogue.room-dialogue--open.room-dialogue--recalling {
+  position:fixed!important;left:50%!important;right:auto!important;
+  top:50%!important;bottom:auto!important;transform:none!important;translate:-50% -50%;
+  width:min(1240px,94vw)!important;height:auto!important;aspect-ratio:1774/887;
+  max-height:94vh;max-width:none!important;z-index:200!important;
+  background:url('/assets/room/bag-board-landscape.webp') center/100% 100% no-repeat!important;
+  border:0!important;border-radius:0;padding:0!important;
+  filter:drop-shadow(0 12px 24px rgba(0,0,0,.28));
+}
+#app.page--room .npc-dialogue-recall-panel {
+  position:absolute;inset:0;box-sizing:border-box;
+  display:flex;flex-direction:column;gap:12px;min-height:0;
+  padding:6.4% 7% 5.4%;
+  color:#35291e;font:17px/1.85 var(--room-font);
+}
+#app.page--room .npc-dialogue-recall-heading {
+  display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:none;
+}
+#app.page--room .npc-dialogue-recall-heading button {
+  width:auto;padding:6px 4px;color:#503820;background:none;box-shadow:none;
+  border:0;font:inherit;cursor:pointer;
+}
+#app.page--room .npc-dialogue-recall-list {
+  flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-behavior:auto;
+  padding:0 8px;scrollbar-gutter:stable;
+}
+#app.page--room .npc-dialogue-recall-entry {
+  display:block;margin:0 0 18px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;
+}
+#app.page--room .npc-dialogue-recall-entry > strong {
+  font-size:19px;font-weight:800;color:#503820;letter-spacing:.02em;
+}
+#app.page--room .npc-dialogue-recall-entry p {
+  margin:2px 0 0;padding:0;border:0;background:none;font:inherit;white-space:pre-wrap;
+}
+#app.page--room .npc-dialogue-recall-list hr {
+  margin:24px 0;border:0;border-top:1px solid #a17c49;
+}
+#app.page--room .npc-dialogue-recall-panel small {flex:none;font-size:13px;}
+
+/* 回顾窗口打开时压暗顶栏以下的房间背景，与任务书的变暗处理一致。 */
+#app.page--room .npc-dialogue-recall-dim {
+  position:fixed;left:0;right:0;top:var(--ui-header-height,58px);bottom:0;
+  background:rgba(15,13,10,.42);z-index:190;pointer-events:none;
+}
+/* 控件行里选项区只占回顾按钮之外的剩余宽度，避免把继续/自动/跳过挤出对话框。 */
+#app.page--room .room-dialogue .npc-dialogue-controls-row .npc-dialogue-options {
+  flex:1 1 auto;width:auto;min-width:0;margin:0;
 }
 
 /* 直接交互（非剧情）对话框与剧情对话框统一位置与尺寸：

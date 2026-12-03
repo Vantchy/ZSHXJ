@@ -389,3 +389,103 @@ export function cloudDescend(swap, options = {}) {
   inFlight=run().finally(()=>{inFlight=null;});
   return inFlight;
 }
+
+const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+function waitForSceneArt(img, signal) {
+  if (!img) return Promise.resolve();
+  return new Promise(resolve => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    if (signal) {
+      if (signal.aborted) return finish();
+      signal.addEventListener("abort", finish, { once: true });
+    }
+    const timer = setTimeout(finish, 2500);
+    const settle = () => { clearTimeout(timer); finish(); };
+    if (img.complete && img.naturalWidth > 0) {
+      (img.decode?.() ?? Promise.resolve()).then(settle, settle);
+    } else {
+      img.addEventListener("load", () => (img.decode?.() ?? Promise.resolve()).then(settle, settle), { once: true });
+      img.addEventListener("error", settle, { once: true });
+    }
+  });
+}
+
+async function worldIntroFrames(duration, signal, paint) {
+  const started = performance.now();
+  let progress = 0;
+  while (progress < 1 && !signal.aborted) {
+    const now = await frame();
+    if (signal.aborted) break;
+    progress = clamp01((now - started) / duration);
+    paint(progress);
+  }
+}
+
+function paintWorldIntro(overlay, anchor, progress) {
+  const screen = overlay.getBoundingClientRect();
+  const pin = anchor.getBoundingClientRect();
+  const x = screen.width * clamp01((pin.left + pin.width / 2 - screen.left) / screen.width);
+  const y = screen.height * clamp01((pin.top + pin.height / 2 - screen.top) / screen.height);
+  const reach = Math.hypot(Math.max(x, screen.width - x), Math.max(y, screen.height - y));
+  const edgeWidth = Math.max(32, reach * .19);
+  const opening = 8 + reach * 1.20 * smoothstep(progress);
+  const light = 6 + reach * 1.23 * smoothstep(clamp01((progress - .075) / .925));
+  const centerShade = .82 * (1 - smoothstep(clamp01(progress / .47)));
+  const outerShade = .91 * (1 - smoothstep(clamp01((progress - .79) / .21)));
+  const center = `${x}px ${y}px`;
+  const openTo = Math.max(0, opening - edgeWidth);
+  const lightTo = Math.max(0, light - edgeWidth);
+  overlay.style.background = `radial-gradient(circle at ${center}, transparent ${openTo}px, #101a17 ${opening}px), ` +
+    `radial-gradient(circle at ${center}, rgb(12 22 19 / ${centerShade}) ${lightTo}px, rgb(12 22 19 / ${outerShade}) ${light}px)`;
+}
+
+/** 主界面进入大地图的揭示转场（重绘地图组版本）：先压暗，再以当前
+ * 所在地点为圆心径向揭开大地图。swap 必须返回大地图的 .map-viewport 元素。 */
+export function revealWorldMap(swap) {
+  if (inFlight) return inFlight;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return Promise.resolve().then(swap);
+  }
+  const run = async () => {
+    const app = document.getElementById('app');
+    const wasInert = app?.inert;
+    const overlay = document.createElement('div');
+    overlay.className = 'world-map-intro';
+    overlay.dataset.phase = 'dim';
+    overlay.setAttribute('aria-hidden', 'true');
+    const controller = new AbortController();
+    const {signal} = controller;
+    const skip = event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      controller.abort();
+    };
+    let viewport;
+    document.body.append(overlay);
+    if (app) app.inert = true;
+    window.addEventListener('keydown', skip, true);
+    try {
+      await worldIntroFrames(190, signal, progress => { overlay.style.opacity = String(smoothstep(progress)); });
+      overlay.style.opacity = '1';
+      viewport = await swap();
+      if (!viewport?.isConnected || signal.aborted) return;
+      const art = viewport.querySelector('.map-camera-image');
+      const anchor = viewport.querySelector('[aria-current="location"] .scene-gate__ink') ?? viewport;
+      await waitForSceneArt(art, signal);
+      overlay.dataset.phase = 'reveal';
+      paintWorldIntro(overlay, anchor, 0);
+      await worldIntroFrames(1450, signal, progress => paintWorldIntro(overlay, anchor, progress));
+    } finally {
+      controller.abort();
+      window.removeEventListener('keydown', skip, true);
+      overlay.remove();
+      if (app) app.inert = wasInert;
+      if (!wasInert && viewport?.isConnected) viewport.focus({preventScroll: true});
+    }
+  };
+  inFlight = run().finally(() => { inFlight = null; });
+  return inFlight;
+}

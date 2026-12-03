@@ -3,6 +3,7 @@
  * independent focusable buttons, not baked into the backdrop or a second map.
  * Older scenes still create one NPC at exactly x=583.
  */
+import {createHaiJumpRig} from './hai-jump-rig.js?v=cast-motion-20261201';
 export const ROOM_WORLD_WIDTH = 1024;
 export const ROOM_NPC_X = 583;
 export const ROOM_OBJECT_X = 960;
@@ -78,7 +79,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
     // 名字越短字号越大，让短名字也撑得起牌面；牌面大小不变，
     // 只有字体缩放。倍数与 room-visual.css 里四字名的基准字号对应。
     const nameLength = [...nameText].length;
-    const fontZoom = nameLength <= 1 ? 1.6 : nameLength === 2 ? 1.6
+    const fontZoom = nameLength <= 1 ? 2.0 : nameLength === 2 ? 1.6
       : nameLength === 3 ? 1.4 : 1.2;
     tag.style.setProperty('--nametag-font-zoom', String(fontZoom));
     tag.textContent = nameText;
@@ -91,12 +92,16 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   const player = element('div', 'room-actor room-actor--player', world);
   player.setAttribute('aria-label', '可移动角色');
   element('span', 'room-actor-shadow', player).setAttribute('aria-hidden', 'true');
-  element('span', 'room-actor-body', player).setAttribute('aria-hidden', 'true');
+  const jumpLayer = element('span', 'room-actor-jump-layer', player);
+  element('span', 'room-actor-body', jumpLayer).setAttribute('aria-hidden', 'true');
   const playerArt = dress(player, playerName);
-  const walkLayer = playerArt ? element('span', 'room-calibrated-walk-layer', player) : null;
-  const sideIdleLayer = playerArt ? element('span', 'room-side-idle-layer', player) : null;
+  const walkLayer = playerArt ? element('span', 'room-calibrated-walk-layer', jumpLayer) : null;
+  const sideIdleLayer = playerArt ? element('span', 'room-side-idle-layer', jumpLayer) : null;
+  const haiJumpLayer = playerArt ? element('span', 'room-hai-jump-layer', jumpLayer) : null;
   walkLayer?.setAttribute('aria-hidden', 'true');
   sideIdleLayer?.setAttribute('aria-hidden', 'true');
+  haiJumpLayer?.setAttribute('aria-hidden', 'true');
+  const haiJumpRig = haiJumpLayer ? createHaiJumpRig(haiJumpLayer, playerArt.role) : null;
   if (playerArt) {
     player.style.setProperty('--actor-calibrated-walk', `url("${CALIBRATED_WALKS[playerArt.role]}")`);
     player.style.setProperty('--actor-calibrated-aspect', playerArt.role === 'hai' ? String(520 / 695) : String(600 / 695));
@@ -104,6 +109,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
     player.style.setProperty('--actor-side-idle', `url("/assets/room/actors/${side}")`);
   }
   let walkBlend = 0;
+  let haiJumpMode = 'standing';
   let haiFacing = 'front', facingVersion = -1;
   let previousPlayerX = getPlayerX();
   let gaitFrame = 0, gaitElapsed = 0;
@@ -166,7 +172,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
       const displacement = playerX - previousPlayerX;
       previousPlayerX = playerX;
       const moving = !inDialogue && Math.abs(displacement) > .0001;
-      const next = moving ? (motion.sprinting ? "run" : "walk") : "idle";
+      const next = motion.jumping ? "jump" : moving ? (motion.sprinting ? "run" : "walk") : "idle";
       if (playerArt) {
         if (motion.facing && motion.facingVersion !== facingVersion) { haiFacing = motion.facing; facingVersion = motion.facingVersion; }
         if (moving) haiFacing = displacement < 0 ? 'left' : 'right';
@@ -175,7 +181,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
       }
       if (moving) player.style.setProperty("--actor-direction", displacement < 0 ? "-1" : "1");
       if (next !== gait) { gaitFrame = 0; gaitElapsed = 0; }
-      if (moving) {
+      if (moving && !motion.jumping) {
         gaitElapsed += Math.max(0, Math.min(delta, .06));
         const duration = motion.sprinting ? .075 : .105;
         if (gaitElapsed >= duration) {
@@ -191,16 +197,34 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
         }
       } else { stride = 0; }
       if (walkLayer) {
-        const duration = moving ? .12 : .16;
+        const walking = moving && !motion.jumping && !inDialogue;
+        const duration = walking ? .12 : .16;
         const step = Math.max(0, Math.min(delta, .06)) / duration;
-        walkBlend = moving ? Math.min(1, walkBlend + step) : Math.max(0, walkBlend - step);
-        if (inDialogue) walkBlend = 0;
+        walkBlend = walking ? Math.min(1, walkBlend + step) : Math.max(0, walkBlend - step);
+        if (motion.jumping || inDialogue) walkBlend = 0;
         player.style.setProperty('--hai-walk-blend', String(walkBlend));
         const sideIdle = !inDialogue && !moving && haiFacing !== 'front';
         player.style.setProperty('--side-idle-opacity', sideIdle ? String(1 - walkBlend) : '0');
+        if (haiJumpLayer) {
+          const jump = motion.jumping && !inDialogue;
+          const p = Math.max(0, Math.min(1, Number(motion.progress) || 0));
+          if (jump && gait !== 'jump') haiJumpMode = motion.jumpMode || (moving ? 'moving' : 'standing');
+          const flight = Number.isFinite(motion.flightProgress) ? motion.flightProgress : p;
+          if (jump) haiJumpRig?.update(flight, haiJumpMode === 'standing' && haiFacing !== 'front' ? 'side-standing' : haiJumpMode);
+          haiJumpLayer.setAttribute('data-jump-mode', haiJumpMode);
+          const crouch = jump && haiJumpMode === 'standing'
+            ? p < .14 ? Math.sin(p / .14 * Math.PI) * .08 : p > .86 ? Math.sin((p - .86) / .14 * Math.PI) * .1 : 0 : 0;
+          haiJumpLayer.style.setProperty('--hai-jump-crouch', String(1 - crouch));
+          haiJumpLayer.style.setProperty('--hai-jump-opacity', jump ? '1' : '0');
+          haiJumpLayer.style.setProperty('--hai-jump-tuck', jump ? String(p < .18 ? p / .18 : p > .82 ? (1 - p) / .18 : 1) : '0');
+          haiJumpLayer.style.setProperty('--hai-jump-tilt', jump && haiJumpMode === 'moving'
+            ? String(p < .2 ? -2 + p * 10 : p > .8 ? 6 - (p - .8) * 20 : 6) + 'deg' : '0deg');
+        }
       }
       gait = next;
       player.setAttribute('data-actor-gait', gait);
+      jumpLayer.style.setProperty('--jump-height', String(motion.height || 0) + 'px');
+      jumpLayer.style.setProperty('--jump-scale', '1 1');
     }
     const factor = 1 - Math.exp(-TRACK_RATE * clamp(delta, 0, .06));
     cameraX += (target - cameraX) * factor;
@@ -228,6 +252,6 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   return {
     update, toWorld, screenX, setActiveNpc,
     metrics: () => ({viewportWidth:w, viewportHeight:h, sceneWidth:sceneW, cameraX, units}),
-    dispose() { observer?.disconnect(); if (!observer) window.removeEventListener('resize', resize); },
+    dispose() { haiJumpRig?.dispose(); observer?.disconnect(); if (!observer) window.removeEventListener('resize', resize); },
   };
 }

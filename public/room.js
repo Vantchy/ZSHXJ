@@ -25,6 +25,8 @@ const TYPEWRITER_DELAY = 30;
 const MOVE_SPEED = 86; // World units per second; calmer than the old 185.
 const RUN_DOUBLE_TAP_MS = 280;
 export function movementSpeed(sprinting) { return MOVE_SPEED * (sprinting ? 2 : 1); }
+const JUMP_DURATION = 620;
+export function jumpArc(progress) { const t = Math.max(0, Math.min(1, progress)); return 4 * 82 * t * (1 - t); }
 const ROOM_ART = '/assets/room/';
 
 
@@ -448,10 +450,11 @@ function openBagPanel() {
   let walletTimer = null;
   const toastTimers = new Set();
   let lastFrame = 0;
-  let sprinting = false, runningFast = false;
+  let sprinting = false, runningFast = false, jumpElapsed = JUMP_DURATION;
+  let jumpMode = 'standing';
   let haiFacing = 'front', facingVersion = 0;
   const lastTapByKey = new Map();
-  function resetMotion() { runningFast = sprinting = false; lastTapByKey.clear(); }
+  function resetMotion() { runningFast = sprinting = false; jumpElapsed = JUMP_DURATION; lastTapByKey.clear(); }
   function movementAllowed() { return !boardOpen && !dialogOpen && taskPanel.hidden && inventoryBar.hidden && !sceneBusy && !actionBusy && !questMutationPending && !questNavigationBusy && !itemInspector.isOpen(); }
   let frameHandle = 0;
   let typingTimer = null;
@@ -475,6 +478,9 @@ function openBagPanel() {
   let storyPlayer = null;
   let dialogueLayout=null,autoButton=null,skipButton=null;
   let currentDialogueEntry=null;
+  let recallPanel=null,recallButton=null,recallPlayback=null,recallReturnFocus=null;
+  let recallTaskbarWasHidden=false;
+  let recallDim=null;
   let legacyAuto=false, legacySpeed=1, legacyAutoTimer=null, legacyMenu=false;
 
   let legacyLines=[],legacyIndex=0;
@@ -1053,7 +1059,7 @@ function openBagPanel() {
       || entries.find(item => questPrerequisitesSatisfied(chapter,state,item.quest))
       || entries[0] || null;
     headingLabel.textContent = current ? '当前任务' : '任务';
-    taskbar.hidden = !current;
+    taskbar.hidden = !current || Boolean(recallPanel);
     taskText.textContent = current ? questBookPlainTitle(current.quest) : '';
     taskHint.textContent = current ? sceneHint(chapter,current.quest,current.progress) : '';
     taskRows.replaceChildren();
@@ -1063,9 +1069,15 @@ function openBagPanel() {
   function draw(delta = .016) {
     if (!running) return;
     if (!movementAllowed()) resetMotion();
+    else jumpElapsed = Math.min(JUMP_DURATION, jumpElapsed + Math.max(0, delta) * 1000);
+    const progress = jumpElapsed / JUMP_DURATION;
+    const standingJump = ['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) && jumpMode === 'standing';
+    const flightProgress = standingJump ? Math.max(0, Math.min(1, (progress - .14) / .72)) : progress;
     scene.update(state.position.x, dialogOpen, delta, activeActor?.x, {
-      sprinting, facingVersion,
+      sprinting, jumping: jumpElapsed < JUMP_DURATION, progress,
+      flightProgress, jumpMode, facingVersion,
       facing: ['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) ? haiFacing : undefined,
+      height: jumpArc(flightProgress),
     });
     const teachingX = currentTeachingStation();
     if (stationButton) {
@@ -1137,8 +1149,135 @@ function openBagPanel() {
     clearTimeout(legacyAutoTimer);legacyAutoTimer=null;
     typingTimer = null;
   }
+  function closeRecall(resume = true) {
+    if (!recallPanel) return;
+    recallPanel.remove();recallPanel=null;
+    recallDim?.remove();recallDim=null;
+    taskbar.hidden=recallTaskbarWasHidden;
+    dialogue.classList.remove('room-dialogue--recalling');
+    if(dialogueLayout){dialogueLayout.hidden=false;dialogueLayout.inert=false;}
+    recallButton?.setAttribute('aria-expanded','false');
+    const saved=recallPlayback;recallPlayback=null;
+    if(resume&&dialogOpen){
+      if(storyPlayer&&saved&&!saved.paused){
+        storyPlayer.resume();
+        storyPlayer.setSpeed(saved.speed);
+        storyPlayer.setAuto(saved.auto);
+      }else if(!storyPlayer){
+        legacyAuto=Boolean(saved?.auto);
+        if(!lineComplete)startTyping();else planLegacyAuto();
+      }
+      recallReturnFocus?.focus?.();
+    }
+    recallReturnFocus=null;
+  }
+  function scriptedRecall() {
+    if(!storyPlayer)return legacyLines.slice(0,legacyIndex+1).map(text=>({
+      name:speakerNode?.textContent||'旁白',text,section:0,current:true,
+    }));
+    const playback=storyPlayer.getState();
+    const history=playback.history.slice(0,playback.historyIndex+1);
+    const paragraphs=new Map((chapter.dialogues||[]).map(p=>[p.id,p]));
+    const roots=[];
+    const add=id=>{if(paragraphs.has(id)&&!roots.includes(id))roots.push(id);};
+    for(const quest of [chapter.quests?.main,...(chapter.quests?.side||[])]){
+      if(!quest||!(quest.locationId===location.id||sceneQuests.some(q=>q.id===quest.id)))continue;
+      for(const id of sceneReviewPlaylist(quest))add(id);
+    }
+    for(const actor of actors)add(actor.dialogueId);
+    if(actors.length===1)add(location.dialogueId);
+    add(currentDialogueEntry);
+    const chain=(root,active=false)=>{
+      const result=[],visited=new Set();let paragraph=paragraphs.get(root);
+      while(paragraph&&!visited.has(paragraph.id)){
+        visited.add(paragraph.id);result.push(paragraph);
+        const options=paragraph.options||[];
+        let next=options.length===1?options[0].target:null;
+        if(options.length>1){
+          // 只采用当前游标之前实际走过的分支，不能拼接互斥选项。
+          const at=history.findIndex(e=>e.paragraphId===paragraph.id);
+          const selected=history.slice(at+1).find(e=>e.paragraphId!==paragraph.id);
+          next=at>=0?options.find(o=>o.target?.id===selected?.paragraphId)?.target:null;
+          // “再说一次”自循环不是互斥剧情分支；前段可沿唯一出口补齐收尾。
+          if(!next){
+            const exits=options.filter(o=>o.target?.type==='dialogue'&&o.target.id!==paragraph.id);
+            if(exits.length===1&&options.every(o=>o.target?.id===paragraph.id||o===exits[0]))next=exits[0].target;
+          }
+        }
+        paragraph=next?.type==='dialogue'&&(active||!roots.includes(next.id))?paragraphs.get(next.id):null;
+      }
+      return result;
+    };
+    const current=roots.indexOf(currentDialogueEntry);
+    const entries=[],visited=new Set();
+    for(const [section,root] of roots.slice(0,current+1).entries()){
+      for(const paragraph of chain(root,section===current)){
+        if(visited.has(paragraph.id))continue;
+        visited.add(paragraph.id);
+        let index=0;
+        for(const line of paragraph.lines||[]){
+          const name=line.speaker?.name||characters[line.speaker?.characterId]?.name||'旁白';
+          for(const text of splitDialogueText(line.text)){
+            if(section===current&&paragraph.id===playback.paragraphId&&index>playback.lineIndex)break;
+            entries.push({name,text,section,current:section===current});index++;
+          }
+          if(section===current&&paragraph.id===playback.paragraphId&&index>playback.lineIndex)break;
+        }
+        if(section===current&&paragraph.id===playback.paragraphId)break;
+      }
+    }
+    return entries;
+  }
+  function openRecall(event) {
+    event?.stopPropagation?.();
+    if(!running||!dialogOpen||recallPanel||sceneBusy||actionBusy||questMutationPending)return;
+    recallReturnFocus=document.activeElement;
+    recallTaskbarWasHidden=taskbar.hidden;taskbar.hidden=true;
+    recallPlayback=storyPlayer?.getState()||legacySnapshot();
+    storyPlayer?.pause();cancelDialogueTimers();keys.clear();resetMotion();
+    dialogueLayout.hidden=true;dialogueLayout.inert=true;
+    dialogue.classList.add('room-dialogue--recalling');
+    recallButton.setAttribute('aria-expanded','true');
+    recallDim=node('div',undefined,stage);
+    recallDim.className='npc-dialogue-recall-dim';
+    recallPanel=node('section',undefined,dialogue);
+    recallPanel.className='npc-dialogue-recall-panel';
+    recallPanel.setAttribute('role','dialog');recallPanel.setAttribute('aria-modal','true');
+    recallPanel.setAttribute('aria-label','本房间对话回顾');
+    const heading=node('div',undefined,recallPanel);heading.className='npc-dialogue-recall-heading';
+    const close=control('关闭回顾',heading,()=>closeRecall());
+    const list=node('div',undefined,recallPanel);list.className='npc-dialogue-recall-list';list.tabIndex=0;
+    let previousSection,currentStart=null;
+    for(const entry of scriptedRecall()){
+      if(previousSection!==undefined&&entry.section!==previousSection){
+        const divider=node('hr',undefined,list);divider.className='npc-dialogue-recall-divider';
+      }
+      previousSection=entry.section;
+      const item=node('article',undefined,list);item.className='npc-dialogue-recall-entry';
+      if(entry.current&&!currentStart){currentStart=item;item.classList.add('npc-dialogue-recall-current-start');}
+      node('strong',entry.name,item);node('p',entry.text,item);
+    }
+    node('small','显示至当前句，向上滚动查看前段对白',recallPanel);
+    close.focus?.();
+    if(currentStart)list.scrollTop=Math.max(0,currentStart.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop);
+  }
+  function guardRecallInput(event) {
+    if(!recallPanel)return;
+    const inside=recallPanel.contains(event.target);
+    if(event.type==='keydown'||event.type==='keyup'){
+      event.stopImmediatePropagation();
+      if(event.type==='keydown'&&event.code==='Escape'){event.preventDefault();closeRecall();return;}
+      if(event.type==='keydown'&&event.code==='Tab'){
+        event.preventDefault();
+        const targets=[...recallPanel.querySelectorAll('button,[tabindex="0"]')];
+        const index=targets.indexOf(document.activeElement);
+        targets[(index+(event.shiftKey?-1:1)+targets.length)%targets.length]?.focus();
+      }else if(!inside)event.preventDefault();
+    }else if(!inside){event.preventDefault();event.stopImmediatePropagation();}
+  }
   function closeDialogue() {
     if (!dialogOpen) return;
+    closeRecall(false);recallButton=null;
     legacyAuto=false;
     storyPlayer?.dispose();
     storyPlayer = null;
@@ -1763,7 +1902,12 @@ function openBagPanel() {
       lineNode = null;
       layout.className += ' npc-dialogue-layout--no-line';
     }
-    optionsHost = node('div', undefined, body);
+    const controlsRow = node('div', undefined, body);
+    controlsRow.className = 'npc-dialogue-controls-row';
+    recallButton=control('对话回顾',controlsRow,openRecall);
+    recallButton.className='npc-dialogue-recall-button';
+    recallButton.setAttribute('aria-expanded','false');
+    optionsHost = node('div', undefined, controlsRow);
     optionsHost.className = "npc-dialogue-options";
     optionsHost.setAttribute("aria-label", "对话选项");
     createPlayback(false);
@@ -1860,7 +2004,7 @@ function openBagPanel() {
   }
 
   function onDialogueClick(event) {
-    if (!dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
+    if (!dialogOpen || recallPanel || sceneBusy || actionBusy || questMutationPending) return;
     if(event?.target?.closest?.('button,select,label,input'))return;
     if (storyPlayer) {
       // Button handlers own their click; bubbling must not advance the next line.
@@ -1954,6 +2098,11 @@ function openBagPanel() {
       return;
     }
     if (dialogOpen) {
+      if (['Enter','Space'].includes(code) && document.activeElement === recallButton) {
+        event.preventDefault();
+        if (!event.repeat) openRecall();
+        return;
+      }
       if(!storyPlayer&&!legacyMenu&&['KeyE','Space','Enter'].includes(code)){event.preventDefault();if(!event.repeat)legacyNext();return;}
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyA", "KeyD", "KeyE", "Escape"].includes(code)) {
         event.preventDefault();
@@ -2011,6 +2160,14 @@ function openBagPanel() {
       event.preventDefault();
     }
     if (['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) && movementAllowed()) {
+      if (['KeyW','ArrowUp'].includes(code)) {
+        event.preventDefault();
+        if (!event.repeat && jumpElapsed >= JUMP_DURATION) {
+          jumpMode = keys.has('left') !== keys.has('right') || tapTarget != null ? 'moving' : 'standing';
+          jumpElapsed = 0;
+        }
+        return;
+      }
       if (['KeyS','ArrowDown'].includes(code)) {
         event.preventDefault(); haiFacing = 'front'; facingVersion++; keys.clear(); tapTarget = null; tapInteract = null;
         runningFast = sprinting = false; return;
@@ -2070,6 +2227,8 @@ function openBagPanel() {
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
   window.addEventListener('resize', alignStoryDialogue);
+  const recallInputEvents=['pointerdown','pointerup','click','dblclick','contextmenu','keydown','keyup'];
+  for(const type of recallInputEvents)window.addEventListener(type,guardRecallInput,true);
   const dialogueAlignmentObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(alignStoryDialogue);
   dialogueAlignmentObserver?.observe(stage);
   dialogueAlignmentObserver?.observe(commands);
@@ -2107,6 +2266,7 @@ function openBagPanel() {
     window.removeEventListener("keyup", onKeyUp);
     window.removeEventListener("blur", onBlur);
     window.removeEventListener('resize', alignStoryDialogue);
+    for(const type of recallInputEvents)window.removeEventListener(type,guardRecallInput,true);
     dialogueAlignmentObserver?.disconnect();
   }
   // Keep this callback on the existing disposer instead of changing
