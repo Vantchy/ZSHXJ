@@ -170,6 +170,11 @@ export function createRoom({
   node('span', '铜钱', walletNode).className = 'room-wallet-sr';
   const walletValue = node('span', String(wallet), walletNode);
   control('小地图', topbar, () => perform(onExit)).className = 'room-top-action room-mini-map';
+  control('设置', topbar, () => perform(async () => {
+    clearTimeout(saveTimer);
+    await onSave('room_open_settings');
+    onSettings();
+  })).className = 'room-top-action';
 
   const stage = node('main', undefined, host);
   stage.className = 'room-stage' + (storyPreview ? ' room-stage--story-preview' : '') +
@@ -1761,7 +1766,7 @@ function openBagPanel() {
     optionsHost = node('div', undefined, body);
     optionsHost.className = "npc-dialogue-options";
     optionsHost.setAttribute("aria-label", "对话选项");
-    createPlayback(scripted?countReachableDialogueLines(chapter.dialogues,paragraphId)<=5:legacyLines.length<=5);
+    createPlayback(false);
     if (scripted) {
       // A separate art-only control on the dialogue sheet's text-side edge.
       // It does not consume a choice slot or overlap the portrait/nameplate.
