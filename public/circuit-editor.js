@@ -114,6 +114,8 @@ export const mount = async ctx => {
   let changeSerial = 0; // keep unsaved edits dirty if saving overlaps an edit
   let saveInProgress = null;
   let disposed = false;
+  let debugging = false;
+  let debugSerial = 0;
 
   const host = container;
   host.classList.add("circuit-editor-host");
@@ -200,6 +202,12 @@ export const mount = async ctx => {
   const resetSim=$("button","ce-button",right,"复位模拟");
   const result=$("section","ce-result",host);
   result.hidden=true;
+  // Debug uses an independent, non-modal lower-left paper slip. The formal
+  // submission's .ce-result and its full-screen veil remain unchanged.
+  const debugPanel=$("section","ce-debug-result",host);
+  debugPanel.hidden=true;
+  debugPanel.setAttribute("role","status");
+  debugPanel.setAttribute("aria-live","polite");
 
   const pinInfo=(type,name)=>shapes(type).pins.find(p=>p.name===name);
   const pinLookup = endpoint => {
@@ -248,11 +256,15 @@ export const mount = async ctx => {
     simGeneration++;
     dirty=true;
     result.hidden=true; // prior submission is not the score of the edited graph
+    ++debugSerial;
+    debugPanel.hidden=true; // never display diagnostics for an older graph
     pinValues={};outputValues={};simWarnings=[];lastSimError=null;
     if(resetState) simState={};
   }
   function markGeometryChanged(){
     recordHistory();routeCache.clear();changeSerial++;dirty=true;
+    ++debugSerial;
+    debugPanel.hidden=true;
   }
   const nodeById=()=>new Map(graph.components.map(c=>[c.id,c]));
   const baseDims=comp=>{
@@ -2137,6 +2149,97 @@ export const mount = async ctx => {
     if(sub.completed){$("p","ce-success",result,"关卡完成！");if(data.package?.fresh)$("p","ce-success",result,`你封装了新元件：${data.package.name}`);}
     resultData=data;
   }
+  function renderDebug(data, requestError = null) {
+    debugPanel.replaceChildren();
+    debugPanel.hidden = false;
+    const close = $("button","ce-debug-close",debugPanel,"×");
+    close.type="button";
+    close.setAttribute("aria-label","关闭运行结果");
+    close.addEventListener("click",()=>{debugPanel.hidden=true;});
+    $("h3","ce-debug-title",debugPanel,"运行结果");
+
+    if(requestError) {
+      $("p","ce-debug-verdict ce-debug-verdict--failed",debugPanel,
+        "电路暂无法运行");
+      $("p","ce-debug-error",debugPanel,requestError);
+    } else {
+      const passed=data.passed===true;
+      const count=`${data.passedCount} / ${data.totalCount} ${data.unit||"组"}`;
+      $("p","ce-debug-total",debugPanel,`通过 ${count}`);
+      $("p",`ce-debug-verdict ${passed?"ce-debug-verdict--passed":"ce-debug-verdict--failed"}`,
+        debugPanel,passed?"已通过所有检查":"发现未通过的测试");
+
+      const failure=data.firstFailure;
+      if(!passed && failure) {
+        const location=failure.kind==="step"
+          ? `${failure.scriptName||`时序脚本 ${failure.scriptNumber||1}`} · 第 ${failure.stepNumber||1} 步`
+          : `第 ${failure.groupNumber||1} 组测试`;
+        $("p","ce-debug-location",debugPanel,location);
+        const inputs=Object.entries(failure.inputs||{});
+        if(inputs.length) $("p","ce-debug-input",debugPanel,
+          `输入：${inputs.map(([key,val])=>`${key}=${val}`).join("，")}`);
+        const expected=failure.expectedOutputs||{};
+        const actual=failure.actualOutputs||{};
+        const mismatches=Object.keys(expected).filter(key=>
+          actual[key]!==expected[key] || failure.unstable===true);
+        for(const name of mismatches.slice(0,5)) {
+          const output=Object.prototype.hasOwnProperty.call(actual,name)
+            ? String(actual[name]):"未知 / 不稳定";
+          const row=$("p","ce-debug-mismatch",debugPanel,
+            `${name}：期望 ${expected[name]}，实际 ${output}`);
+          row.setAttribute("aria-label",`错误输出 ${name}`);
+        }
+        if(!mismatches.length)
+          $("p","ce-debug-mismatch",debugPanel,
+            failure.unstable?"输出尚未稳定，请检查接线和时序状态":"请检查该组测试的输出");
+      }
+      for(const warning of (data.warnings||[]).slice(0,2)) {
+        const detail=warning.message||String(warning);
+        $("p","ce-debug-warning",debugPanel,detail);
+      }
+    }
+    $("p","ce-debug-disclaimer",debugPanel,"仅用于调试 · 不记录正式成绩");
+  }
+
+  async function runDebug() {
+    if(submitting || debugging || disposed) return;
+    // The same physical routing check as formal submission. A geometry
+    // violation is reported locally, without an attempt or any DB write.
+    const invalid=countInvalidWireRoutes();
+    if(invalid) {
+      renderDebug(null,`有 ${invalid} 条导线穿过元件或接入方向错误，请先修复接线。`);
+      return;
+    }
+    const request=++debugSerial;
+    const snapshot=deep(graph);
+    debugging=true;runBtn.disabled=true;
+    runBtn.textContent="运行中…";
+    debugPanel.hidden=true;
+    try {
+      const data=await api("POST",
+        `/api/levels/${encodeURIComponent(levelId)}/debug`,{
+          levelVersion:level.levelVersion,graph:snapshot,
+        });
+      if(disposed || debugSerial!==request) return;
+      if(data.mode!=="debug" || data.nonGraded!==true)
+        throw new Error("服务器没有返回只读调试结果，已停止显示，避免误认正式成绩");
+      renderDebug(data);
+      status(data.passed?"调试检查全部通过；没有提交成绩。":
+        "调试发现错误；左下角显示首次失败测试及输出差异。",
+        data.passed?"success":"info");
+    } catch(error) {
+      if(disposed || debugSerial!==request) return;
+      renderDebug(null,error.message||"运行失败，请重试");
+      status(`调试失败：${error.message||"请重试"}`,"error");
+    } finally {
+      debugging=false;
+      if(!disposed) {
+        runBtn.disabled=submitting;
+        runBtn.textContent="▶ 运行";
+      }
+    }
+  }
+
   function scheduleSim(advance=false){
     clearTimeout(simTimer);
     const epoch=++simEpoch;
@@ -2204,6 +2307,7 @@ export const mount = async ctx => {
       status(`有 ${invalid} 条导线穿过元件实体或接入方向错误。请先修复，不能提交。`,"error");
       renderWarnings();return;
     }
+    ++debugSerial;debugPanel.hidden=true;
     submitting=true;submitBtn.disabled=true;saveBtn.disabled=true;runBtn.disabled=true;
     clearBtn.disabled=true;backBtn.disabled=true;
     submitBtn.textContent="评测中…";
@@ -2273,11 +2377,7 @@ export const mount = async ctx => {
   }
 
   saveBtn.addEventListener("click",()=>{void save().catch(()=>{});});
-  runBtn.addEventListener("click",()=>{
-    if(submitting)return;
-    status("正在运行当前电路：输入开关可随时切换；完整成绩请使用「提交评测」。");
-    scheduleSim();
-  });
+  runBtn.addEventListener("click",()=>{void runDebug();});
   deleteBtn.addEventListener("click",()=>deleteSelected());
   undoBtn.addEventListener("click",()=>restoreHistory("undo"));
   redoBtn.addEventListener("click",()=>restoreHistory("redo"));
