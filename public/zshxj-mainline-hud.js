@@ -105,7 +105,8 @@ function repaintHud(){
   sameText(hintNode,hint);
   sameText(headingNode,'当前任务');
 
-  if(inRoom&&!app.querySelector('.room-stage--story-preview')&&entry&&taskbar.hidden)
+  if(inRoom&&!app.querySelector('.room-stage--story-preview')&&entry&&taskbar.hidden
+    &&!app.querySelector('.npc-dialogue-recall-panel'))
     taskbar.hidden=false;
 }
 
