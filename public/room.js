@@ -25,6 +25,8 @@ const TYPEWRITER_DELAY = 30;
 const MOVE_SPEED = 86; // World units per second; calmer than the old 185.
 const RUN_DOUBLE_TAP_MS = 280;
 export function movementSpeed(sprinting) { return MOVE_SPEED * (sprinting ? 2 : 1); }
+const JUMP_DURATION = 620;
+export function jumpArc(progress) { const t = Math.max(0, Math.min(1, progress)); return 4 * 82 * t * (1 - t); }
 const ROOM_ART = '/assets/room/';
 
 
@@ -448,10 +450,11 @@ function openBagPanel() {
   let walletTimer = null;
   const toastTimers = new Set();
   let lastFrame = 0;
-  let sprinting = false, runningFast = false;
+  let sprinting = false, runningFast = false, jumpElapsed = JUMP_DURATION;
+  let jumpMode = 'standing';
   let haiFacing = 'front', facingVersion = 0;
   const lastTapByKey = new Map();
-  function resetMotion() { runningFast = sprinting = false; lastTapByKey.clear(); }
+  function resetMotion() { runningFast = sprinting = false; jumpElapsed = JUMP_DURATION; lastTapByKey.clear(); }
   function movementAllowed() { return !boardOpen && !dialogOpen && taskPanel.hidden && inventoryBar.hidden && !sceneBusy && !actionBusy && !questMutationPending && !questNavigationBusy && !itemInspector.isOpen(); }
   let frameHandle = 0;
   let typingTimer = null;
@@ -1066,9 +1069,15 @@ function openBagPanel() {
   function draw(delta = .016) {
     if (!running) return;
     if (!movementAllowed()) resetMotion();
+    else jumpElapsed = Math.min(JUMP_DURATION, jumpElapsed + Math.max(0, delta) * 1000);
+    const progress = jumpElapsed / JUMP_DURATION;
+    const standingJump = ['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) && jumpMode === 'standing';
+    const flightProgress = standingJump ? Math.max(0, Math.min(1, (progress - .14) / .72)) : progress;
     scene.update(state.position.x, dialogOpen, delta, activeActor?.x, {
-      sprinting, facingVersion,
+      sprinting, jumping: jumpElapsed < JUMP_DURATION, progress,
+      flightProgress, jumpMode, facingVersion,
       facing: ['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) ? haiFacing : undefined,
+      height: jumpArc(flightProgress),
     });
     const teachingX = currentTeachingStation();
     if (stationButton) {
@@ -2151,6 +2160,14 @@ function openBagPanel() {
       event.preventDefault();
     }
     if (['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) && movementAllowed()) {
+      if (['KeyW','ArrowUp'].includes(code)) {
+        event.preventDefault();
+        if (!event.repeat && jumpElapsed >= JUMP_DURATION) {
+          jumpMode = keys.has('left') !== keys.has('right') || tapTarget != null ? 'moving' : 'standing';
+          jumpElapsed = 0;
+        }
+        return;
+      }
       if (['KeyS','ArrowDown'].includes(code)) {
         event.preventDefault(); haiFacing = 'front'; facingVersion++; keys.clear(); tapTarget = null; tapInteract = null;
         runningFast = sprinting = false; return;

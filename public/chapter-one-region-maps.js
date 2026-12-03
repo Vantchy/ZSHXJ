@@ -74,17 +74,17 @@ const MAO_XILU_SPOTS = Object.freeze([
 ]);
 
 export const CHAPTER_ONE_REGIONS = Object.freeze([
-  {id:'mengjin',    title:'孟津',   imageUrl:'/assets/scenes/chapter1-maps/01-mengjin.webp',   width:2047,height:1152, act:'亥', hotspots:MENGJIN_SPOTS},
-  {id:'taosi',      title:'陶寺',   imageUrl:'/assets/scenes/chapter1-maps/02-taosi.webp',     width:2047,height:1152, act:'子', hotspots:TAOSI_SPOTS},
-  {id:'guirui',     title:'嫣沩（原图册：妫汭）', imageUrl:'/assets/scenes/chapter1-maps/03-guirui.webp', width:2047,height:1152, act:'子', hotspots:YANWEI_SPOTS},
-  {id:'yangcheng',  title:'阳城',   imageUrl:'/assets/scenes/chapter1-maps/04-yangcheng.webp', width:2047,height:1152, act:'丑', hotspots:YANGCHENG_SPOTS},
-  {id:'gan',        title:'甘',     imageUrl:'/assets/scenes/chapter1-maps/05-gan.webp',       width:2047,height:1152, act:'丑', hotspots:EMPTY_SPOTS},
-  {id:'zhenxun',    title:'斟鄩',   imageUrl:'/assets/scenes/chapter1-maps/06-zhenxun.webp',   width:2047,height:1152, act:'寅', hotspots:YIN_ZHENXUN_SPOTS},
+  {id:'mengjin',    title:'孟津',   imageUrl:'/assets/scenes/map-style-c054/mengjin-native.webp',   width:2047,height:1152, act:'亥', hotspots:MENGJIN_SPOTS},
+  {id:'taosi',      title:'陶寺',   imageUrl:'/assets/scenes/map-style-c054/taosi-native.webp',     width:2047,height:1152, act:'子', hotspots:TAOSI_SPOTS},
+  {id:'guirui',     title:'嫣沩（原图册：妫汭）', imageUrl:'/assets/scenes/map-style-c054/guirui-native.webp', width:2047,height:1152, act:'子', hotspots:YANWEI_SPOTS},
+  {id:'yangcheng',  title:'阳城',   imageUrl:'/assets/scenes/map-style-c054/yangcheng-native.webp', width:2047,height:1152, act:'丑', hotspots:YANGCHENG_SPOTS},
+  {id:'gan',        title:'甘',     imageUrl:'/assets/scenes/map-style-c054/gan-native.webp',       width:2047,height:1152, act:'丑', hotspots:EMPTY_SPOTS},
+  {id:'zhenxun',    title:'斟鄩',   imageUrl:'/assets/scenes/map-style-c054/zhenxun-native.webp',   width:2047,height:1152, act:'寅', hotspots:YIN_ZHENXUN_SPOTS},
   {id:'zhongcun',   title:'钟村',   imageUrl:'/assets/scenes/chapter1-maps/07-zhongcun.webp',  width:2047,height:1152, act:'寅', hotspots:YIN_ZHONGCUN_SPOTS},
-  {id:'xiwubi',     title:'西吴壁', imageUrl:'/assets/scenes/chapter1-maps/08-xiwubi.webp',    width:2047,height:1152, act:'卯', hotspots:EMPTY_SPOTS},
-  {id:'xingong',    title:'新宫',   imageUrl:'/assets/scenes/chapter1-maps/09-xingong.webp',   width:2047,height:1152, act:'卯', hotspots:EMPTY_SPOTS},
-  {id:'jingbo',     title:'景亳',   imageUrl:'/assets/scenes/chapter1-maps/10-jingbo.webp',    width:2047,height:1152, act:'寅', hotspots:YIN_JINGBO_SPOTS},
-  {id:'xilu',title:'西麓山居',imageUrl:'/assets/scenes/chapter1-maps/28-xilu-village.webp', width:1351,height:811,act:'卯',hotspots:MAO_XILU_SPOTS},
+  {id:'xiwubi',     title:'西吴壁', imageUrl:'/assets/scenes/map-style-c054/xiwubi-native.webp',    width:2047,height:1152, act:'卯', hotspots:EMPTY_SPOTS},
+  {id:'xingong',    title:'新宫',   imageUrl:'/assets/scenes/map-style-c054/xingong-native.webp',   width:2047,height:1152, act:'卯', hotspots:EMPTY_SPOTS},
+  {id:'jingbo',     title:'景亳',   imageUrl:'/assets/scenes/map-style-c054/jingbo-native.webp',    width:2047,height:1152, act:'寅', hotspots:YIN_JINGBO_SPOTS},
+  {id:'xilu',title:'西麓山居',imageUrl:'/assets/scenes/map-style-c054/xilu-native.webp', width:1351,height:811,act:'卯',hotspots:MAO_XILU_SPOTS},
 ].map(region=>Object.freeze(region)));
 
 // The world atlas contains 27 clickable cities, not merely the first ten.
@@ -111,23 +111,9 @@ const EXTRA_REGION_ARTWORK = Object.freeze([
 ]);
 
 export function candidateRegionMapPaths(number,slug,hanzi) {
-  const prefix=String(number).padStart(2,'0');
-  const folder='/assets/scenes/chapter1-maps/';
-  // New and historical names commonly found inside the project's assets dir.
-  // Probe only on first visit; known maps 01–10 never need probing.
+  // 只保留重绘版地图：扩展地区图直接指向重绘素材，不再探测经典版文件。
   return Object.freeze([
-    `${folder}${prefix}-${slug}.webp`,
-    `${folder}${prefix}-${slug}.png`,
-    `${folder}${prefix}_${slug}.webp`,
-    `${folder}${prefix}_${slug}.png`,
-    `${folder}${prefix}_${hanzi}.webp`,
-    `${folder}${prefix}_${hanzi}.png`,
-    `${folder}${prefix}-${hanzi}.png`,
-    `${folder}${prefix}-${hanzi}.webp`,
-    `/assets/scenes/maps/${prefix}-${slug}.webp`,
-    `/assets/maps/chapter1/${prefix}-${slug}.webp`,
-    `/assets/maps/${prefix}-${slug}.png`,
-    `/assets/scenes/${prefix}_${hanzi}.png`,
+    `/assets/scenes/map-style-c054/${slug}-native.webp`,
   ]);
 }
 

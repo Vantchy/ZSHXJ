@@ -55,6 +55,10 @@
 #jade-game-pointer .intent-mark{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #app .jade-cursor-target{cursor:none!important}
 
+.world-map-intro{
+  position:fixed;z-index:5400;inset:0;isolation:isolate;pointer-events:auto;
+  opacity:0;background:#101a17;
+}
 .scene-wash{position:fixed;z-index:5400;inset:0;isolation:isolate;pointer-events:auto}
 .scene-wash__surface{position:absolute;inset:var(--ui-header-height,58px) 0 0;overflow:hidden}
 .scene-wash__art,.scene-wash__haze{position:absolute;width:100%;height:100%;inset:0;pointer-events:none;will-change:transform}
@@ -369,3 +373,28 @@
   #app.page--room .room-actor--player[data-visual-actor] .room-calibrated-walk-layer,
   #app.page--room .room-actor--player[data-visual-actor] .room-side-idle-layer{transition:none!important;}
 }
+
+/* 人物跳跃（第一组）：跳跃层负责升空位移，画布层负责腿部变形。 */
+#app.page--room .room-actor--player[data-visual-actor] .room-actor-jump-layer{
+  position:absolute;inset:0;
+  transform:translateY(calc(-1 * var(--jump-height,0px)));
+  scale:var(--jump-scale,1 1);transform-origin:50% 100%;
+}
+#app.page--room .room-actor--player[data-visual-actor] .room-hai-jump-layer{
+  position:absolute;left:50%;bottom:0;
+  width:calc(var(--actor-art-height) * var(--room-actor-scale,1) * 520 / 695);
+  height:calc(var(--actor-art-height) * var(--room-actor-scale,1));
+  transform:translateX(-50%) scaleX(calc(-1 * var(--actor-direction,1))) rotate(var(--hai-jump-tilt,0deg));
+  transform-origin:center 58%;opacity:var(--hai-jump-opacity,0);pointer-events:none;z-index:3;
+}
+#app.page--room .room-hai-jump-canvas{display:block;width:100%;height:100%;background:transparent;}
+#app.page--room .room-actor--player[data-visual-actor] .room-hai-jump-layer[data-jump-mode=standing]{
+  transform:translateX(-50%) scaleX(var(--actor-direction,1)) scaleY(var(--hai-jump-crouch,1));
+  transform-origin:center bottom;
+}
+#app.page--room .room-actor--player[data-visual-actor] .room-hai-jump-layer[data-jump-mode=standing][data-jump-pose=side-standing]{
+  transform:translateX(-50%) scaleX(calc(-1 * var(--actor-direction,1))) scaleY(var(--hai-jump-crouch,1));
+}
+#app.page--room .room-actor--player[data-visual-actor][data-actor-gait=jump] .room-actor-body,
+#app.page--room .room-actor--player[data-visual-actor][data-actor-gait=jump] .room-calibrated-walk-layer,
+#app.page--room .room-actor--player[data-visual-actor][data-actor-gait=jump] .room-side-idle-layer{opacity:0!important;}

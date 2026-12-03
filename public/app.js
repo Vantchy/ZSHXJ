@@ -1,8 +1,8 @@
 /* ZSHXJ QUEST NAVIGATION V2 */
 /* 学生游戏入口：身份认证、章节导航、进度保存与个人成绩。 */
-import { cloudDescend, primeSceneArt } from "./transition-router.js?v=dual-1";
+import { cloudDescend, primeSceneArt, revealWorldMap } from "./transition.js?v=world-reveal-1";
 import { mountStoryFeel } from "./story-feel.js";
-import { getMapStyle, mapStylePreference, syncMapStylePage } from "./map-style.js?v=dual-c054-2";
+import { getMapStyle, syncMapStylePage } from "./map-style.js?v=redrawn-only-1";
 import {
   api, hasToken, setToken, clearToken, getAuthSnapshot, isAuthSnapshotCurrent,
   downloadCsv, asBase64,
@@ -390,7 +390,7 @@ function managementContext() {
 function showHome() {
   if (me?.role === "admin") return renderAdmin(managementContext(), "overview");
   page("主界面", "home");
-  primeSceneArt("/assets/scenes/world-map-grand.webp");
+  primeSceneArt("/assets/scenes/map-style-c054/world-native.webp");
   const role = { student: "学生", teacher: "教师", admin: "管理员" }[me.role] || me.role;
   el("p", `${me.displayName}（${role}）`, root);
   if (me.role === "student") {
@@ -400,11 +400,9 @@ function showHome() {
     el("span", `第一章 · 正式关卡已完成 ${completedLevels}/4`, summary);
     el("strong", `铜钱 ${gameProfile.balance || 0}`, summary);
     el("small", `已收集器物 ${progressCount}`, summary);
-    button("开始", root, () => cloudDescend(showMap, {
-        ascend: { src: "/assets/scenes/landing-tall.webp", durationMs: 1050 },
-        fade: () => [...root.children],
-        enter: { el: () => document.querySelector(".map-camera-scene"), from: "fit", hold: 0.08 },
-        durationMs: 1400,
+    button("开始", root, () => revealWorldMap(() => {
+        showMap();
+        return root.querySelector('.map-viewport');
       }));
     button("成绩", root, showMyScores);
     button("成就", root, () => showPlaceholder("成就"));
@@ -523,17 +521,6 @@ function showSettings() {
     });
     option.setAttribute("aria-pressed", String(read()));
   }
-  const mapStyleButton = button('', panel, () => {
-    mapStylePreference.set(mapStylePreference.get() === 'classic' ? 'redrawn' : 'classic');
-    updateMapStyleButton();
-  });
-  function updateMapStyleButton() {
-    const redrawn = mapStylePreference.get() === 'redrawn';
-    mapStyleButton.textContent = `地图风格：${redrawn ? '重绘新版' : '经典原版'}（点击切换）`;
-    mapStyleButton.setAttribute('aria-pressed', String(redrawn));
-  }
-  updateMapStyleButton();
-  el('p', '同时切换大地图、小地图及配套标点与场景转场；返回地图后生效。', panel);
   button('返回', root, returnTo).className = 'settings-page-back';
 }
 /* Map landmarks are image-relative points. 0..1 coordinates keep city
