@@ -11,6 +11,7 @@ import circuit_engine as engine
 import database as db
 import level_content as content
 import circuit_results as results
+import circuit_workshop as workshop
 from chapters import BY_ID
 
 
@@ -63,6 +64,11 @@ def _allowed(spec):
 def get_levels(path,user_id):
     with closing(db.connect(path)) as con:
         return {"levels":content.levels_public(con,user_id)}
+
+
+def get_workshop(path, user_id):
+    with closing(db.connect(path)) as con:
+        return workshop.catalog(con, user_id)
 
 
 def get_level(path,user_id,level_id):
@@ -159,6 +165,44 @@ def simulate_live(path,user_id,level_id,body):
             "circuitSchemaVersion":engine.SCHEMA_VERSION,**result}
 
 
+def debug_check(path, user_id, level_id, body):
+    """Grade a live, unsaved graph with the EXACT official rubric, read-only.
+
+    Unlike submit(), this route does not issue attempts, persist scores,
+    change progress, award packages/rewards, or reset the chapter timer.
+    The result is explicitly labeled non-graded to prevent clients from
+    interpreting a successful local debug run as official completion.
+    """
+    if not isinstance(body, dict) or set(body) - {"levelVersion", "graph"}:
+        raise engine.CircuitError(
+            "INVALID_INPUT",
+            "运行仅接收关卡版本与当前电路图，不接受客户端成绩数据", 422)
+    with closing(db.connect(path)) as con:
+        spec = content.level_for(con, user_id, level_id, enroll=False)
+        check_version(body.get("levelVersion"), spec["version"])
+        if con.execute(
+            "SELECT 1 FROM circuit_enrollments WHERE user_id=? AND level_id=?",
+            (user_id, level_id)).fetchone() is None:
+            raise engine.CircuitError(
+                "LEVEL_NOT_OPENED", "请先进入关卡再运行调试", 409)
+        definitions = content.owned(con, user_id)
+        graph = _check_graph(spec, body.get("graph"), definitions)
+        grade = _grade(spec, graph, definitions)
+    return {
+        "mode": "debug",
+        "nonGraded": True,
+        "levelId": level_id,
+        "levelVersion": spec["version"],
+        # Intentionally no 'completed', attemptId, score, reward or package.
+        "passed": grade["completed"],
+        "passedCount": grade["passedCount"],
+        "totalCount": grade["totalCount"],
+        "unit": grade["unit"],
+        "firstFailure": grade["firstFailure"],
+        "warnings": grade["warnings"],
+    }
+
+
 def _ordered_level_ready(quest, progress, level_id):
     """Require prior story steps before issuing a NEW formal attempt.
 
@@ -194,7 +238,7 @@ def start_attempt(path,user_id,level_id,version):
             (user_id,spec["chapterId"])).fetchone()
         if row is None:
             raise engine.CircuitError("LEVEL_NOT_READY",
-                "请先保存章节进度并接取关卡对应的任务",409)
+                "请先通过进度保存接口保存章节进度和当前关卡电路",409)
         try:
             state=json.loads(row["state_json"])
         except (TypeError,ValueError):
@@ -215,9 +259,9 @@ def start_attempt(path,user_id,level_id,version):
             and _ordered_level_ready(quest, progress, level_id)
             for quest in quests
         )
-        if not eligible:
+        if not eligible and not workshop.level_ready(con, user_id, level_id):
             raise engine.CircuitError("LEVEL_NOT_READY",
-                                      "请先接取任务并完成当前关卡之前的剧情步骤",409)
+                "请先完成工坊所有前关，或接取任务并完成当前关卡之前的剧情步骤",409)
         saved=(state.get("circuitLevels") or {}).get(level_id)
         if not saved:
             raise engine.CircuitError("LEVEL_NOT_READY",

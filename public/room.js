@@ -53,7 +53,8 @@ function taskName(status) {
 export function createRoom({
   returnContext = null, playerId = null,
   host, chapter, state, location = {}, characters = {}, wallet = 0, inventory = [],
-  onProfileChange = () => {}, onHome = () => {}, onSettings = () => {},
+  onProfileChange = () => {}, onHome = () => {},
+  onOpenWorkshop = () => {}, onRevisitCircuit = async () => {},
   onAchievements = () => {}, onShop = () => {}, onLeaderboard = () => {},
   onSave: saveDirect, onStartLevel: startLevelDirect,
   onVisitStoryAct = null,
@@ -171,12 +172,9 @@ export function createRoom({
   walletCoin.setAttribute('aria-hidden', 'true');
   node('span', '铜钱', walletNode).className = 'room-wallet-sr';
   const walletValue = node('span', String(wallet), walletNode);
+  // Room navigation returns to the small map. Settings intentionally remain
+  // available only on the login/home screen, not inside an NPC room.
   control('小地图', topbar, () => perform(onExit)).className = 'room-top-action room-mini-map';
-  control('设置', topbar, () => perform(async () => {
-    clearTimeout(saveTimer);
-    await onSave('room_open_settings');
-    onSettings();
-  })).className = 'room-top-action';
 
   const stage = node('main', undefined, host);
   stage.className = 'room-stage' + (storyPreview ? ' room-stage--story-preview' : '') +
@@ -810,6 +808,22 @@ function openBagPanel() {
     const left = node('nav', undefined, book);
     left.className = 'room-quest-left';
     left.setAttribute('aria-label', '章节与任务列表');
+    // Workshop is the topmost task-book entry, before the first map.
+    const workshopLink = control('', left, () => perform(async () => {
+      if (!running || questMutationPending || questNavigationBusy || sceneBusy || actionBusy) return;
+      questNavigationBusy = true;
+      try {
+        closeTaskPanel();
+        clearTimeout(saveTimer);
+        await onSave('room_open_circuit_workshop');
+        if (running) await onOpenWorkshop();
+      } finally { questNavigationBusy = false; }
+    }));
+    workshopLink.className = 'room-quest-chapter room-quest-workshop-nav';
+    img(workshopLink, 'quest-group-marker.webp', 'room-quest-workshop-icon');
+    workshopLink.setAttribute('aria-label', '电路工坊 · 独立研习');
+    node('span', '电路工坊', workshopLink).className = 'room-quest-chapter-name';
+
     const chapterButton = control('', left, () => {
       // Preserve the existing list nodes while the collapse motion runs.
       // Re-rendering here would remove the list immediately and kill the animation.
@@ -836,7 +850,6 @@ function openBagPanel() {
         taskPanel.querySelector('.room-quest-task.is-selected')?.focus({preventScroll:true});
       }});
     sections.scrollTop=oldScroll;
-
     const right = node('article', undefined, book);
     right.className = 'room-quest-right';
     const header = node('div', undefined, right);
@@ -894,6 +907,36 @@ function openBagPanel() {
       }
     }
 
+    // This verified official grade may have come from either the story or the
+    // workshop. It already satisfies the circuit step; NPC dialogue is separate.
+    if (!chosenReview && current) {
+      const verified = (current.quest.steps || []).filter(step => {
+        const progress = current.progress?.steps?.[step.id];
+        return step.condition?.type === 'level-completed' &&
+          progress?.status === 'done' &&
+          progress?.evidence?.assessmentType === 'circuit_server' &&
+          progress.evidence.levelId === step.condition.levelId;
+      });
+      if (verified.length) {
+        const proof = node('div', undefined, objectives);
+        proof.className = 'room-quest-workshop-proof';
+        node('strong', '✓ 正式成绩已认定', proof);
+        node('span', '电路步骤已完成，直接继续剧情即可。', proof);
+        for (const step of verified) {
+          const replay = control(`重新练习 · ${step.title}`, proof, () => perform(async () => {
+            if (!running || questMutationPending || questNavigationBusy ||
+                sceneBusy || actionBusy || boardOpen) return;
+            questNavigationBusy = true;
+            try {
+              closeTaskPanel();
+              clearTimeout(saveTimer);
+              await onRevisitCircuit(step.condition.levelId);
+            } finally { questNavigationBusy = false; }
+          }));
+          replay.className = 'room-quest-workshop-replay';
+        }
+      }
+    }
     const footer = node('div', undefined, right);
     footer.className = 'room-quest-footer';
     if (chosenReview) {

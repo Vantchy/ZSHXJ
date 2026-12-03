@@ -267,6 +267,10 @@ def make_handler(db_path):
             if user["needsPasswordSetup"]:
                 raise ApiError(403, "PASSWORD_SETUP_REQUIRED", "学生需要先设置登录密码")
 
+            if method == "GET" and path == "/api/circuit/workshop":
+                self.student(user)
+                return self.reply_json(200, circuits.get_workshop(db_path,user["id"]))
+
             # Official circuit lessons: hidden tests are never serialized.
             if method == "GET" and path == "/api/levels":
                 self.student(user)
@@ -296,7 +300,7 @@ def make_handler(db_path):
                     db_path,user["id"],match.group(1),int(match.group(2))))
 
             match=re.fullmatch(
-                r"/api/levels/(ch[1-4]_[a-z0-9_]+)/(simulate|submit|attempts/start)",
+                r"/api/levels/(ch[1-4]_[a-z0-9_]+)/(simulate|debug|submit|attempts/start)",
                 path)
             if method == "POST" and match:
                 self.student(user)
@@ -304,6 +308,9 @@ def make_handler(db_path):
                 body=self.json_input()
                 if action == "simulate":
                     return self.reply_json(200,circuits.simulate_live(
+                        db_path,user["id"],level_id,body))
+                if action == "debug":
+                    return self.reply_json(200,circuits.debug_check(
                         db_path,user["id"],level_id,body))
                 if action == "attempts/start":
                     return self.reply_json(201,circuits.start_attempt(

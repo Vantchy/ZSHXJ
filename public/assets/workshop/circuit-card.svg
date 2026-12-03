@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="176" viewBox="0 0 360 176">
+  <defs>
+    <linearGradient id="paper" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#f6e7cb"/>
+      <stop offset="1" stop-color="#eed9b7"/>
+    </linearGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#9f7b4e" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+  <g filter="url(#softShadow)">
+    <path d="M34 14 H326 Q346 14 346 34 V142 Q346 162 326 162 H34 Q14 162 14 142 V34 Q14 14 34 14 Z"
+          fill="url(#paper)" stroke="#cdb289" stroke-width="2"/>
+    <path d="M48 28 H312 Q332 28 332 48 V128 Q332 148 312 148 H48 Q28 148 28 128 V48 Q28 28 48 28 Z"
+          fill="none" stroke="#ddc6a1" stroke-width="1.5"/>
+    <!-- corner ornaments -->
+    <g fill="none" stroke="#cdb289" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.95">
+      <path d="M36 46 V28 H54"/>
+      <path d="M44 46 V36 H56"/>
+      <path d="M24 52 H36 V40"/>
+      <path d="M324 28 H342 V46"/>
+      <path d="M324 36 H334 V48"/>
+      <path d="M306 40 H324 V52"/>
+      <path d="M36 130 V148 H54"/>
+      <path d="M44 130 V140 H56"/>
+      <path d="M24 124 H36 V136"/>
+      <path d="M306 148 H324 V136"/>
+      <path d="M324 140 H334 V128"/>
+      <path d="M324 148 H342 V130"/>
+    </g>
+    <g fill="none" stroke="#dfc8a7" stroke-width="1.2" opacity="0.92">
+      <path d="M76 24 H132"/>
+      <path d="M228 24 H284"/>
+      <path d="M76 152 H132"/>
+      <path d="M228 152 H284"/>
+    </g>
+  </g>
+</svg>

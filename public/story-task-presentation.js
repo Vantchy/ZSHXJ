@@ -1,3 +1,4 @@
+import {questPrerequisitesSatisfied} from './task-model.js';
 import {syncMainlineHud} from './zshxj-mainline-hud.js?v=1';
 /** UI-only classification; quest IDs, saved progress, grades never change. */
 const PLACEHOLDER_IDS=new Set(['main','side-test']);
@@ -20,7 +21,9 @@ export function visibleTaskEntries(chapter,state) {
     ...sides.map((quest,i)=>({key:'side:'+(quest.id??i),quest,
       progress:state?.tasks?.side?.[quest.id]}))]
     .map(t=>({...t,category:questDisplayCategory(t.quest,chapter)}))
-    .filter(t=>t.category==='story');
+    .filter(t=>t.category==='story')
+    .filter(t=>['accepted','completed','submitted'].includes(t.progress?.status) ||
+      questPrerequisitesSatisfied(chapter,state,t.quest));
   syncMainlineHud(chapter,state,entries);
   return entries;
 }
