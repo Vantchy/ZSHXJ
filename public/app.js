@@ -1191,17 +1191,15 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
         }, {durationMs: 480});
       }
 
-      // 原有对白、教学题板回顾保持原样。
-      if (!review?.locationId || !review?.questId ||
-          !(review.catalogEntryId || review.catalogBoardId)) {
-        throw new Error('缺少对白或题板回顾目标，无法切换场景。');
+      // 原有对白回顾保持原样。
+      if (!review?.locationId || !review?.questId || !review.catalogEntryId) {
+        throw new Error('缺少对白回顾目标，无法切换场景。');
       }
       return cloudDescend(() => {
         if (!stillOnView(roomView, roomSession)) return;
         return showRoom(chapterId,review.locationId,{
           questId:review.questId,
-          ...(review.catalogBoardId ? {catalogBoardId:review.catalogBoardId} :
-            {catalogEntryId:review.catalogEntryId}),
+          catalogEntryId:review.catalogEntryId,
         });
       }, {durationMs: 530});
     },

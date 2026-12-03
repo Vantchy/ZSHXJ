@@ -5,8 +5,6 @@ export function completedSceneReviewEntries(chapter, quest, progress) {
   return (quest?.steps||[]).flatMap(step=>{
     if(progress?.steps?.[step.id]?.status!=='done')return [];
     const condition=step.condition||{};
-    if(condition.boardId)return [{stepId:step.id,title:step.title,kind:'board',
-      targetId:condition.boardId}];
     if(condition.type==='level-completed' && condition.levelId)
       return [{stepId:step.id,title:step.title,kind:'level',targetId:condition.levelId}];
     const entryId=targets[step.id]?.type==='dialogue' ? targets[step.id].id : condition.dialogueId;
