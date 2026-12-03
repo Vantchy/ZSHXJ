@@ -519,7 +519,12 @@ def _validate_task_transition(con, user_id, chapter_id, before, after):
             raise ValueError('未接取任务不能提前完成剧情步骤')
         if current != previous and current not in TRANSITIONS.get(previous, ()):
             raise ValueError(f"任务状态跳转不合法：{previous} → {current}")
+        defined_step_ids = {step['id'] for step in definition.get('steps') or []}
         for step_id, old in old_steps.items():
+            # 任务定义里已经删除的步骤不再校验：旧存档里它们的完成记录
+            # 随定义删除一并作废，否则删步骤后老玩家将无法保存进度。
+            if step_id not in defined_step_ids:
+                continue
             if isinstance(old, dict) and old.get('status') == 'done':
                 new = new_steps.get(step_id)
                 if not isinstance(new, dict) or new.get('status') != 'done':

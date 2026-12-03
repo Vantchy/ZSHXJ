@@ -15,7 +15,6 @@ import {sceneConfig, sceneProgress, activeSceneStep,
         sceneHint, sceneCheckpoint, sceneDialogueContext, sceneEndActions,
         sceneLevelStep, sceneReviewTarget} from './quest-scene.js';
 import {resolveQuestDestination} from './quest-navigation.js';
-import {mountMengjinBoard, boardStationForLocation, ensureMengjinStylesheet} from './mengjin-board.js?v=chapter-ui-7';
 import {visibleTaskEntries, selectVisibleTaskKey} from './story-task-presentation.js';
 import {questBookPlainTitle,questBookDisplayTitle,questBookDescription,questBookCurrentKey,renderQuestBookGroups} from './quest-book-display.js?v=chapter-ui-7';
 import {reviewScenesAtSpot,reviewEntryRoute} from './story-spot-review.js';
@@ -86,8 +85,6 @@ export function createRoom({
   // Keep the legacy demo quests in the save, but do not offer or mutate them
   // while viewing a distinct, not-yet-graded chapter scene.
   const storyPreview = location.roomType === 'story-preview';
-  let boardOpen = false;
-  let boardDispose = null;
   // A location can opt an ordered quest into the shared narrative scene
   // controller through its authored questTargets.scene. No quest ID is special.
   const soloNarration = location.soloNarration === true;
@@ -205,7 +202,7 @@ export function createRoom({
     playerName: roomPlayerName,
     npcPlacements:actors.map(actor=>({...actor,fullArt:npcArtForLocation(location.id, actor, characters)?.full})), getPlayerX: () => state.position.x,
     onNpcClick: actorId => {
-      if (boardOpen || dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
+      if (dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
       return approachActor(actors.find(item => item.id === actorId));
     },
   });
@@ -230,26 +227,6 @@ export function createRoom({
     }
   }
   scene.setActiveNpc(activeActor.id);
-  // A real world-space teaching station, not a permanently visible mock panel.
-  // All task state continues to come from the shared ordered-quest controller.
-  const teachingStationX = boardStationForLocation(location.id);
-  if (teachingStationX != null) ensureMengjinStylesheet();
-  const stationButton = teachingStationX == null ? null :
-    node('button', '查看教学玉版', stage.querySelector('.room-world'));
-  if (stationButton) {
-    stationButton.type = 'button';
-    stationButton.className = 'mj-board-hotspot' +
-      (location.id === 'mengjin-jade-courtyard' ? ' mj-board-hotspot--jade' : '');
-    // 各教学关卡有独立的物件高度，仍共享房间世界的镜头位移。
-    stationButton.dataset.teachingLocation = location.id;
-    stationButton.title = '走近此处查看本场教学题板';
-    stationButton.setAttribute('aria-label', '走近题板并互动');
-    stationButton.hidden = true;
-    stationButton.addEventListener('click', event => {
-      event.stopPropagation();
-      approachTeachingStation();
-    });
-  }
 
   const soloDeskButton = soloNarration ?
     node('button','翻阅案上算稿',stage.querySelector('.room-world')) : null;
@@ -258,7 +235,7 @@ export function createRoom({
     soloDeskButton.setAttribute('aria-label','走近书案并翻阅算稿，听子自述');
     soloDeskButton.addEventListener('click',event=>{
       event.stopPropagation();
-      if (boardOpen || dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
+      if (dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
       if (near()) perform(startSceneConversation);
       else {tapTarget=soloDeskX;tapInteract={type:'npc',actorId:activeActor.id};
         notify('正走向书案，准备整理算稿。');}
@@ -282,7 +259,7 @@ export function createRoom({
     // 对话等进行中的状态下，点任务书不作任何反应：不打开任务书，
     // 也不像从前那样顺带把对话关掉。拦截只放在这一处入口，
     // 任务书内部不再另设忙碌时禁止前往的判断。
-    if (dialogOpen || boardOpen || sceneBusy || actionBusy || questMutationPending) return;
+    if (dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
     openTaskPanel();
   });
   taskToggle.className = 'room-taskbar-toggle';
@@ -317,7 +294,7 @@ export function createRoom({
   }
   let chapterExpanded = true;
   const expandedQuestBranches = new Set();
-  let selectedSpotReviewQuestId = (returnContext?.catalogEntryId || returnContext?.catalogBoardId)
+  let selectedSpotReviewQuestId = returnContext?.catalogEntryId
     ? (returnContext?.questId || null) : null;
 
 const inventoryBar = node('section', undefined, host);
@@ -453,7 +430,7 @@ function openBagPanel() {
   let haiFacing = 'front', facingVersion = 0;
   const lastTapByKey = new Map();
   function resetMotion() { runningFast = sprinting = false; jumpElapsed = JUMP_DURATION; lastTapByKey.clear(); }
-  function movementAllowed() { return !boardOpen && !dialogOpen && taskPanel.hidden && inventoryBar.hidden && !sceneBusy && !actionBusy && !questMutationPending && !questNavigationBusy && !itemInspector.isOpen(); }
+  function movementAllowed() { return !dialogOpen && taskPanel.hidden && inventoryBar.hidden && !sceneBusy && !actionBusy && !questMutationPending && !questNavigationBusy && !itemInspector.isOpen(); }
   let frameHandle = 0;
   let typingTimer = null;
   let dialogueGeneration = 0;
@@ -474,6 +451,9 @@ function openBagPanel() {
   let questNavigationBusy = false;
   let pendingDialogueTarget = null;
   let storyPlayer = null;
+  let embedNode = null;
+  let embedImg = null;
+  let embedDim = null;
   let dialogueLayout=null,autoButton=null,skipButton=null;
   let currentDialogueEntry=null;
   let recallPanel=null,recallButton=null,recallPlayback=null,recallReturnFocus=null;
@@ -727,7 +707,7 @@ function openBagPanel() {
   // the completed quest's '重温本场' button and review-dialogue return all open
   // the SAME task-book page; none creates a second modal or writes quest state.
   function openSpotReviewInTaskBook(preferredQuestId = sceneQuest?.id) {
-    if (!running || boardOpen) return;
+    if (!running) return;
     const available=reviewScenesAtSpot(chapter,state,location.id);
     const chosen=available.find(item=>item.questId===preferredQuestId) || available[0];
     if (!chosen) {
@@ -869,7 +849,7 @@ function openBagPanel() {
       for (const entry of chosenReview.entries) {
         const stepButton=control('',objectives,()=>perform(async()=>{
           if (!running || questMutationPending || questNavigationBusy ||
-              sceneBusy || actionBusy || boardOpen || typeof onVisitStoryAct!=='function') return;
+              sceneBusy || actionBusy || typeof onVisitStoryAct!=='function') return;
           // Recompute after every render: progress can change while the book is open.
           const fresh=reviewScenesAtSpot(chapter,state,location.id)
             .find(item=>item.questId===chosenReview.questId);
@@ -889,7 +869,7 @@ function openBagPanel() {
         }));
         stepButton.className='room-quest-review-step';
         node('span',entry.title,stepButton).className='room-quest-objective-text';
-        node('small',entry.kind==='board'?'题板':'对白',stepButton);
+        node('small',entry.kind==='level'?'关卡':'对白',stepButton);
       }
     } else if (current) {
       // Only defined steps are displayed. Test data uses plain 步骤一/步骤二;
@@ -1039,11 +1019,6 @@ function openBagPanel() {
             openSpotReviewInTaskBook(sceneQuest.id);
             return;
           }
-          if (activeSceneStep(sceneQuest, currentSceneProgress())?.condition?.boardId) {
-            closeTaskPanel();
-            approachTeachingStation();
-            return;
-          }
           if (destination.target.type === 'level') await beginSceneExercise();
           else {
             closeTaskPanel();
@@ -1122,18 +1097,11 @@ function openBagPanel() {
       facing: ['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) ? haiFacing : undefined,
       height: jumpArc(flightProgress),
     });
-    const teachingX = currentTeachingStation();
-    if (stationButton) {
-      stationButton.hidden = teachingX == null;
-      stationButton.style.left = `${teachingStationX * scene.metrics().units}px`;
-    }
     if (soloDeskButton) {
-      soloDeskButton.hidden = teachingX != null || !sceneHere;
+      soloDeskButton.hidden = !sceneHere;
       soloDeskButton.style.left = `${soloDeskX * scene.metrics().units}px`;
     }
-    const nearTeaching = teachingX != null && Math.abs(state.position.x - teachingX) <= 110;
-    const hint = nearTeaching ? '按 E 查看教学玉版；也可从任务书前往'
-      : soloNarration && near() ? '按 E 翻阅算稿，听子自述'
+    const hint = soloNarration && near() ? '按 E 翻阅算稿，听子自述'
       : near() || nearObject() ? '按 E 交谈 / 调查'
       : 'A/D 或 ←/→ 移动，双击方向键奔跑，S/↓ 正面站立，E 交谈；点击地面行走';
     if (line.textContent !== hint) line.textContent = hint;
@@ -1141,11 +1109,11 @@ function openBagPanel() {
     const actorScreenX = activeActor ? scene.screenX(activeActor.x) : 0;
     const offscreen = actorScreenX < 16 || actorScreenX > metrics.viewportWidth - 16;
     approachButton.hidden = !sceneHere || soloNarration || !activeActor || !offscreen ||
-      near(activeActor) || tapTarget != null || dialogOpen || boardOpen || !taskPanel.hidden;
+      near(activeActor) || tapTarget != null || dialogOpen || !taskPanel.hidden;
     if (!approachButton.hidden) approachButton.textContent = `走近${activeActor.name}`;
   }
   function approachActor(actor) {
-    if (!actor || dialogOpen || boardOpen || !taskPanel.hidden ||
+    if (!actor || dialogOpen || !taskPanel.hidden ||
         sceneBusy || actionBusy || questMutationPending) return;
     if (near(actor)) return interact(actor.id);
     setActiveActor(actor.id);
@@ -1324,6 +1292,9 @@ function openBagPanel() {
     legacyAuto=false;
     storyPlayer?.dispose();
     storyPlayer = null;
+    embedNode = null;
+    embedImg = null;
+    embedDim = null;
     storyRenderKey = '';
     storyContext = null;
     dialogOpen = false;
@@ -1406,24 +1377,6 @@ function openBagPanel() {
   // labels, dialogue entry, checkpoint names and replay; quest-flow plus the
   // standard dialogue event adapter own every state transition.
   const currentSceneProgress = () => sceneProgress(state, chapter, sceneQuest);
-  function currentTeachingStation() {
-    if (!sceneHere || teachingStationX == null) return null;
-    return activeSceneStep(sceneQuest, currentSceneProgress())?.condition?.boardId
-      ? teachingStationX : null;
-  }
-  function approachTeachingStation() {
-    const x = currentTeachingStation();
-    if (!running || x == null || dialogOpen || boardOpen || sceneBusy ||
-        actionBusy || questMutationPending) return;
-    closeTaskPanel();
-    if (Math.abs(state.position.x - x) <= 110) {
-      perform(() => openCurrentTeachingBoard());
-    } else {
-      tapTarget = x;
-      tapInteract = {type:'teaching-board'};
-      notify('正前往教学玉版处。');
-    }
-  }
 
   async function acceptSceneQuest() {
     const progress = currentSceneProgress();
@@ -1446,54 +1399,8 @@ function openBagPanel() {
     }
   }
 
-  async function openCurrentTeachingBoard({catalogBoardId = null} = {}) {
-    if (!running || boardOpen) return;
-    const progress = currentSceneProgress();
-    const step = activeSceneStep(sceneQuest, progress);
-    if (!catalogBoardId && !questPrerequisitesSatisfied(chapter,state,sceneQuest)) {
-      notify('请先完成前一场正式剧情，再进行本次教学。'); return;
-    }
-    const boardId = catalogBoardId || step?.condition?.boardId;
-    if (!boardId) return;
-    if (!catalogBoardId) await acceptSceneQuest();
-    closeDialogue();
-    closeTaskPanel();
-    boardOpen = true;
-    try {
-      const mounted = await mountMengjinBoard({
-        host, boardId, readonly: Boolean(catalogBoardId),
-        onSolved: async (answers) => {
-          if (!running) return;
-          boardOpen = false;
-          boardDispose = null;
-          if (catalogBoardId) {
-            notify('题板回顾完成，不改变原有任务进度。');
-            return;
-          }
-          const context = sceneDialogueContext(chapter, sceneQuest, currentSceneProgress());
-          if (!context || context.stepId !== step.id) {
-            throw new Error('当前任务已经变化，请从任务书重新打开题板。');
-          }
-          openDialogue(false, {...context, boardAnswers:answers});
-        },
-        onClose: () => {
-          boardOpen = false; boardDispose = null;
-        },
-      });
-      if (!running) mounted.close();
-      else if (boardOpen) boardDispose = mounted.close;
-    } catch (error) {
-      boardOpen = false;
-      boardDispose = null;
-      throw error;
-    }
-  }
-
   function showSceneConversation({review = false} = {}) {
     if (!running || !sceneHere) return;
-    if (!review && activeSceneStep(sceneQuest, currentSceneProgress())?.condition?.boardId) {
-      approachTeachingStation(); return;
-    }
     const context = sceneDialogueContext(chapter, sceneQuest,
       currentSceneProgress(), {review});
     if (!context) { notify('此任务暂未配置当前阶段的对白。'); return; }
@@ -1553,10 +1460,6 @@ function openBagPanel() {
       if (running) {
         if (!activeSceneStep(sceneQuest,currentSceneProgress())) {
           openSpotReviewInTaskBook(sceneQuest.id);
-        } else if (activeSceneStep(sceneQuest, currentSceneProgress())?.condition?.boardId) {
-          // The NPC points the player toward the physical station.
-          sceneBusy = false;
-          approachTeachingStation();
         } else showSceneConversation();
       }
     } finally {
@@ -1598,15 +1501,6 @@ function openBagPanel() {
       // All newly finished scene steps use the SAME evidence-producing path
       // as a newly authored quest; only a failed second PUT retries submission.
       if (event) {
-        const finishedStep = sceneQuest.steps.find(step => step.id === event.stepId);
-        const boardId = finishedStep?.condition?.boardId;
-        if (boardId) {
-          if (!context.boardAnswers) {notify('请先完成题板操作，才能记录这一步。');return;}
-          event.updated.steps[event.stepId].evidence = {
-            ...event.updated.steps[event.stepId].evidence,
-            boardId, boardAnswers:context.boardAnswers,
-          };
-        }
         await persistQuestProgress(event.progress, event.updated,
           sceneCheckpoint(chapter, sceneQuest, 'step', event.stepId));
       }
@@ -1803,6 +1697,17 @@ function openBagPanel() {
     lineNode.textContent = snapshot.text;
     // Keep new lines visible; do not fight a reader scrolling an already complete line.
     if (oldText !== snapshot.text && !lineComplete) lineNode.scrollTop = lineNode.scrollHeight;
+    // 剧情接口的 embed 媒体：只在带媒体的那一句显示于屏幕中央，
+    // 其余画面（顶栏与对话框除外）压暗；下一句没有媒体时自动收起，
+    // 对话播放不中断。
+    if (embedNode) {
+      const media = snapshot.media;
+      const showing = media?.display === 'embed' && media.type === 'image' && Boolean(media.path);
+      if (showing && embedImg.getAttribute('src') !== media.path) embedImg.src = media.path;
+      embedNode.hidden = !showing;
+      if (embedDim) embedDim.hidden = !showing;
+      dialogue.classList.toggle('room-dialogue--showcase', showing);
+    }
     const renderKey = `${snapshot.paragraphId}:${snapshot.lineIndex}:${snapshot.phase}:${snapshot.canGoBack}:${snapshot.canGoForward}`;
     if (renderKey === storyRenderKey) return;
     storyRenderKey = renderKey;
@@ -1913,6 +1818,15 @@ function openBagPanel() {
     lineComplete = lineCharacters.length === 0;
     dialogue.className = "room-dialogue room-dialogue--open" + (scripted ? ' room-dialogue--story' : '');
     dialogue.replaceChildren();
+    embedNode = node('figure', undefined, stage);
+    embedNode.className = 'npc-dialogue-embed';
+    embedNode.hidden = true;
+    embedImg = node('img', undefined, embedNode);
+    embedImg.alt = '';
+    embedImg.setAttribute('aria-hidden', 'true');
+    embedDim = node('div', undefined, stage);
+    embedDim.className = 'npc-dialogue-embed-dim';
+    embedDim.hidden = true;
     const layout = node('div', undefined, dialogue);
     layout.className = 'npc-dialogue-layout';
     dialogueLayout=layout;
@@ -1999,11 +1913,6 @@ function openBagPanel() {
       if (!lineComplete) finishTyping();
       return;
     }
-    if (!actorId && currentTeachingStation() != null &&
-        Math.abs(state.position.x - currentTeachingStation()) <= 110) {
-      approachTeachingStation();
-      return;
-    }
     if (!actorId && nearObject()) {
       perform(inspectRoomObject);
       return;
@@ -2067,7 +1976,7 @@ function openBagPanel() {
     }
   }
   function onCanvasClick(event) {
-    if (boardOpen || !running || dialogOpen || !canvas.getBoundingClientRect) return;
+    if (!running || dialogOpen || !canvas.getBoundingClientRect) return;
     const bounds = canvas.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
     const cssX = event.clientX - bounds.left;
@@ -2080,13 +1989,7 @@ function openBagPanel() {
       approachActor(clickedActor);
       return;
     }
-    const teachingX = currentTeachingStation();
-    if (teachingX != null && Math.abs(cssX - scene.screenX(teachingX)) < 50 &&
-        cssY > bounds.height * .40 && cssY < bounds.height * .82) {
-      approachTeachingStation();
-      return;
-    }
-    if (soloNarration && currentTeachingStation() == null &&
+    if (soloNarration &&
         Math.abs(cssX - scene.screenX(soloDeskX)) < 76 &&
         cssY > bounds.height*.44 && cssY < bounds.height*.82) {
       if (near(activeActor)) interact(activeActor.id);
@@ -2105,13 +2008,6 @@ function openBagPanel() {
     }
   }
   function onKeyDown(event) {
-    if (boardOpen) {
-      if (event.code === 'Escape') {
-        event.preventDefault();
-        host.querySelector('.mj-board-modal .mj-story-quiet')?.click();
-      }
-      return;
-    }
     const isInput = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
     if (!running || (!dialogOpen && isInput)) return;
     const code = event.code;
@@ -2248,9 +2144,6 @@ function openBagPanel() {
           const npc = actors.find(item => item.id === action.actorId);
           if (near(npc)) interact(npc.id);
         } else if (action === 'object' && nearObject()) interact();
-        else if (action?.type === 'teaching-board' && currentTeachingStation() != null) {
-          approachTeachingStation();
-        }
       } else move(Math.sign(distance) * MOVE_SPEED * dt, false);
     }
     draw(dt);
@@ -2278,12 +2171,10 @@ function openBagPanel() {
   renderTaskPanel(); refreshTaskbar();
   frameHandle = requestAnimationFrame(frame);
   // A chapter-directory visit is read-only: no quest progress or scores change.
-  if (returnContext?.catalogEntryId || returnContext?.catalogBoardId) {
+  if (returnContext?.catalogEntryId) {
     queueMicrotask(() => {
       if (!running) return;
-      if (returnContext.catalogBoardId) {
-        perform(() => openCurrentTeachingBoard({catalogBoardId:returnContext.catalogBoardId}));
-      } else if (chapter.dialogues?.some(item => item.id === returnContext.catalogEntryId)) {
+      if (chapter.dialogues?.some(item => item.id === returnContext.catalogEntryId)) {
         openDialogue(false, {kind:'catalog-review', questId:returnContext.questId, entryId:returnContext.catalogEntryId});
       }
     });
@@ -2292,7 +2183,6 @@ function openBagPanel() {
     running = false;
     stage.inert = false;
     topbar.inert = false;
-    boardDispose?.(); boardDispose = null; boardOpen = false;
     closeDialogue();
     cancelDialogueTimers();
     cancelAnimationFrame(frameHandle);

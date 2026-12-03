@@ -85,7 +85,7 @@ export function reviewScenesAtSpot(chapter,state,locationId) {
     if (progress?.status!=='submitted') return [];
 
     const completed=completedSceneReviewEntries(chapter,quest,progress)
-      .filter(entry=>entry.kind==='dialogue'||entry.kind==='board');
+      .filter(entry=>entry.kind==='dialogue');
     const completedByStep=new Map(completed.map(entry=>[entry.stepId,entry]));
     const entries=(quest.steps||[]).flatMap(step=>{
       if (step.condition?.type==='level-completed') {
@@ -112,9 +112,6 @@ export function reviewEntryRoute(scene,entry) {
   if (!scene || !scene.entries?.includes(entry)) return null;
   if (entry.kind==='dialogue') return {
     locationId:scene.locationId,questId:scene.questId,catalogEntryId:entry.targetId,
-  };
-  if (entry.kind==='board') return {
-    locationId:scene.locationId,questId:scene.questId,catalogBoardId:entry.targetId,
   };
   if (entry.kind==='level') return {
     locationId:scene.locationId,questId:scene.questId,

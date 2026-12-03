@@ -1806,3 +1806,12 @@
     --npc-panel-bottom: 8px;
   }
 }
+
+/* 剧情 embed 媒体：显示在屏幕中央，只跟随带媒体的那一句；
+   展示时除顶栏与对话框外其余画面压暗（与回顾窗口同款压暗层）。 */
+.npc-dialogue-embed{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;pointer-events:none;z-index:210}
+.npc-dialogue-embed[hidden]{display:none}
+.npc-dialogue-embed img{display:block;max-width:min(680px,72vw);max-height:46vh;width:auto;height:auto;border-radius:6px;box-shadow:0 12px 32px rgba(20,16,10,.38)}
+#app.page--room .npc-dialogue-embed-dim{position:fixed;left:0;right:0;top:var(--ui-header-height,58px);bottom:0;background:rgba(15,13,10,.5);z-index:190;pointer-events:none}
+#app.page--room .npc-dialogue-embed-dim[hidden]{display:none}
+#app.page--room .room-dialogue.room-dialogue--open.room-dialogue--showcase{z-index:200}
