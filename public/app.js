@@ -1,6 +1,6 @@
 /* ZSHXJ QUEST NAVIGATION V2 */
 /* 学生游戏入口：身份认证、章节导航、进度保存与个人成绩。 */
-import { cloudDescend, primeSceneArt } from "./transition.js?v=glide-3";
+import { cloudDescend, primeSceneArt } from "./transition-router.js?v=dual-1";
 import { mountStoryFeel } from "./story-feel.js";
 import { getMapStyle, mapStylePreference, syncMapStylePage } from "./map-style.js?v=dual-c054-2";
 import {
@@ -533,7 +533,7 @@ function showSettings() {
     mapStyleButton.setAttribute('aria-pressed', String(redrawn));
   }
   updateMapStyleButton();
-  el('p', '同时切换大地图、小地图及配套标点；返回地图后生效。', panel);
+  el('p', '同时切换大地图、小地图及配套标点与场景转场；返回地图后生效。', panel);
   button('返回', root, returnTo).className = 'settings-page-back';
 }
 /* Map landmarks are image-relative points. 0..1 coordinates keep city
