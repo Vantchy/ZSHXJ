@@ -1,0 +1,269 @@
+/* 电路工坊：原成绩页背景 + 用户提供的原版电路元件卡片。
+   只有布局、交互状态与金丝线路。没有底板、木纹或额外进度条。 */
+body:has(#app.page--workshop-page) {
+  background:#ead9bc url('/assets/results/phoenix-background.webp')
+    center/cover fixed no-repeat;
+}
+#app.page.page--workshop-page {
+  width:100%;max-width:none;
+  height:100dvh;min-height:100dvh;
+  padding:0;margin:0;overflow:hidden;
+  display:flex;flex-direction:column;
+  background:transparent;color:var(--ink);
+}
+#app.page--workshop-page .wk-bar {
+  height:var(--ui-header-height,58px);min-height:var(--ui-header-height,58px);
+  flex:none;display:flex;align-items:center;gap:18px;
+  width:100%;box-sizing:border-box;
+  padding:0 var(--ui-header-gutter,clamp(12px,2vw,32px));
+  background:var(--ink);color:var(--paper);
+  border-bottom:1px solid var(--bronze-deep);
+}
+#app.page--workshop-page .wk-brand {
+  flex:none;border:0;background:none;min-height:0;padding:0;margin:0;
+  color:var(--paper);
+  font:600 var(--ui-brand-size,19px)/1.3 var(--font-display);
+  letter-spacing:.065em;
+}
+#app.page--workshop-page .wk-location {
+  color:#ecd9b5;font:600 14px/1.2 var(--font-heading);
+  letter-spacing:.06em;
+}
+#app.page--workshop-page .wk-right {
+  margin-left:auto;display:flex;align-items:center;gap:14px;
+}
+#app.page--workshop-page .wk-wallet {
+  display:flex;align-items:center;gap:6px;white-space:nowrap;
+  color:var(--paper);font:600 14px/1 var(--font-body);
+}
+#app.page--workshop-page .wk-coin {
+  width:26px;height:26px;display:block;object-fit:contain;
+}
+#app.page--workshop-page .wk-back {
+  flex:none;width:76px;height:34px;min-height:0;
+  padding:0;border:0;box-shadow:none;
+  background:url('/assets/quests/back-button.webp') center/100% 100% no-repeat;
+}
+#app.page--workshop-page .wk-back:hover {filter:brightness(1.08);transform:none;}
+
+/* Camera: the background stays still, while all cards and wires pan together. */
+#app.page--workshop-page .wk-viewport {
+  position:relative;flex:1;min-height:0;
+  width:100%;max-width:none;margin:0;padding:0;
+  overflow:hidden;overscroll-behavior:none;
+  touch-action:none;cursor:grab;
+  user-select:none;-webkit-user-select:none;
+}
+#app.page--workshop-page .wk-viewport.is-panning {cursor:grabbing}
+#app.page--workshop-page .wk-surface {
+  position:relative;transform-origin:0 0;
+  will-change:transform;
+  user-select:none;-webkit-user-select:none;
+}
+#app.page--workshop-page .wk-wires {
+  position:absolute;inset:0;width:100%;height:100%;
+  overflow:visible;pointer-events:none;
+}
+#app.page--workshop-page .wk-wire {
+  fill:none;stroke-linecap:round;stroke-linejoin:round;
+  vector-effect:non-scaling-stroke;
+}
+#app.page--workshop-page .wk-wire--gold {
+  /* Same warm golden-tan as the earlier completed-card artwork. */
+  stroke:#dda971;stroke-width:1.16;
+  filter:drop-shadow(0 0 1.15px rgba(175,113,48,.68))
+         drop-shadow(0 0 2.8px rgba(238,192,114,.75));
+}
+
+/* Original 480x416 transparent circuit-element plate, unchanged proportion. */
+#app.page--workshop-page .wk-card {
+  position:absolute;z-index:2;
+  width:196px;height:170px;min-height:0;
+  transform:translate(-50%,-50%);
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:5px;
+  margin:0;padding:24px 24px 20px;
+  border:0;border-radius:0;box-shadow:none;
+  background:transparent;
+  text-align:center;cursor:pointer;
+  font-family:var(--font-heading);
+  white-space:normal;overflow:visible;
+  user-select:none;-webkit-user-select:none;
+  -webkit-user-drag:none;
+  touch-action:none;
+}
+#app.page--workshop-page .wk-card::before {
+  content:"";position:absolute;z-index:0;inset:0;pointer-events:none;
+  background:url('/assets/workshop/palette-card-unified.webp')
+    center/100% 100% no-repeat;
+}
+#app.page--workshop-page .wk-card--done::before {
+  /* Completed card uses the SAME original pale artwork/tone as the ready card. */
+  filter:saturate(.92) brightness(1.025);
+}
+#app.page--workshop-page .wk-card--ready::before {
+  filter:saturate(.92) brightness(1.025);
+}
+#app.page--workshop-page .wk-card--locked::before {
+  filter:grayscale(.76) saturate(.58) brightness(.98);
+}
+#app.page--workshop-page .wk-card:hover:not(:disabled)::before {
+  opacity:.95;
+}
+#app.page--workshop-page .wk-card:hover:not(:disabled) {
+  transform:translate(-50%,-50%);
+}
+#app.page--workshop-page .wk-card--locked {
+  opacity:.65;cursor:grab;
+}
+#app.page--workshop-page .wk-card[aria-disabled="true"] {cursor:grab}
+#app.page--workshop-page .wk-viewport.is-panning .wk-card {
+  cursor:grabbing;
+}
+#app.page--workshop-page .wk-kicker {
+  position:relative;z-index:1;
+  color:#8c7358;font:500 11px/1.2 var(--font-heading);
+  letter-spacing:.12em;pointer-events:none;
+}
+#app.page--workshop-page .wk-name {
+  position:relative;z-index:1;
+  max-width:154px;min-width:0;
+  color:#5d412c;font:650 15px/1.35 var(--font-heading);
+  overflow-wrap:anywhere;pointer-events:none;
+}
+#app.page--workshop-page .wk-card--locked .wk-name {color:#89877d}
+#app.page--workshop-page .wk-card--ready .wk-name {color:#664a37}
+#app.page--workshop-page .wk-card--done .wk-name {color:#664a37;font-weight:650}
+#app.page--workshop-page .wk-card--done .wk-kicker {color:#8c7358}
+#app.page--workshop-page .wk-completed-caption {
+  position:relative;z-index:1;
+  color:#9b754d;
+  font:500 10px/1.15 var(--font-heading);
+  letter-spacing:.03em;pointer-events:none;
+}
+#app.page--workshop-page .wk-card--appearing {
+  opacity:0;pointer-events:none;
+}
+#app.page--workshop-page .wk-card--appearing.wk-card--shown {
+  opacity:1;pointer-events:auto;transition:opacity .35s ease;
+}
+#app.page--workshop-page .wk-error {
+  position:absolute;z-index:5;left:50%;top:68px;
+  transform:translateX(-50%);max-width:88vw;
+  padding:7px 14px;color:#9d3e2e;background:var(--paper);
+  font:600 12px/1.5 var(--font-body);
+}
+#app.page--workshop-page .wk-error[hidden]{display:none}
+#app.page--workshop-page .wk-empty{
+  position:absolute;left:50%;top:40%;
+  transform:translate(-50%,-50%);
+  color:#715138;font:600 16px/1.5 var(--font-heading);
+}
+#app.page--home > button.home-workshop-entry {color:#f1d8ae}
+#app.page--home > button.home-workshop-entry::after {
+  content:"器艺";display:inline-block;
+  margin-left:10px;padding-left:11px;
+  border-left:1px solid rgba(248,222,177,.57);
+  color:#e8c494;font:500 10px/1.35 var(--font-heading);
+}
+@media(max-width:760px){
+  body:has(#app.page--workshop-page){background-attachment:scroll}
+  #app.page--workshop-page .wk-bar{gap:10px;padding:0 11px}
+  #app.page--workshop-page .wk-brand{font-size:13px;letter-spacing:.02em}
+  #app.page--workshop-page .wk-location{font-size:12px}
+  #app.page--workshop-page .wk-right{gap:5px}
+  #app.page--workshop-page .wk-wallet{font-size:12px;gap:3px}
+  #app.page--workshop-page .wk-coin{width:17px;height:17px}
+  #app.page--workshop-page .wk-back{width:55px;height:27px}
+}
+@media(prefers-reduced-motion:reduce) {
+  #app.page--workshop-page .wk-card--appearing.wk-card--shown{
+    transition:none;
+  }
+}
+
+/* First-class task-book entrance, equal in prominence to Chapter 1 · Map.
+ * It shares the PROJECT'S chapter-tab.webp art, but has an independent
+ * craft emblem and no chapter-expand chevron or tiny subtask label. */
+#app:is(.page--room,.page--map) .room-quest-workshop-nav {
+  display:grid;flex:0 0 auto;align-items:center;
+  grid-template-columns:24px minmax(0,1fr);
+  column-gap:4px;
+  width:100%;height:clamp(35px,4.35vw,55px);
+  min-height:clamp(35px,4.35vw,55px);
+  margin:0 0 clamp(6px,.85vw,11px);
+  padding:0 clamp(12px,1.1vw,17px) 0 clamp(23px,2vw,31px);
+  border:0;border-radius:0;box-shadow:none;
+  background:url('/assets/quests/chapter-tab.webp')
+    center/100% 100% no-repeat;
+  color:#ffe6b6;
+  font:700 clamp(12px,1.17vw,18px)/1.2 var(--room-font);
+  letter-spacing:.11em;text-align:center;cursor:pointer;
+}
+#app:is(.page--room,.page--map) .room-quest-workshop-nav:hover {
+  background:url('/assets/quests/chapter-tab.webp')
+    center/100% 100% no-repeat;
+  filter:brightness(1.16);transform:none;color:#fff2d1;
+}
+#app:is(.page--room,.page--map) .room-quest-workshop-nav:focus-visible {
+  outline:2px solid #ebcb8d;outline-offset:2px;
+  background:url('/assets/quests/chapter-tab.webp')
+    center/100% 100% no-repeat;
+}
+#app:is(.page--room,.page--map) .room-quest-workshop-nav .room-quest-workshop-icon {
+  display:block;width:clamp(18px,1.7vw,23px);height:clamp(18px,1.7vw,23px);
+  object-fit:contain;opacity:.91;
+  filter:sepia(.18) brightness(1.28);
+}
+#app:is(.page--room,.page--map) .room-quest-workshop-nav .room-quest-chapter-name {
+  min-width:0;text-align:center;color:#ffe8bf;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  padding-right:24px;transform:none;
+}
+#app:is(.page--room,.page--map) .room-quest-workshop-nav::after,
+#app:is(.page--room,.page--map) .room-quest-workshop-nav small {
+  content:none;display:none;
+}
+
+/* Match the original chapter banner's responsive dimensions exactly. */
+@media (max-width:1020px) and (min-width:761px) {
+  #app:is(.page--room,.page--map) .room-quest-workshop-nav {
+    height:36px;min-height:36px;font-size:12px;
+  }
+}
+@media (max-width:760px) {
+  #app:is(.page--room,.page--map) .room-quest-workshop-nav {
+    width:min(82%,335px);height:43px;min-height:43px;
+    padding:0 12px 0 30px;font-size:13px;
+  }
+}
+
+/* Verified grade notice is text INSIDE the task objectives, not a green card. */
+#app:is(.page--room,.page--map) .room-quest-workshop-proof {
+  flex:0 0 auto;display:flex;align-items:center;flex-wrap:wrap;gap:7px;
+  margin:0;padding:5px 4px 2px 9px;
+  border:0;background:none;color:#6d5a44;
+  font:500 clamp(11px,.98vw,14px)/1.35 var(--room-font,var(--font-heading));
+}
+#app:is(.page--room,.page--map) .room-quest-workshop-proof strong {
+  font-weight:650;color:#4c735e;
+}
+#app:is(.page--room,.page--map) .room-quest-workshop-proof span {
+  min-width:0;flex:1 1 120px;
+}
+#app:is(.page--room,.page--map) .room-quest-workshop-replay {
+  flex:0 0 auto;min-height:24px;display:inline-flex;
+  border:0;border-bottom:1px solid #8c6044;border-radius:0;
+  background:none;box-shadow:none;
+  padding:2px 3px;color:#8d4b32;
+  font:600 clamp(11px,.94vw,13px)/1.3 var(--room-font,var(--font-heading));
+  cursor:pointer;
+}
+#app:is(.page--room,.page--map) .room-quest-workshop-replay:hover {color:#a33327;transform:none;}
+
+\
+
+/* 小房间已取消无效的设置入口：保留原返回栏布局。 */
+#app.page--room .room-topbar > button.room-mini-map {
+  margin-left:auto !important;
+}
