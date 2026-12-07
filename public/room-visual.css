@@ -852,6 +852,34 @@
   font:750 clamp(19px,1.75vw,26px)/1.24 var(--room-font);
   overflow-wrap:anywhere;
 }
+/* Completion celebration: cinnabar lines strike the finished quest's
+   objectives, then the newly unlocked quest dissolves into the list
+   with an irregular edge. While celebrating, done objectives start
+   un-struck so the strike can be seen happening. */
+#app:is(.page--room,.page--map) .room-quest-objective-text.has-strike {
+  position:relative;
+}
+#app:is(.page--room,.page--map) .room-quest-objectives.celebrating
+  .room-quest-objective.is-done .room-quest-objective-text {
+  color:#47311e;text-decoration:none;transition:color .65s ease;
+}
+#app:is(.page--room,.page--map) .room-quest-objectives.celebrating
+  .room-quest-objective.is-done .room-quest-objective-text.is-struck {
+  color:#9a8271;
+}
+/* The strike is revealed by clipping an overlay copy of the objective
+   text that already carries the static done style (faded color plus
+   line-through). The revealed line is the real text-decoration, so
+   handing over to the static style afterwards is pixel-identical. */
+#app:is(.page--room,.page--map) .room-quest-strike-overlay {
+  position:absolute;left:0;top:0;width:100%;
+  color:#9a8271;text-decoration:line-through;text-decoration-thickness:2px;
+  clip-path:inset(0 100% 0 0);pointer-events:none;
+}
+#app:is(.page--room,.page--map) .is-struck .room-quest-strike-overlay {
+  transition:clip-path .65s cubic-bezier(.6,.05,.3,1);
+  clip-path:inset(0 0 0 0);
+}
 #app:is(.page--room,.page--map) .room-quest-detail-header p {
   display:block;margin:0;color:#533b29;
   font:600 clamp(14px,1.12vw,18px)/1.45 var(--room-font);
