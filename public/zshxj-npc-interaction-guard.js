@@ -158,6 +158,7 @@ async function showIdleDialogue(intent) {
   sheet.className = "room-dialogue room-dialogue--open zshxj-npc-idle-fallback";
   sheet.setAttribute("role","dialog");
   sheet.setAttribute("aria-label",`与${actor.name}对话`);
+  sheet.dataset.npcId = actor.id;
   sheet.setAttribute("aria-modal","false");
 
   const layout=document.createElement("div");
@@ -185,6 +186,9 @@ async function showIdleDialogue(intent) {
   leave.className="npc-dialogue-option npc-dialogue-option--leave";
   leave.textContent="结束对话";
   leave.addEventListener("click",closeIdle);
+  // The sheet covers the NPC's lower body; clicking it ends the idle
+  // sentence instead of being a dead click.
+  sheet.addEventListener("click",closeIdle);
   options.append(leave);
   body.append(options);
   layout.append(body);
@@ -235,6 +239,14 @@ function dismissUnrequestedBook(panel) {
 
 function onPanelOpen(panel) {
   if (!panel || panel.hidden || !roomActive()) return;
+  // A deliberate open (quest completion pop-up) is marked by room.js;
+  // it is wanted, unlike the unrequested opens dismissed below.
+  if (panel.dataset.requestedOpen === "1") {
+    delete panel.dataset.requestedOpen;
+    resetIntent();
+    closeIdle();
+    return;
+  }
   const intent=currentIntent();
   if (!intent || intent.type==="taskbook") {
     if (intent?.type==="taskbook") resetIntent();
@@ -316,8 +328,15 @@ function clickCapture(event) {
   }
   if(activeIdle && !target.closest(".zshxj-npc-idle-fallback") &&
      target.closest(".room-actor--npc,.room-touch-interact")) {
-    // Require ending the idle sentence before starting a different action;
-    // the original room.js has its own dialogOpen flag, so do not race it.
+    const clickedId = buttonNPC(target)?.getAttribute("data-npc-id");
+    if (clickedId && clickedId !== activeIdle.dataset.npcId) {
+      // A different NPC: end the idle sentence and let this same click
+      // start talking to them, instead of swallowing it.
+      closeIdle();
+      recordIntent("npc", clickedId);
+      return;
+    }
+    // Same NPC (or unknown): the click just ends the idle sentence.
     event.stopImmediatePropagation();
     event.preventDefault();
     closeIdle();

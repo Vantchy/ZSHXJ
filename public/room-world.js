@@ -85,7 +85,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
     tag.textContent = nameText;
     npc.addEventListener('click', (event) => {
       event.stopPropagation?.();
-      return onNpcClick(entry.id);
+      return onNpcClick(entry.id, event);
     });
     return {element:npc, x:entry.x, id:entry.id};
   });
@@ -183,7 +183,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
       if (next !== gait) { gaitFrame = 0; gaitElapsed = 0; }
       if (moving && !motion.jumping) {
         gaitElapsed += Math.max(0, Math.min(delta, .06));
-        const duration = motion.sprinting ? .075 : .105;
+        const duration = motion.sprinting ? .052 : .075;
         if (gaitElapsed >= duration) {
           const steps = Math.floor(gaitElapsed / duration);
           gaitFrame = (gaitFrame + steps) % playerArt.frames;
