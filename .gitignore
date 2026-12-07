@@ -8,3 +8,21 @@ game.sqlite3-wal
 # The test.sqlite3 fixture is intentionally versioned; ignore its sidecars only.
 test.sqlite3-shm
 test.sqlite3-wal
+
+# Local animation tooling, backups and browser inspection artifacts.
+/DragonBonesJS-master.zip
+/tools/*-backup/
+/tools/*-profile/
+/tools/*-qa.png
+/tools/*-before.png
+/tools/deploy_*.py
+/tools/archive_jump.py
+
+# Local animation tooling, backups and browser inspection artifacts.
+/DragonBonesJS-master.zip
+/tools/*-backup/
+/tools/*-profile/
+/tools/*-qa.png
+/tools/*-before.png
+/tools/deploy_*.py
+/tools/archive_jump.py
