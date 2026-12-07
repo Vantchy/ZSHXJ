@@ -150,6 +150,13 @@
 }
 #app.page--room .room-actor--npc {pointer-events:auto;cursor:pointer;}
 #app.page--room .room-actor--npc:hover .room-actor-nametag {filter:brightness(1.15);}
+/* The authored figure is far larger than the actor button box and its body
+   layer ignores the pointer, so hovering the visible figure often missed
+   the button entirely. Let the NPC figure itself receive the pointer. */
+#app.page--room .room-world .room-actor--npc[data-visual-actor] .room-actor-body {pointer-events:auto;}
+#app.page--room .room-world .room-actor--npc[data-visual-actor]:hover .room-actor-body {
+  filter:brightness(1.13) drop-shadow(0 2px 2px #3b30234f);
+}
 #app.page--room .room-actor-shadow {
   position:absolute; left:6%; right:6%; bottom:-3%; height:9%; border-radius:50%;
   background:rgba(29,22,16,.28); filter:blur(4px); pointer-events:none;
@@ -195,7 +202,7 @@
   /* 字号基准对应四字名；名字更短时由 room-world.js 给 --nametag-font-zoom
      逐级放大字号，牌面本身不变。 */
   font:600 calc(15px * var(--room-actor-scale,1) * var(--nametag-font-zoom,1))/1.15 var(--room-seal-font);
-  letter-spacing:.11em; pointer-events:none;
+  letter-spacing:.11em;
   background:url('/assets/room/npc-nameplate.webp') center / 100% 100% no-repeat;
 }
 #app.page--room .room-status,#app.page--room .room-scene-title,#app.page--room .room-instructions {
@@ -1811,7 +1818,7 @@
    展示时除顶栏与对话框外其余画面压暗（与回顾窗口同款压暗层）。 */
 .npc-dialogue-embed{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;pointer-events:none;z-index:210}
 .npc-dialogue-embed[hidden]{display:none}
-.npc-dialogue-embed img{display:block;max-width:min(680px,72vw);max-height:46vh;width:auto;height:auto;border-radius:6px;box-shadow:0 12px 32px rgba(20,16,10,.38)}
+.npc-dialogue-embed img{display:block;max-width:min(680px,72vw);max-height:46vh;width:auto;height:auto}
 #app.page--room .npc-dialogue-embed-dim{position:fixed;left:0;right:0;top:var(--ui-header-height,58px);bottom:0;background:rgba(15,13,10,.5);z-index:190;pointer-events:none}
 #app.page--room .npc-dialogue-embed-dim[hidden]{display:none}
 #app.page--room .room-dialogue.room-dialogue--open.room-dialogue--showcase{z-index:200}

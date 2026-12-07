@@ -22,7 +22,7 @@ import {reviewScenesAtSpot,reviewEntryRoute} from './story-spot-review.js';
 const WIDTH = ROOM_WORLD_WIDTH;
 const DISTANCE = 145;
 const TYPEWRITER_DELAY = 30;
-const MOVE_SPEED = 86; // World units per second; calmer than the old 185.
+const MOVE_SPEED = 180; // World units per second; players found 86 too slow.
 const RUN_DOUBLE_TAP_MS = 280;
 export function movementSpeed(sprinting) { return MOVE_SPEED * (sprinting ? 2 : 1); }
 const JUMP_DURATION = 620;
@@ -53,8 +53,7 @@ function taskName(status) {
 export function createRoom({
   returnContext = null, playerId = null,
   host, chapter, state, location = {}, characters = {}, wallet = 0, inventory = [],
-  onProfileChange = () => {}, onHome = () => {},
-  onOpenWorkshop = () => {}, onRevisitCircuit = async () => {},
+  onProfileChange = () => {}, onHome = () => {}, onSettings = () => {},
   onAchievements = () => {}, onShop = () => {}, onLeaderboard = () => {},
   onSave: saveDirect, onStartLevel: startLevelDirect,
   onVisitStoryAct = null,
@@ -170,9 +169,12 @@ export function createRoom({
   walletCoin.setAttribute('aria-hidden', 'true');
   node('span', '铜钱', walletNode).className = 'room-wallet-sr';
   const walletValue = node('span', String(wallet), walletNode);
-  // Room navigation returns to the small map. Settings intentionally remain
-  // available only on the login/home screen, not inside an NPC room.
   control('小地图', topbar, () => perform(onExit)).className = 'room-top-action room-mini-map';
+  control('设置', topbar, () => perform(async () => {
+    clearTimeout(saveTimer);
+    await onSave('room_open_settings');
+    onSettings();
+  })).className = 'room-top-action';
 
   const stage = node('main', undefined, host);
   stage.className = 'room-stage' + (storyPreview ? ' room-stage--story-preview' : '') +
@@ -204,6 +206,8 @@ export function createRoom({
     npcPlacements:actors.map(actor=>({...actor,fullArt:npcArtForLocation(location.id, actor, characters)?.full})), getPlayerX: () => state.position.x,
     onNpcClick: actorId => {
       if (dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
+      // Near clicks stop and talk at once; far clicks walk to interaction
+      // range, stop there, and then talk (approachActor handles both).
       return approachActor(actors.find(item => item.id === actorId));
     },
   });
@@ -683,13 +687,14 @@ function openBagPanel() {
   function closeTaskPanel() {
     if (taskPanel.hidden) return;
     taskPanel.hidden = true;
+    delete taskPanel.dataset.requestedOpen;
     stage.inert = false;
     topbar.inert = false;
     taskToggle.setAttribute('aria-expanded', 'false');
     keys.clear();
     taskToggle.focus();
   }
-  function openTaskPanel() {
+  function openTaskPanel({requested = false} = {}) {
     pendingDialogueTarget = null;
     closeDialogue();
     itemInspector.close();
@@ -698,6 +703,9 @@ function openBagPanel() {
     tapTarget = null;
     tapInteract = null;
     renderTaskPanel();
+    // The interaction guard dismisses book opens the player did not ask
+    // for; a post-completion open is deliberate, so mark it before showing.
+    if (requested) taskPanel.dataset.requestedOpen = '1';
     taskPanel.hidden = false;
     stage.inert = true;
     topbar.inert = false; // Task book never disables the independent header.
@@ -789,22 +797,6 @@ function openBagPanel() {
     const left = node('nav', undefined, book);
     left.className = 'room-quest-left';
     left.setAttribute('aria-label', '章节与任务列表');
-    // Workshop is the topmost task-book entry, before the first map.
-    const workshopLink = control('', left, () => perform(async () => {
-      if (!running || questMutationPending || questNavigationBusy || sceneBusy || actionBusy) return;
-      questNavigationBusy = true;
-      try {
-        closeTaskPanel();
-        clearTimeout(saveTimer);
-        await onSave('room_open_circuit_workshop');
-        if (running) await onOpenWorkshop();
-      } finally { questNavigationBusy = false; }
-    }));
-    workshopLink.className = 'room-quest-chapter room-quest-workshop-nav';
-    img(workshopLink, 'quest-group-marker.webp', 'room-quest-workshop-icon');
-    workshopLink.setAttribute('aria-label', '电路工坊 · 独立研习');
-    node('span', '电路工坊', workshopLink).className = 'room-quest-chapter-name';
-
     const chapterButton = control('', left, () => {
       // Preserve the existing list nodes while the collapse motion runs.
       // Re-rendering here would remove the list immediately and kill the animation.
@@ -831,6 +823,7 @@ function openBagPanel() {
         taskPanel.querySelector('.room-quest-task.is-selected')?.focus({preventScroll:true});
       }});
     sections.scrollTop=oldScroll;
+
     const right = node('article', undefined, book);
     right.className = 'room-quest-right';
     const header = node('div', undefined, right);
@@ -888,36 +881,6 @@ function openBagPanel() {
       }
     }
 
-    // This verified official grade may have come from either the story or the
-    // workshop. It already satisfies the circuit step; NPC dialogue is separate.
-    if (!chosenReview && current) {
-      const verified = (current.quest.steps || []).filter(step => {
-        const progress = current.progress?.steps?.[step.id];
-        return step.condition?.type === 'level-completed' &&
-          progress?.status === 'done' &&
-          progress?.evidence?.assessmentType === 'circuit_server' &&
-          progress.evidence.levelId === step.condition.levelId;
-      });
-      if (verified.length) {
-        const proof = node('div', undefined, objectives);
-        proof.className = 'room-quest-workshop-proof';
-        node('strong', '✓ 正式成绩已认定', proof);
-        node('span', '电路步骤已完成，直接继续剧情即可。', proof);
-        for (const step of verified) {
-          const replay = control(`重新练习 · ${step.title}`, proof, () => perform(async () => {
-            if (!running || questMutationPending || questNavigationBusy ||
-                sceneBusy || actionBusy || boardOpen) return;
-            questNavigationBusy = true;
-            try {
-              closeTaskPanel();
-              clearTimeout(saveTimer);
-              await onRevisitCircuit(step.condition.levelId);
-            } finally { questNavigationBusy = false; }
-          }));
-          replay.className = 'room-quest-workshop-replay';
-        }
-      }
-    }
     const footer = node('div', undefined, right);
     footer.className = 'room-quest-footer';
     if (chosenReview) {
@@ -1116,7 +1079,12 @@ function openBagPanel() {
   function approachActor(actor) {
     if (!actor || dialogOpen || !taskPanel.hidden ||
         sceneBusy || actionBusy || questMutationPending) return;
-    if (near(actor)) return interact(actor.id);
+    if (near(actor)) {
+      // Talking stops any walk in progress immediately.
+      tapTarget = null;
+      tapInteract = null;
+      return interact(actor.id);
+    }
     setActiveActor(actor.id);
     // Same authored actor anchor and interaction range, with room to stand
     // beside the actor when arriving from either direction.
@@ -1524,7 +1492,6 @@ function openBagPanel() {
       closeDialogue();
       renderTaskPanel();
       if (action === 'complete-and-submit') {
-        const finishedTitle = sceneQuest.title;
         const nextQuest = sceneQuests.find(q => q.id !== sceneQuest.id &&
           questPrerequisitesSatisfied(chapter,state,q) &&
           sceneProgress(state,chapter,q)?.status !== 'submitted');
@@ -1532,17 +1499,37 @@ function openBagPanel() {
         // This is the sole post-submit NPC switch; dialogueAction still holds
         // actionBusy until this async handler completes, so explicitly permit it.
         if (nextActor) setActiveActor(nextActor.id, {allowSubmittedTransition:true});
-        notify(nextActor ? (soloNarration
-          ? `${finishedTitle}已完成，继续在书案整理下一页算稿。`
-          : `${finishedTitle}已完成，请走向${nextActor.name}继续。`) :
-          `${finishedTitle}：本场已完成。`);
-        openTaskPanel();
+        else {
+          // The next scene is in another room: preselect it in the task
+          // book so the completion pop-up lands on where to go next. The
+          // top-right toast is reserved for coin gains, not quest guidance.
+          const upcoming = visibleTaskEntries(chapter,state).find(item =>
+            item.quest.id !== sceneQuest.id &&
+            item.progress?.status !== 'submitted' &&
+            questPrerequisitesSatisfied(chapter,state,item.quest));
+          if (upcoming) selectedQuestKey = upcoming.key;
+        }
+        refreshTaskbar();
+        // Let the dialogue box disappear first; the book follows after a
+        // short beat instead of replacing it in the same instant.
+        await new Promise(resolve => setTimeout(resolve, 450));
+        if (running && !dialogOpen && taskPanel.hidden) {
+          openTaskPanel({requested:true});
+        }
       } else if (action === 'complete-and-level') {
         // The current dialogue's save and score checks are finished. Navigate
         // using the next authored step, never a fixed workshop level ID.
         sceneBusy = false;
         await beginSceneExercise();
-      } else notify(sceneHint(chapter, sceneQuest, progress));
+      } else if (activeSceneStep(sceneQuest, progress)?.condition?.type ===
+          'dialogue-finished') {
+        // Consecutive dialogues with the same NPC play through in one
+        // interaction; do not make the player click the NPC again between
+        // story beats of the same scene.
+        showSceneConversation();
+      }
+      // Otherwise the taskbar hint already names the next step; the
+      // top-right toast stays reserved for coin gains.
     } finally {
       sceneBusy = false;
     }
@@ -1775,8 +1762,23 @@ function openBagPanel() {
     if (save) perform(async () => {
       await save;
       if (!running) return;
-      notify('剧情步骤已记录，可从任务书前往下一步。');
+      // Same rule as scene dialogues: a following dialogue step with the
+      // same NPC in this room continues immediately instead of sending the
+      // player back to the task book between story beats.
+      const quest = [chapter.quests?.main, ...(chapter.quests?.side || [])]
+        .find(item => item?.id === context?.questId);
+      const progress = quest === chapter.quests?.main
+        ? state.tasks?.main : state.tasks?.side?.[quest?.id];
+      const destination = quest && quest.locationId === location.id
+        ? taskDestination({quest, progress}) : null;
+      if (destination && !destination.reason &&
+          destination.target?.type === 'dialogue') {
+        openDialogue(false, {kind:'quest-target', questId:quest.id,
+          stepId:destination.stepId, entryId:destination.target.id});
+        return;
+      }
       renderTaskPanel();
+      refreshTaskbar();
     });
   }
 
@@ -1987,6 +1989,8 @@ function openBagPanel() {
       Math.abs(cssX - scene.screenX(actor.x)) < 42 &&
       cssY > bounds.height * .45 && cssY < bounds.height * .85);
     if (clickedActor) {
+      // Same as clicking the figure: near stops and talks, far walks to
+      // interaction range, stops, and talks.
       approachActor(clickedActor);
       return;
     }
