@@ -4,6 +4,7 @@
  * Older scenes still create one NPC at exactly x=583.
  */
 import {createHaiJumpRig} from './hai-jump-rig.js?v=cast-motion-20261201';
+import {createHaiWalkRig} from './hai-walk-rig.js?v=hai-live-20261204';
 export const ROOM_WORLD_WIDTH = 1024;
 export const ROOM_NPC_X = 583;
 export const ROOM_OBJECT_X = 960;
@@ -102,15 +103,22 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   sideIdleLayer?.setAttribute('aria-hidden', 'true');
   haiJumpLayer?.setAttribute('aria-hidden', 'true');
   const haiJumpRig = haiJumpLayer ? createHaiJumpRig(haiJumpLayer, playerArt.role) : null;
+  const haiWalkRig = playerArt && walkLayer ? createHaiWalkRig(walkLayer, playerArt.role) : null;
+  if (haiWalkRig) {
+    // Inline override also applies when the alternative map stylesheet is active.
+    walkLayer.style.background = 'none';
+  }
   if (playerArt) {
     player.style.setProperty('--actor-calibrated-walk', `url("${CALIBRATED_WALKS[playerArt.role]}")`);
     player.style.setProperty('--actor-calibrated-aspect', playerArt.role === 'hai' ? String(520 / 695) : String(600 / 695));
     const side = playerArt.role === 'hai' ? 'hai-side-idle-warm.webp' : `${playerArt.role}-side-idle.webp`;
     player.style.setProperty('--actor-side-idle', `url("/assets/room/actors/${side}")`);
   }
+  if(haiWalkRig) player.style.setProperty('--actor-calibrated-aspect', String(520/695));
   let walkBlend = 0;
   let haiJumpMode = 'standing';
-  let haiFacing = 'front', facingVersion = -1;
+  let haiJumpRunning = false;
+  let haiFacing = playerArt ? 'left' : 'front', facingVersion = -1;
   let previousPlayerX = getPlayerX();
   let gaitFrame = 0, gaitElapsed = 0;
 
@@ -175,6 +183,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
       const next = motion.jumping ? "jump" : moving ? (motion.sprinting ? "run" : "walk") : "idle";
       if (playerArt) {
         if (motion.facing && motion.facingVersion !== facingVersion) { haiFacing = motion.facing; facingVersion = motion.facingVersion; }
+        if (playerArt && haiFacing === 'front') haiFacing = 'left';
         if (moving) haiFacing = displacement < 0 ? 'left' : 'right';
         player.style.setProperty('--actor-direction', haiFacing === 'left' ? '-1' : '1');
         player.setAttribute('data-hai-facing', haiFacing);
@@ -182,6 +191,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
       if (moving) player.style.setProperty("--actor-direction", displacement < 0 ? "-1" : "1");
       if (next !== gait) { gaitFrame = 0; gaitElapsed = 0; }
       if (moving && !motion.jumping) {
+        haiWalkRig?.update(displacement, Boolean(motion.sprinting), delta);
         gaitElapsed += Math.max(0, Math.min(delta, .06));
         const duration = motion.sprinting ? .075 : .105;
         if (gaitElapsed >= duration) {
@@ -201,23 +211,24 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
         const duration = walking ? .12 : .16;
         const step = Math.max(0, Math.min(delta, .06)) / duration;
         walkBlend = walking ? Math.min(1, walkBlend + step) : Math.max(0, walkBlend - step);
+        if(walking && gait==='jump' && haiWalkRig) walkBlend=1;
         if (motion.jumping || inDialogue) walkBlend = 0;
         player.style.setProperty('--hai-walk-blend', String(walkBlend));
-        const sideIdle = !inDialogue && !moving && haiFacing !== 'front';
+        const sideIdle = !moving && haiFacing !== 'front' && (!inDialogue || Boolean(playerArt));
         player.style.setProperty('--side-idle-opacity', sideIdle ? String(1 - walkBlend) : '0');
         if (haiJumpLayer) {
           const jump = motion.jumping && !inDialogue;
           const p = Math.max(0, Math.min(1, Number(motion.progress) || 0));
-          if (jump && gait !== 'jump') haiJumpMode = motion.jumpMode || (moving ? 'moving' : 'standing');
+          if (jump && gait !== 'jump') { haiJumpMode = motion.jumpMode || (moving ? 'moving' : 'standing'); haiJumpRunning = Boolean(motion.sprinting); }
           const flight = Number.isFinite(motion.flightProgress) ? motion.flightProgress : p;
-          if (jump) haiJumpRig?.update(flight, haiJumpMode === 'standing' && haiFacing !== 'front' ? 'side-standing' : haiJumpMode);
+          if (jump) haiJumpRig?.update(flight, haiJumpMode === 'standing' && haiFacing !== 'front' ? 'side-standing' : haiJumpMode, haiJumpRunning);
           haiJumpLayer.setAttribute('data-jump-mode', haiJumpMode);
           const crouch = jump && haiJumpMode === 'standing'
             ? p < .14 ? Math.sin(p / .14 * Math.PI) * .08 : p > .86 ? Math.sin((p - .86) / .14 * Math.PI) * .1 : 0 : 0;
           haiJumpLayer.style.setProperty('--hai-jump-crouch', String(1 - crouch));
           haiJumpLayer.style.setProperty('--hai-jump-opacity', jump ? '1' : '0');
           haiJumpLayer.style.setProperty('--hai-jump-tuck', jump ? String(p < .18 ? p / .18 : p > .82 ? (1 - p) / .18 : 1) : '0');
-          haiJumpLayer.style.setProperty('--hai-jump-tilt', jump && haiJumpMode === 'moving'
+          haiJumpLayer.style.setProperty('--hai-jump-tilt', !haiWalkRig && jump && haiJumpMode === 'moving'
             ? String(p < .2 ? -2 + p * 10 : p > .8 ? 6 - (p - .8) * 20 : 6) + 'deg' : '0deg');
         }
       }
@@ -252,6 +263,6 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   return {
     update, toWorld, screenX, setActiveNpc,
     metrics: () => ({viewportWidth:w, viewportHeight:h, sceneWidth:sceneW, cameraX, units}),
-    dispose() { haiJumpRig?.dispose(); observer?.disconnect(); if (!observer) window.removeEventListener('resize', resize); },
+    dispose() { haiWalkRig?.dispose(); haiJumpRig?.dispose(); observer?.disconnect(); if (!observer) window.removeEventListener('resize', resize); },
   };
 }

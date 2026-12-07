@@ -7,7 +7,7 @@ import {
   api, hasToken, setToken, clearToken, getAuthSnapshot, isAuthSnapshotCurrent,
   downloadCsv, asBase64,
 } from "./api.js";
-import { createRoom } from "./room.js?v=zshxj-merge-20261201";
+import { createRoom } from "./room.js?v=hai-live-20261204";
 import { createPannableMap } from "./map-viewport.js?v=cinnabar-caption-clearance";
 import { mountActiveStoryLocators } from "./story-location-marker.js?v=cinnabar";
 import { mapStagePreview } from "./map-stage-preview.js";
