@@ -1,3 +1,4 @@
+import {createHaiWalkRig} from './hai-walk-rig.js?v=moving-jump-1';
 const clamp01 = value => Math.max(0, Math.min(1, value));
 const smooth = value => {const v=clamp01(value);return v*v*(3-2*v);};
 /** Angles in radians. The rear knee needs more lift than the already folded front leg. */
@@ -13,6 +14,20 @@ export function haiJumpPose(progress, mode='moving') {
 }
 /** Independent front standing, side standing, and moving jump skins. */
 export function createHaiJumpRig(parent, role='hai') {
+  if(['hai','zi','chou','yin','mao'].includes(role)) {
+    const moving=document.createElement('span');moving.style.cssText='position:absolute;inset:0';parent.append(moving);
+    const rig=createHaiWalkRig(moving,role);
+    const legacy=document.createElement('span');legacy.style.cssText='position:absolute;inset:0';parent.append(legacy);
+    const old=createLegacyJumpRig(legacy,role);
+    return {update(progress,mode='moving',running=false){
+      const active=mode==='moving';moving.style.display=active?'block':'none';legacy.style.display=active?'none':'block';
+      if(active){parent.setAttribute('data-jump-pose','moving');rig.updateJump(progress,running);}
+      else {parent.setAttribute('data-jump-pose',mode);old.update(progress,mode);}
+    },dispose(){rig.dispose();old.dispose();moving.remove();legacy.remove();}};
+  }
+  return createLegacyJumpRig(parent,role);
+}
+function createLegacyJumpRig(parent, role='hai') {
   const canvas = document.createElement('canvas');
   canvas.width = 520; canvas.height = 695;
   canvas.className = 'room-hai-jump-canvas';

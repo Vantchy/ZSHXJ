@@ -7,7 +7,7 @@ import {
   api, hasToken, setToken, clearToken, getAuthSnapshot, isAuthSnapshotCurrent,
   downloadCsv, asBase64,
 } from "./api.js";
-import { createRoom } from "./room.js?v=gold-ui-20261203-c";
+import { createRoom } from "./room.js?v=cast-motion-20261207";
 import { createPannableMap } from "./map-viewport.js?v=cinnabar-caption-clearance";
 import { mountActiveStoryLocators } from "./story-location-marker.js?v=cinnabar";
 import { mapStagePreview } from "./map-stage-preview.js";
