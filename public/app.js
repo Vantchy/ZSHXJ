@@ -514,33 +514,332 @@ function renderResultsHeader(label, returnTo = showHome) {
 }
 
 function showLeaderboard(returnTo = showHome) {
+  // Preserve the existing dragon background, phoenix frame and shared header.
   page("", "leaderboard");
+  const generation=viewGeneration;
   renderResultsHeader("排行", returnTo);
 
-  // The board is actual user artwork, not a synthetic box over a placeholder.
-  const board = el("section", undefined, root);
-  board.className = "leaderboard-board";
-  board.setAttribute("aria-label", "排行榜");
+  const board=el("section",undefined,root);
+  board.className="leaderboard-board";
+  board.setAttribute("aria-label","排行榜");
 
-  const content = el("div", undefined, board);
-  content.className = "leaderboard-content";
-  // A native table makes the future ranking fields accessible without adding
-  // background blocks, fake entries, or temporary test rows.
-  const table = el("table", undefined, content);
-  table.className = "leaderboard-table";
-  table.setAttribute("aria-label", "排行榜记录");
-  const header = el("thead", undefined, table);
-  const headerRow = el("tr", undefined, header);
-  ["名次", "玩家", "已完成关卡", "提交次数", "最后完成"].forEach((label) => {
-    const cell = el("th", label, headerRow);
-    cell.scope = "col";
+  const content=el("div",undefined,board);
+  content.className="leaderboard-content";
+
+  const controls=el("div",undefined,content);
+  controls.className="leaderboard-controls";
+  const tabs=el("div",undefined,controls);
+  tabs.className="leaderboard-tabs";
+  tabs.setAttribute("role","tablist");
+  tabs.setAttribute("aria-label","排行榜类型");
+
+  const overallTab=el("button","全部排行",tabs);
+  const levelTab=el("button","单关排行",tabs);
+  for(const tab of [overallTab,levelTab]){
+    tab.type="button";
+    tab.className="leaderboard-tab";
+    tab.setAttribute("role","tab");
+    tab.setAttribute("aria-controls","leaderboard-records");
+  }
+
+  // A quiet text trigger replaces the native select. The selected level stays
+  // visible beside the label, while the actual catalogue lives in a modal.
+  const levelFilter=el("div",undefined,controls);
+  levelFilter.className="leaderboard-level-filter";
+  const levelPicker=el("button",undefined,levelFilter);
+  levelPicker.type="button";
+  levelPicker.className="leaderboard-level-trigger";
+  levelPicker.setAttribute("aria-haspopup","dialog");
+  levelPicker.setAttribute("aria-expanded","false");
+  el("span","选择关卡",levelPicker).className="leaderboard-level-trigger-label";
+  const selectedLevelLabel=el("span","",levelPicker);
+  selectedLevelLabel.className="leaderboard-level-current";
+  const pickerChevron=el("span","⌄",levelPicker);
+  pickerChevron.className="leaderboard-level-chevron";
+  pickerChevron.setAttribute("aria-hidden","true");
+
+  const scroll=el("div",undefined,content);
+  scroll.className="leaderboard-scroll";
+  scroll.id="leaderboard-records";
+  scroll.tabIndex=0;
+  scroll.setAttribute("role","region");
+  scroll.setAttribute("aria-label","排行榜记录，可滚动查看");
+  const table=el("table",undefined,scroll);
+  table.className="leaderboard-table";
+  const thead=el("thead",undefined,table);
+  const tbody=el("tbody",undefined,table);
+  const empty=el("div",undefined,scroll);
+  empty.className="leaderboard-empty";
+  empty.setAttribute("role","status");
+  const emptyTitle=el("h2","",empty);
+  emptyTitle.className="leaderboard-empty-title";
+  const emptyCopy=el("p","",empty);
+  emptyCopy.className="leaderboard-empty-copy";
+
+  let scope="overall";
+  let selectedLevelId="";
+  let availableLevels=[];
+  let requestId=0;
+  const stillHere=()=>viewGeneration===generation
+    && root.classList.contains("page--leaderboard");
+
+  const levelTitle=(levelId)=>
+    availableLevels.find(item=>item.id===levelId)?.title || levelId || "";
+
+  const updatePickerLabel=()=>{
+    const title=levelTitle(selectedLevelId);
+    selectedLevelLabel.textContent=title?`· ${title}`:"";
+    levelPicker.disabled=!availableLevels.length;
+    levelPicker.setAttribute("aria-label",
+      title?`选择关卡，当前为${title}`:"选择关卡");
+  };
+
+  const setTabs=()=>{
+    levelFilter.hidden=scope!=="level";
+    for(const [tab,tabScope] of [[overallTab,"overall"],[levelTab,"level"]]){
+      const active=scope===tabScope;
+      tab.classList.toggle("is-active",active);
+      tab.setAttribute("aria-selected",String(active));
+      tab.tabIndex=active?0:-1;
+    }
+  };
+
+  const fillLevels=(levels)=>{
+    if(!Array.isArray(levels))return;
+    availableLevels=levels.filter(item=>item && typeof item.id==="string");
+    if(!availableLevels.some(item=>item.id===selectedLevelId)){
+      selectedLevelId=availableLevels[0]?.id||"";
+    }
+    updatePickerLabel();
+  };
+
+  const openLevelPicker=()=>{
+    if(!availableLevels.length || !stillHere())return;
+    const priorFocus=document.activeElement;
+    const dialog=el("dialog",undefined,document.body);
+    dialog.className="zshxj-level-intro zshxj-level-intro--leaderboard";
+    dialog.setAttribute("aria-labelledby","leaderboard-level-picker-heading");
+    dialog.setAttribute("aria-describedby","leaderboard-level-picker-list");
+
+    const paper=el("section",undefined,dialog);
+    paper.className="zshxj-level-intro__paper zshxj-level-intro__paper--leaderboard";
+    const close=el("button","×",paper);
+    close.type="button";
+    close.className="zshxj-level-intro__close";
+    close.setAttribute("aria-label","关闭关卡选择");
+    close.title="关闭";
+    const eyebrow=el("p","单关排行",paper);
+    eyebrow.className="zshxj-level-intro__eyebrow";
+    const heading=el("h2","选择关卡",paper);
+    heading.id="leaderboard-level-picker-heading";
+    heading.className="zshxj-level-intro__heading";
+    const divider=el("div",undefined,paper);
+    divider.className="zshxj-level-intro__rule";
+    divider.setAttribute("aria-hidden","true");
+
+    const list=el("div",undefined,paper);
+    list.className="leaderboard-chapter-list";
+    list.id="leaderboard-level-picker-list";
+    list.tabIndex=0;
+    list.setAttribute("role","region");
+    list.setAttribute("aria-label","按章节选择关卡，可使用鼠标滚轮滚动");
+
+    const chineseNumbers=["一","二","三","四","五","六","七","八","九","十"];
+    const groups=new Map();
+    for(const item of availableLevels){
+      const key=item.volumeId||item.volumeTitle||"other";
+      if(!groups.has(key))groups.set(key,{title:item.volumeTitle||"其他关卡",levels:[]});
+      groups.get(key).levels.push(item);
+    }
+
+    const chapterHeading=(rawTitle,index)=>{
+      const raw=String(rawTitle||"").trim();
+      const converted=raw.replace(/^第([一二三四五六七八九十]+)卷/,"第$1章");
+      if(converted!==raw)return converted.replace("·"," · ");
+      if(/^第[一二三四五六七八九十]+章/.test(raw))return raw.replace("·"," · ");
+      return `第${chineseNumbers[index]||index+1}章${raw?` · ${raw}`:""}`;
+    };
+
+    let groupIndex=0;
+    for(const group of groups.values()){
+      const section=el("details",undefined,list);
+      section.className="leaderboard-chapter";
+      const summary=el("summary",undefined,section);
+      summary.className="leaderboard-chapter-heading";
+      el("span",chapterHeading(group.title,groupIndex),summary)
+        .className="leaderboard-chapter-title";
+      const arrow=el("span","",summary);
+      arrow.className="leaderboard-chapter-chevron";
+      arrow.setAttribute("aria-hidden","true");
+
+      const levelList=el("div",undefined,section);
+      levelList.className="leaderboard-chapter-levels";
+      for(const item of group.levels){
+        const option=el("button",undefined,levelList);
+        option.type="button";
+        option.className="leaderboard-level-option";
+        const isSelected=item.id===selectedLevelId;
+        option.classList.toggle("is-selected",isSelected);
+        option.setAttribute("aria-pressed",String(isSelected));
+        el("span",item.title||item.id,option).className="leaderboard-level-option-name";
+        // Keep the active choice recognizable through text color alone.
+        // Do not add a second label, badge or rectangular selection frame.
+        if(item.isSide){
+          el("span","支线",option).className="leaderboard-level-side";
+        }
+        option.addEventListener("click",()=>{
+          selectedLevelId=item.id;
+          updatePickerLabel();
+          dialog.close();
+          void refresh();
+        });
+      }
+      groupIndex+=1;
+    }
+
+    const closeDialog=()=>dialog.close();
+    close.addEventListener("click",closeDialog);
+    dialog.addEventListener("click",event=>{
+      if(event.target===dialog)closeDialog();
+    });
+    let observer;
+    dialog.addEventListener("close",()=>{
+      observer?.disconnect();
+      levelPicker.setAttribute("aria-expanded","false");
+      dialog.remove();
+      if(priorFocus?.isConnected && typeof priorFocus.focus==="function"){
+        priorFocus.focus();
+      }
+    },{once:true});
+
+    document.body.append(dialog);
+    dialog.showModal();
+    levelPicker.setAttribute("aria-expanded","true");
+    close.focus();
+    if(typeof MutationObserver==="function"){
+      observer=new MutationObserver(()=>{
+        if(!root.classList.contains("page--leaderboard") && dialog.open){
+          dialog.close();
+        }
+      });
+      observer.observe(root,{attributes:true,attributeFilter:["class"],childList:true});
+    }
+  };
+
+  const durationText=(value)=>{
+    if(typeof value!=="number"||!Number.isFinite(value)||value<0)
+      return "未记录";
+    const hundredths=Math.round(value*100);
+    const h=Math.floor(hundredths/360000);
+    const m=Math.floor(hundredths%360000/6000);
+    const s=Math.floor(hundredths%6000/100);
+    const frac=String(hundredths%100).padStart(2,"0");
+    if(h)return `${h}时${m}分${String(s).padStart(2,"0")}.${frac}秒`;
+    if(m)return `${m}分${String(s).padStart(2,"0")}.${frac}秒`;
+    return `${s}.${frac}秒`;
+  };
+
+  const showMessage=(title,detail)=>{
+    table.hidden=true;
+    empty.hidden=false;
+    emptyTitle.textContent=title;
+    emptyCopy.textContent=detail;
+  };
+
+  const showRows=(reply)=>{
+    table.hidden=false;
+    empty.hidden=true;
+    thead.replaceChildren();
+    tbody.replaceChildren();
+    const isLevel=reply.scope==="level";
+    table.className="leaderboard-table "
+      +(isLevel?"leaderboard-table--level":"leaderboard-table--overall");
+    const row=el("tr",undefined,thead);
+    for(const title of (isLevel
+      ?["名次","玩家","元件数量","完成用时"]
+      :["名次","玩家","已完成关卡"])){ 
+      const th=el("th",title,row);
+      th.scope="col";
+    }
+
+    for(const record of reply.rows){
+      const tr=el("tr",undefined,tbody);
+      if(record.isMe)tr.classList.add("leaderboard-row--me");
+      const rank=el("td",String(record.rank),tr);
+      rank.className="leaderboard-rank";
+      const student=el("td",record.displayName||"未命名玩家",tr);
+      student.className="leaderboard-player";
+      if(record.isMe){
+        const mark=el("small"," · 我",student);
+        mark.className="leaderboard-me-label";
+      }
+      const metric=el("td",isLevel
+        ?`${record.componentCount} 个`
+        :`${record.completedCount} / ${reply.totalLevels}`,tr);
+      metric.className="leaderboard-metric";
+      if(isLevel){
+        const duration=el("td",durationText(record.durationSeconds),tr);
+        duration.className="leaderboard-duration";
+      }
+    }
+  };
+
+  async function refresh(){
+    if(!stillHere())return;
+    const id=++requestId;
+    setTabs();
+    const uri=scope==="overall"
+      ?"/api/leaderboard?scope=overall"
+      :"/api/leaderboard?scope=level"
+        +(selectedLevelId?`&levelId=${encodeURIComponent(selectedLevelId)}`:"");
+    showMessage("正在揭榜","读取正式通关成绩…");
+    try{
+      const reply=await api("GET",uri);
+      if(!stillHere()||id!==requestId)return;
+      if(!reply||!Array.isArray(reply.rows)||!Array.isArray(reply.levels))
+        throw new Error("排行榜数据格式不正确");
+      if(scope==="level" && reply.scope==="level" && reply.levelId){
+        selectedLevelId=reply.levelId;
+      }
+      fillLevels(reply.levels);
+      if(!reply.rows.length){
+        showMessage("静候揭榜",scope==="overall"
+          ?"还没有玩家完成正式电路关卡。"
+          :"该关还没有可比较的正式通关成绩。");
+      } else {
+        showRows(reply);
+      }
+      scroll.scrollTop=0;
+    }catch(error){
+      if(!stillHere()||id!==requestId)return;
+      showMessage("暂无法揭榜",error?.message||"排行榜读取失败，请重新进入。");
+    }
+  }
+
+  overallTab.addEventListener("click",()=>{
+    if(scope==="overall")return;
+    scope="overall";
+    void refresh();
   });
-  el("tbody", undefined, table);
-  const empty = el("div", undefined, content);
-  empty.className = "leaderboard-empty";
-  el("h2", "静候揭榜", empty).className = "leaderboard-empty-title";
-  el("p", "排行榜功能尚未开放。", empty).className = "leaderboard-empty-copy";
+  levelTab.addEventListener("click",()=>{
+    if(scope==="level")return;
+    scope="level";
+    void refresh();
+  });
+  for(const tab of [overallTab,levelTab]){
+    tab.addEventListener("keydown",event=>{
+      if(event.key!=="ArrowLeft" && event.key!=="ArrowRight")return;
+      event.preventDefault();
+      const other=tab===overallTab?levelTab:overallTab;
+      other.focus();
+      other.click();
+    });
+  }
+  levelPicker.addEventListener("click",openLevelPicker);
+  setTabs();
+  void refresh();
 }
+
 function showPlaceholder(title, returnTo = showHome) {
   if (title === "排行榜") return showLeaderboard();
   page(title, "placeholder"); el("p", "待开发", root); button("返回", root, returnTo);
