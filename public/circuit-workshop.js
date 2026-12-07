@@ -39,7 +39,10 @@ export function mountWorkshop({
       ? l.parentIds.filter(id=>id!==l.id && nodeIds.has(id)):[];
     const role=['main','side-left','side-right'].includes(l.routeRole)
       ? l.routeRole:'main';
-    const node={...l,index,parents,role};
+    const visualParents=Array.isArray(l.visualParentIds)
+      ? l.visualParentIds.filter(id=>id!==l.id && nodeIds.has(id))
+      : parents;
+    const node={...l,index,parents,visualParents,role};
     parents.forEach(id=>{
       if(!children.has(id))children.set(id,[]);
       children.get(id).push(node);
@@ -57,7 +60,7 @@ export function mountWorkshop({
   const shown=nodes.filter(n=>visibleIds.has(n.id));
   // A silent, inspectable build marker lets us distinguish a cached client
   // from an unexpectedly short authenticated server catalog.
-  host.dataset.workshopBuild='pan-camera-clean-20261203';
+  host.dataset.workshopBuild='display-links-20261207';
   host.dataset.workshopRendered=String(shown.length);
   host.dataset.workshopCompleted=String(nodes.filter(n=>n.completed).length);
   host.dataset.workshopPublished=String(nodes.length);
@@ -73,7 +76,12 @@ export function mountWorkshop({
     ? (children.get(justPassed.id)||[]).filter(n=>n.unlocked&&!n.completed)
     : [];
   const reduceMotion=!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-  const animate=justUnlocked.length>0 && !reduceMotion;
+  // A side lesson with no prerequisites can still have a display-only
+  // conductor. Passing it should illuminate that conductor without
+  // unlocking AND / OR or creating a fake parent dependency.
+  const hasFreshVisualLink=!!(justPassed?.completed
+    && justPassed.visualParents.some(id=>!justPassed.parents.includes(id)));
+  const animate=(justUnlocked.length>0 || hasFreshVisualLink) && !reduceMotion;
   const appearing=new Set();
   if(animate)justUnlocked.forEach(n=>{
     appearing.add(n.id);
@@ -82,8 +90,10 @@ export function mountWorkshop({
 
   // Stable 2D map coordinates: card ratio 480:416, three spacious lanes.
   // The oldest card is below; the main story grows upward.
-  const WORLD_W=1120, CARD_W=196, CARD_H=170, STEP_Y=215;
-  const laneX={'side-left':200,main:560,'side-right':920};
+  const WORLD_W=1120, CARD_W=150, CARD_H=130, STEP_Y=180;
+  // Main branch is always centered. Both optional branches are placed
+  // exactly beside the NEXT main lesson at the same graph depth.
+  const laneX={'side-left':320,main:560,'side-right':800};
   const depth=new Map(),pending=[...nodes];
   while(pending.length){
     let progress=false;
@@ -140,12 +150,14 @@ export function mountWorkshop({
   coin.draggable=false;
   coin.addEventListener('error',()=>coin.remove(),{once:true});
   el('span',purse,'',Number(wallet)||0);
-  const back=btn(controls,'wk-back',()=>onReturn?.());
-  back.setAttribute('aria-label','返回原处');
-  back.title='返回';
 
   // A camera viewport, NOT a scroll container. Cards and wires pan together.
   const viewport=el('main',host,'wk-viewport');
+  // Same original back-button artwork and sizing as Scores / Leaderboard,
+  // positioned on the artwork itself, OUTSIDE the dark navigation topbar.
+  const back=btn(host,'wk-back',()=>onReturn?.());
+  back.setAttribute('aria-label','返回原处');
+  back.title='返回';
   viewport.tabIndex=0;
   viewport.setAttribute('role','region');
   viewport.setAttribute('aria-label','电路工坊关卡地图：鼠标或手指拖动画面，方向键也可移动');
@@ -157,32 +169,61 @@ export function mountWorkshop({
     'aria-hidden':'true',
   });
 
+  // Lines are made of clean vertical / horizontal copper runs. The first
+  // leg leaves the REAL top border of the parent, while the last leg enters
+  // the REAL lower border of the next card; cards sit in front of the lines.
   function wirePath(from,to){
     const [ax,ay]=point(from),[bx,by]=point(to);
+    const startY=ay-CARD_H/2+7;
+    const endY=by+CARD_H/2-7;
     if(to.role==='side-left'||to.role==='side-right'){
-      const side=to.role==='side-left'?-1:1;
-      // Enter from the departing card's side, curve gently, land at the
-      // child's lower border. The ends sit beneath actual artwork edges.
-      const sx=ax+side*(CARD_W/2-8),sy=ay-15;
-      const tx=bx,ty=by+CARD_H/2-8;
-      return `M${sx} ${sy} C${sx+side*64} ${sy-8}, ${tx-side*36} ${ty+58}, ${tx} ${ty}`;
+      // Branch inside the gap between story levels: same y as its sibling
+      // main card, an orthogonal tree fork, no diagonal / bezier wires.
+      const junctionY=(startY+endY)/2;
+      return `M${ax} ${startY} V${junctionY} H${bx} V${endY}`;
     }
-    const sx=ax,sy=ay-CARD_H/2+8;
-    const tx=bx,ty=by+CARD_H/2-8;
-    const bend=(depth.get(from.id)||0)%2 ? -16:16;
-    const d=Math.max(32,(sy-ty)*.43);
-    return `M${sx} ${sy} C${sx+bend} ${sy-d}, ${tx-bend} ${ty+d}, ${tx} ${ty}`;
+    return `M${ax} ${startY} V${endY}`;
   }
 
-  shown.forEach(n=>n.parents.forEach(parentId=>{
+  function independentBridgePath(main,side){
+    const [mx,my]=point(main),[sx,sy]=point(side);
+    // Start at the side card and grow TOWARD the main card when the
+    // independently playable side exercise is passed.
+    // Both endpoints run beneath the existing 150x130 card artwork.
+    const left=sx<mx;
+    const fromX=sx+(left ? CARD_W/2-7 : -CARD_W/2+7);
+    const toX=mx+(left ? -CARD_W/2+7 : CARD_W/2-7);
+    if(Math.abs(sy-my)<.5) return `M${fromX} ${sy} H${toX}`;
+    // For future independent side lessons not sharing exactly one row.
+    const elbow=(sy+my)/2;
+    return `M${fromX} ${sy} V${elbow} H${toX} V${my}`;
+  }
+
+  shown.forEach(n=>n.visualParents.forEach(parentId=>{
     const parent=graph.get(parentId);
-    if(!parent||!visibleIds.has(parentId)||!parent.completed||!n.unlocked)return;
+    if(!parent||!visibleIds.has(parentId))return;
+    const displayOnly=!n.parents.includes(parentId);
+    const d=displayOnly?independentBridgePath(parent,n):wirePath(parent,n);
+
+    // A display-only side link lights up when its SIDE lesson passes.
+    // A genuine dependency link lights up when the preceding lesson passes
+    // and the next lesson becomes available. Locked previews stay grey.
+    const isLive=displayOnly ? !!n.completed : parent.completed && n.unlocked;
+    const isGrowing=animate && (displayOnly
+      ? justPassed?.id===n.id && isLive
+      : parent.id===justPassed?.id && appearing.has(n.id));
+    if(!isLive || isGrowing) svg('path',paths,{
+      class:'wk-wire wk-wire--guide',
+      d,'data-from':parent.id,'data-to':n.id,
+      'data-link-kind':displayOnly?'display-only':'prerequisite',
+    });
+    if(!isLive)return;
     const line=svg('path',paths,{
       class:'wk-wire wk-wire--gold',
-      d:wirePath(parent,n),
-      'data-from':parent.id,'data-to':n.id,
+      d,'data-from':parent.id,'data-to':n.id,
+      'data-link-kind':displayOnly?'display-only':'prerequisite',
     });
-    if(animate&&parent.id===justPassed.id&&appearing.has(n.id)){
+    if(isGrowing){
       const length=Math.max(1,Math.ceil(line.getTotalLength()));
       line.style.strokeDasharray=String(length);
       line.style.strokeDashoffset=String(length);
@@ -268,11 +309,18 @@ export function mountWorkshop({
   function focusOn(n){
     if(!n)return;
     const [x,y]=point(n);
-    // Place the latest finished lesson in the UPPER third so that its
-    // connected predecessor(s) are visible below on entry. A new account's
-    // first lesson sits lower, with its two grey successors visible above.
+    // Independent, simultaneously playable opening cards must BOTH be
+    // visible at the first view. On a narrow phone, centering NOT alone
+    // used to put NAND outside the viewport even though its grey bridge
+    // existed. Center their pair, without changing the user's chosen
+    // latest-completed row or any other chapter's camera behavior.
+    const openingPeer=nodes.find(other=>other.id!==n.id && other.unlocked
+      && other.parents.length===0 && (n.visualParents.includes(other.id)
+        || other.visualParents.includes(n.id))
+      && depth.get(other.id)===depth.get(n.id));
+    const focusX=openingPeer?(x+point(openingPeer)[0])/2:x;
     const targetY=latestPassed?viewH*.27:viewH*.68;
-    setCamera(viewW/2-x,targetY-y);
+    setCamera(viewW/2-focusX,targetY-y);
   }
   function onResize(){
     if(!alive()){dispose();return;}
@@ -390,8 +438,9 @@ export function mountWorkshop({
     if(!animate||!advancingLines.length)return;
     requestAnimationFrame(()=>{
       if(!alive())return;
-      advancingLines.forEach(({line},i)=>{
-        line.style.transition=`stroke-dashoffset 940ms ${i*120}ms cubic-bezier(.22,.68,.26,1)`;
+      advancingLines.forEach(({line})=>{
+        // Main line and its optional side branch light up AT THE SAME TIME.
+        line.style.transition='stroke-dashoffset 940ms cubic-bezier(.22,.68,.26,1)';
         line.style.strokeDashoffset='0';
       });
     });
@@ -399,6 +448,6 @@ export function mountWorkshop({
       if(!alive())return;
       appearing.forEach(id=>cardDom.get(id)?.classList.add('wk-card--shown'));
       // Keep the newly completed junction in view when the branching ends.
-    },1150+Math.max(0,advancingLines.length-1)*120);
+    },1030);
   });
 }

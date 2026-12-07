@@ -6,7 +6,9 @@
 其余 17 道正式电路为剧情主线。任务定义的 prerequisites 负责剧情
 推进，不应被误当成工坊关卡的树形布局或阻断独立工坊主线。
 
-主线从非门起向上，两个支线分别从非门、四位行波加法器侧边展开；
+主线从非门起向上；与非门与主线「非门」同层、同期开启，位于左侧，
+两者以独立的横向灰/金连线相接但互不阻断解锁。
+超前进位加法器从四位行波加法器右侧展开；
 任务书尚无其他电路支线时，不虚构额外分叉。
 本目录不删除正式关卡、已有账号成绩或剧情任务。
 """
@@ -40,10 +42,21 @@ VOLUMES = (
 # backend type happens to be 'side'.
 DISPLAY_ORDER = [level_id for _, _, _, levels in VOLUMES for level_id in levels]
 OPTIONAL_BRANCHES = {
-    "ch1_cmos_nand": ("ch1_army_not", "side-left"),
+    # 与非门本身是最早可玩的独立支线：与主线「非门」同时开放、
+    # 在「非门」正左方同一层；不要求先通过「非门」。
+    "ch1_cmos_nand": (None, "side-left"),
     "ch1_yin_cla4": ("ch1_yin_ripple4", "side-right"),
 }
 MAIN_ORDER = [level_id for level_id in DISPLAY_ORDER if level_id not in OPTIONAL_BRANCHES]
+
+# A visual connection is NOT a grade/unlock prerequisite.
+# NAND and NOT are independently open at the start, but their two cards
+# need a physical horizontal conductor to explain they belong together.
+# Future independent side quests can use this same display-only contract.
+VISUAL_ONLY_LINKS = {
+    "ch1_cmos_nand": ("ch1_army_not",),
+}
+
 GRAPH = {
     level_id: {
         "parentIds": [MAIN_ORDER[index - 1]] if index else [],
@@ -53,7 +66,7 @@ GRAPH = {
 }
 for level_id, (parent, direction) in OPTIONAL_BRANCHES.items():
     GRAPH[level_id] = {
-        "parentIds": [parent],
+        "parentIds": [parent] if parent else [],
         "routeRole": direction,
     }
 
@@ -99,7 +112,16 @@ def catalog(con, user_id):
                 "id": level_id, "chapterId": spec["chapterId"],
                 "title": spec["title"], "description": spec.get("description", ""),
                 "levelVersion": spec["version"], "layer": spec["layer"],
+                # Controls which grades are needed to open the lesson.
                 "parentIds": [parent for parent in _parents(level_id) if parent in ordered],
+                # Controls rendered lines only. This field must NEVER be
+                # used as an unlock prerequisite, especially for the
+                # independent first side lesson ("与非门").
+                "visualParentIds": [
+                    parent for parent in VISUAL_ONLY_LINKS.get(
+                        level_id, tuple(_parents(level_id)))
+                    if parent in ordered
+                ],
                 "routeRole": _role(level_id),
                 "completed": level_id in completed,
                 "unlocked": _is_unlocked(level_id, ordered, completed),

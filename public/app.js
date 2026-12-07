@@ -7,7 +7,7 @@ import {
   api, hasToken, setToken, clearToken, getAuthSnapshot, isAuthSnapshotCurrent,
   downloadCsv, asBase64,
 } from "./api.js";
-import { createRoom } from "./room.js?v=cast-motion-20261207";
+import { createRoom } from "./room.js?v=gold-ui-20261203-c";
 import { createPannableMap } from "./map-viewport.js?v=cinnabar-caption-clearance";
 import { mountActiveStoryLocators } from "./story-location-marker.js?v=cinnabar";
 import { mapStagePreview } from "./map-stage-preview.js";
@@ -397,7 +397,7 @@ async function showWorkshop(returnTo = showHome, initialVolumeId = null,
   const catalog = await api('GET', '/api/circuit/workshop', undefined,
     {authToken:session.token});
   if (!stillNavigating(navigation, session)) return;
-  const {mountWorkshop} = await import('./circuit-workshop.js?v=warmline-done-20261203');
+  const {mountWorkshop} = await import('./circuit-workshop.js?v=display-links-20261207');
   if (!stillNavigating(navigation, session)) return;
   page('机关工坊', 'workshop-page');
   const workshopView = viewGeneration;
@@ -1265,15 +1265,17 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
         }, {durationMs: 480});
       }
 
-      // 原有对白回顾保持原样。
-      if (!review?.locationId || !review?.questId || !review.catalogEntryId) {
-        throw new Error('缺少对白回顾目标，无法切换场景。');
+      // 原有对白、教学题板回顾保持原样。
+      if (!review?.locationId || !review?.questId ||
+          !(review.catalogEntryId || review.catalogBoardId)) {
+        throw new Error('缺少对白或题板回顾目标，无法切换场景。');
       }
       return cloudDescend(() => {
         if (!stillOnView(roomView, roomSession)) return;
         return showRoom(chapterId,review.locationId,{
           questId:review.questId,
-          catalogEntryId:review.catalogEntryId,
+          ...(review.catalogBoardId ? {catalogBoardId:review.catalogBoardId} :
+            {catalogEntryId:review.catalogEntryId}),
         });
       }, {durationMs: 530});
     },
