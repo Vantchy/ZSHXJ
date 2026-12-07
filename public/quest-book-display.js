@@ -138,6 +138,7 @@ export function renderQuestBookGroups({
     const button=make('button','room-quest-task'+(active?' is-selected':'')+
       (current?' is-current-quest':''),title,parent);
     button.type='button';button.title=title;
+    button.dataset.questId=entry.quest.id;
     button.setAttribute('aria-current',String(active));
     if(current)button.setAttribute('aria-label',`${title}，当前任务`);
     button.addEventListener('click',()=>onSelect(entry));
