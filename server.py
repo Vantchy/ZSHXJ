@@ -23,6 +23,7 @@ from roster import make_csv, parse_roster
 import circuit_engine as ce
 import circuit_service as circuits
 import circuit_results as cr
+import leaderboard_service as leaderboard
 import level_content as lc
 from quest_model import validate_quest_state
 from location_model import public_location_entries, validate_location_state
@@ -281,6 +282,25 @@ def make_handler(db_path):
                 self.student(user)
                 return self.reply_json(200,
                     circuits.get_level(db_path,user["id"],match.group(1)))
+
+            # Read-only game-wide and single-lesson circuit ranking.
+            # Only authenticated students can see public display names and
+            # metric summaries; other personal or classroom data stay private.
+            if method == "GET" and path == "/api/leaderboard":
+                self.student(user)
+                if set(query) - {"scope", "levelId"} or any(
+                    len(values) != 1 for values in query.values()
+                ):
+                    raise ApiError(400, "INVALID_INPUT", "排行榜查询参数不正确")
+                scope = query.get("scope", ["overall"])[0]
+                level_id = query.get("levelId", [None])[0]
+                try:
+                    result = leaderboard.get_board(
+                        db_path, user["id"], scope, level_id
+                    )
+                except ValueError as error:
+                    raise ApiError(400, "INVALID_INPUT", str(error))
+                return self.reply_json(200, result)
 
             if method == "GET" and path == "/api/circuit/results/mine":
                 self.student(user)
