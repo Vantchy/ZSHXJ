@@ -21,7 +21,9 @@ export function createDialoguePlayer({
       if (!speaker || Boolean(speaker.characterId) === Boolean(speaker.name) ||
           typeof line.text !== 'string' || !line.text.trim()) throw new Error('对白缺少有效的说话人或台词。');
       if (speaker.characterId && !characters[speaker.characterId]) throw new Error(`角色未登记：${speaker.characterId}`);
-      if (line.media) throw new Error('这一版对白播放器尚未接入剧情媒体。');
+      if (line.media !== undefined && (typeof line.media !== 'object' || line.media === null)) {
+        throw new Error('对白媒体格式无效。');
+      }
     }
     if (paragraph.options !== undefined && (!Array.isArray(paragraph.options) || !paragraph.options.length)) {
       throw new Error('对白选项必须是非空数组。');
@@ -62,6 +64,7 @@ export function createDialoguePlayer({
       canGoBack: historyIndex > 0,
       canGoForward: historyIndex < history.length - 1,
       text: letters.slice(0, cursor).join(''), fullText: line.text,
+      media: line.media || null,
       speaker: {
         id: line.speaker.characterId || '', name: line.speaker.name || record.name,
         expression: line.expression || 'serious', portrait: record.dialoguePortrait || '',

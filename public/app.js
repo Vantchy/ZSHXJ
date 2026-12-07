@@ -7,7 +7,7 @@ import {
   api, hasToken, setToken, clearToken, getAuthSnapshot, isAuthSnapshotCurrent,
   downloadCsv, asBase64,
 } from "./api.js";
-import { createRoom } from "./room.js?v=hai-live-20261204";
+import { createRoom } from "./room.js?v=cast-motion-20261207";
 import { createPannableMap } from "./map-viewport.js?v=cinnabar-caption-clearance";
 import { mountActiveStoryLocators } from "./story-location-marker.js?v=cinnabar";
 import { mapStagePreview } from "./map-stage-preview.js";
@@ -41,15 +41,15 @@ window.addEventListener("zshxj:ui-settings-request", () => showSettings());
 window.addEventListener("zshxj:circuit:scores-request", (event) => {
   if (!currentLevelRoute) return;
   event.preventDefault();
-  const { chapterId, levelId } = currentLevelRoute;
-  pendingScoresReturnTo = () => showLevel(chapterId, levelId);
+  const { chapterId, levelId, routeOptions } = currentLevelRoute;
+  pendingScoresReturnTo = () => showLevel(chapterId, levelId, routeOptions);
   showMyScores();
 });
 window.addEventListener("zshxj:circuit:leaderboard-request", (event) => {
   if (!currentLevelRoute) return;
   event.preventDefault();
-  const { chapterId, levelId } = currentLevelRoute;
-  showLeaderboard(() => showLevel(chapterId, levelId));
+  const { chapterId, levelId, routeOptions } = currentLevelRoute;
+  showLeaderboard(() => showLevel(chapterId, levelId, routeOptions));
 });
 
 let me = null;
@@ -365,6 +365,8 @@ async function logout() {
   // must not let A's pending save use a B login session.
   clearToken();
   progressQueue.invalidatePending();
+  currentLevelRoute = null;
+  pendingScoresReturnTo = null;
   me = null;
   chapters = [];
   characters = {};
@@ -387,6 +389,46 @@ function managementContext() {
     chapters,
   };
 }
+async function showWorkshop(returnTo = showHome, initialVolumeId = null,
+  recentPassId = null, returnLevelId = null) {
+  const session = getAuthSnapshot();
+  const navigation = beginNavigation();
+  if (!session.token || me?.role !== 'student') return;
+  const catalog = await api('GET', '/api/circuit/workshop', undefined,
+    {authToken:session.token});
+  if (!stillNavigating(navigation, session)) return;
+  const {mountWorkshop} = await import('./circuit-workshop.js?v=warmline-done-20261203');
+  if (!stillNavigating(navigation, session)) return;
+  page('机关工坊', 'workshop-page');
+  const workshopView = viewGeneration;
+  mountWorkshop({
+    host:root, catalog, initialVolumeId, initialLevelId:returnLevelId,
+    recentlyPassedLevelId: recentPassId && catalog.volumes?.some(volume =>
+      volume.levels?.some(level => level.id === recentPassId && level.completed))
+      ? recentPassId : null,
+    wallet:gameProfile.balance || 0, onHome:showHome,
+    onReturn: () => {
+      if (stillOnView(workshopView, session)) return returnTo();
+    },
+    onOpen: async (level, volumeId) => {
+      // Delayed callbacks from account A cannot open account B's editor.
+      if (!stillOnView(workshopView, session) || level.unlocked !== true) return;
+      await progressQueue.whenIdle(level.chapterId, session);
+      if (!stillOnView(workshopView, session)) return;
+      // A new account may enter the workshop before accepting any NPC quest.
+      if (!saved.has(level.chapterId)) {
+        await saveChapter(level.chapterId, defaultState(level.chapterId),
+          'workshop_first_entry', session);
+      }
+      if (!stillOnView(workshopView, session)) return;
+      return showLevel(level.chapterId, level.id, {
+        workshopReturn:returnTo, workshopVolumeId:volumeId,
+        workshopAlreadyCompleted:level.completed === true,
+      });
+    },
+  });
+}
+
 function showHome() {
   if (me?.role === "admin") return renderAdmin(managementContext(), "overview");
   page("主界面", "home");
@@ -397,13 +439,15 @@ function showHome() {
     const progressCount = Object.values(gameProfile.inventory || {}).flat().length;
     const completedLevels = gameProfile.rewards?.filter(r => r.key.startsWith("level:") && r.chapterId === "ch1").length || 0;
     const summary = el("div", undefined, root); summary.className = "home-game-summary";
-    el("span", `第一章 · 正式关卡已完成 ${completedLevels}/4`, summary);
+    const releasedLevels = chapters.find(ch => ch.id === "ch1")?.levels?.length ?? 0;
+    el("span", `第一章 · 正式关卡已完成 ${completedLevels}/${releasedLevels}`, summary);
     el("strong", `铜钱 ${gameProfile.balance || 0}`, summary);
     el("small", `已收集器物 ${progressCount}`, summary);
     button("开始", root, () => revealWorldMap(() => {
         showMap();
         return root.querySelector('.map-viewport');
       }));
+    button("电路工坊", root, () => showWorkshop()).className = "home-workshop-entry";
     button("成绩", root, showMyScores);
     button("成就", root, () => showPlaceholder("成就"));
   }
@@ -652,6 +696,15 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
     mapBookImage(close,'close-icon.webp','room-quest-close-icon');
     const left=el('nav',undefined,book);left.className='room-quest-left';
     left.setAttribute('aria-label','章节与任务列表');
+    // Put workshop above the first chapter/map tab for instant access.
+    const mapWorkshop = button('', left, () => {
+      closeMapTaskPanel();
+      return showWorkshop(reopen || showHome);
+    });
+    mapWorkshop.className='room-quest-chapter room-quest-workshop-nav';
+    mapBookImage(mapWorkshop, 'quest-group-marker.webp', 'room-quest-workshop-icon');
+    mapWorkshop.setAttribute('aria-label', '电路工坊 · 独立研习');
+    el('span', '电路工坊', mapWorkshop).className='room-quest-chapter-name';
     const chapterButton=button('',left,()=>{
       mapChapterExpanded=!mapChapterExpanded;
       chapterButton.setAttribute('aria-expanded',String(mapChapterExpanded));
@@ -1120,7 +1173,28 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       return reply.results || [];
     },
     onHome: showHome,
-    onSettings: showSettings,
+    onOpenWorkshop: () => showWorkshop(() => showRoom(chapterId, location.id)),
+    onRevisitCircuit: async levelId => {
+      if (!stillOnView(roomView, roomSession)) return;
+      if (!chapter.levels?.some(item => item.id === levelId)) {
+        throw new Error('当前章节没有这道正式电路');
+      }
+      const reply = await api('GET', '/api/circuit/results/mine', undefined,
+        {authToken:roomSession.token});
+      if (!stillOnView(roomView, roomSession)) return;
+      if (!(reply.results || []).some(item => item.levelId === levelId &&
+          item.completed === true && item.assessmentType === 'circuit_server')) {
+        throw new Error('此账号还没有该电路的正式通关成绩');
+      }
+      captureRoomLocationPosition(state, location.id);
+      await saveChapter(chapterId, state, 'before_verified_circuit_replay', roomSession);
+      if (!stillOnView(roomView, roomSession)) return;
+      await cloudDescend(() => {
+        if (stillOnView(roomView, roomSession)) {
+          return showLevel(chapterId, levelId, {storyReviewLocationId:location.id});
+        }
+      }, {durationMs:480});
+    },
     onAchievements: () => showPlaceholder("成就", () => showRoom(chapterId, location.id)),
     onShop: () => showPlaceholder("商店（敬请期待）", () => showRoom(chapterId, location.id)),
     onLeaderboard: async () => {
@@ -1191,17 +1265,15 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
         }, {durationMs: 480});
       }
 
-      // 原有对白、教学题板回顾保持原样。
-      if (!review?.locationId || !review?.questId ||
-          !(review.catalogEntryId || review.catalogBoardId)) {
-        throw new Error('缺少对白或题板回顾目标，无法切换场景。');
+      // 原有对白回顾保持原样。
+      if (!review?.locationId || !review?.questId || !review.catalogEntryId) {
+        throw new Error('缺少对白回顾目标，无法切换场景。');
       }
       return cloudDescend(() => {
         if (!stillOnView(roomView, roomSession)) return;
         return showRoom(chapterId,review.locationId,{
           questId:review.questId,
-          ...(review.catalogBoardId ? {catalogBoardId:review.catalogBoardId} :
-            {catalogEntryId:review.catalogEntryId}),
+          catalogEntryId:review.catalogEntryId,
         });
       }, {durationMs: 530});
     },
@@ -1355,7 +1427,16 @@ async function syncFirstCircuitQuestCompletion(chapterId, resultRows = null) {
   }, session);
 }
 
-async function showLevel(chapterId, selectedLevelId) {
+async function showLevel(chapterId, selectedLevelId, {
+  workshopReturn = null, workshopVolumeId = null, storyReviewLocationId = null,
+  workshopAlreadyCompleted = false,
+} = {}) {
+  // These are ephemeral per-editor return hints, never authorization flags.
+  const fromWorkshop = typeof workshopReturn === 'function';
+  const fromScoreReview = typeof storyReviewLocationId === 'string' &&
+    storyReviewLocationId.length > 0;
+  const routeOptions = {workshopReturn, workshopVolumeId, storyReviewLocationId,
+    workshopAlreadyCompleted};
   const levelSession = getAuthSnapshot();
   // Do not retire the current room before the level GET actually succeeds.
   const navigation = beginNavigation();
@@ -1380,7 +1461,7 @@ async function showLevel(chapterId, selectedLevelId) {
     `${selectedLevel?.lineage || "正式关卡"} · ${selectedLevel?.title || spec.title}`,
     "level circuit-level-page"
   );
-  currentLevelRoute = { chapterId, levelId: selectedLevelId };
+  currentLevelRoute = { chapterId, levelId: selectedLevelId, routeOptions };
   const levelView = viewGeneration;
   const levelState = copy(saved.get(chapterId)?.state || defaultState(chapterId));
   const returnContext = readQuestReturnContext(levelState.questReturn, {
@@ -1391,16 +1472,20 @@ async function showLevel(chapterId, selectedLevelId) {
   activePlugin = lifetime;
   let lastSaved = JSON.stringify(levelState);
   let exitingLevel = false;
-  const module = await import("./circuit-editor.js");
+  const module = await import("./circuit-editor.js?v=dry-run-20261203");
   if (activePlugin !== lifetime || lifetime.controller.signal.aborted ||
       !stillOnView(levelView, levelSession)) return;
   const ctx = Object.freeze({
     container: host,
     chapter: Object.freeze({ id: chapter.id, title: chapter.title, region: chapter.region }),
     level: Object.freeze({ ...spec, lineage: selectedLevel?.lineage || "器派" }),
-    returnLabel: selectedLevelId === 'ch1_binary_decoder' ? '返回玉匠铺'
+    returnLabel: fromWorkshop ? '返回机关工坊'
+      : fromScoreReview ? '返回原剧情房间'
+      : selectedLevelId === 'ch1_binary_decoder' ? '返回玉匠铺'
       : returnContext?.questId && returnLocation?.name ? `返回${returnLocation.name}` : undefined,
-    completionHint: selectedLevelId === 'ch1_binary_decoder' ? '四种组合已通过，请返回玉匠铺，向玉匠回报。' : '',
+    completionHint: fromWorkshop ? '正式成绩已经保存。返回工坊后，下一道机关将自动开放。'
+      : fromScoreReview ? '重新练习已完成；返回原剧情房间即可继续任务。'
+      : selectedLevelId === 'ch1_binary_decoder' ? '四种组合已通过，请返回玉匠铺，向玉匠回报。' : '',
     state: levelState,
     signal: lifetime.controller.signal,
     api: (method, path, body, options = {}) => {
@@ -1428,17 +1513,27 @@ async function showLevel(chapterId, selectedLevelId) {
         catch (error) { console.warn("电路任务进度暂未同步：", error); }
         if (activePlugin !== lifetime ||
             !stillOnView(levelView, levelSession)) return;
-        // Keep the editor active during asynchronous room entry. page()
-        // disposes it only when the destination room is actually mounted.
-        const latestState = saved.get(chapterId)?.state || levelState;
-        const restored = readQuestReturnContext(latestState.questReturn, {
-          chapterId, levelId:selectedLevelId, locations:chapter.locations,
-        });
-        await cloudDescend(() => {
-          if (activePlugin !== lifetime || !stillOnView(levelView, levelSession)) return;
-          return showRoom(chapterId,
-            resolveReturnLocation(latestState, chapter, selectedLevelId), restored);
-        }, {durationMs: 500});
+        // The saved questReturn is for NPC visits ONLY. Workshop and grade
+        // replays each return to their own captured origin on this same login.
+        if (fromWorkshop || fromScoreReview) {
+          await cloudDescend(() => {
+            if (activePlugin !== lifetime || !stillOnView(levelView, levelSession)) return;
+            return fromWorkshop ? showWorkshop(workshopReturn, workshopVolumeId,
+                workshopAlreadyCompleted ? null : selectedLevelId, selectedLevelId)
+              : showRoom(chapterId, storyReviewLocationId);
+          }, {durationMs: 500});
+        } else {
+          // No changes to the existing, tested NPC room return path.
+          const latestState = saved.get(chapterId)?.state || levelState;
+          const restored = readQuestReturnContext(latestState.questReturn, {
+            chapterId, levelId:selectedLevelId, locations:chapter.locations,
+          });
+          await cloudDescend(() => {
+            if (activePlugin !== lifetime || !stillOnView(levelView, levelSession)) return;
+            return showRoom(chapterId,
+              resolveReturnLocation(latestState, chapter, selectedLevelId), restored);
+          }, {durationMs: 500});
+        }
       } finally {
         exitingLevel = false;
       }
@@ -1463,7 +1558,11 @@ async function showLevel(chapterId, selectedLevelId) {
       cleanupPlugin();
       page("电路编辑器加载失败");
       el("p", error.message || "编辑器初始化失败", root);
-      button("返回房间", root, () => showRoom(chapterId, levelState.locationId));
+      button(fromWorkshop ? "返回机关工坊" : "返回房间", root,
+        () => fromWorkshop ? showWorkshop(workshopReturn, workshopVolumeId,
+             null, selectedLevelId)
+          : fromScoreReview ? showRoom(chapterId, storyReviewLocationId)
+          : showRoom(chapterId, levelState.locationId));
     }
     throw error;
   }
