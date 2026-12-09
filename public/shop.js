@@ -86,9 +86,11 @@ export async function showShop(host, returnTo, onProfile) {
   }
 
   back.addEventListener('click', () => transact(async () => {
-    const profile = await api('GET', '/api/game/profile', undefined, requestOptions);
+    try {
+      const profile = await api('GET', '/api/game/profile', undefined, requestOptions);
+      if (active()) onProfile(profile);
+    } catch {}
     if (!active()) return;
-    onProfile(profile);
     await returnTo();
   }));
 
