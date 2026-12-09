@@ -24,6 +24,8 @@ import {sceneConfig,sceneHint,sceneReviewTarget,activeSceneStep} from './quest-s
 import {visibleTaskEntries, selectVisibleTaskKey} from './story-task-presentation.js';
 import {questBookPlainTitle,questBookDisplayTitle,questBookDescription,questBookCurrentKey,renderQuestBookGroups} from './quest-book-display.js?v=chapter-ui-7';
 import {syncFlowOfficialPass} from './quest-flow.js';
+import {currentMain} from './zshxj-mainline-hud.js?v=1';
+import {sidebarGuideModel, renderSidebarGuide} from './sidebar-guide.js';
 import {resolveQuestDestination} from './quest-navigation.js';
 import {reviewScenesAtSpot} from './story-spot-review.js';
 import {makeQuestReturnContext, readQuestReturnContext,
@@ -921,10 +923,6 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   const hudChapter = chapters.find(item => item.id === chapterId) || chapters.find(item => item.id === 'ch1');
   const hudState = hudChapter ? chapterState(hudChapter.id) : null;
   const hudEntries = hudChapter && hudState ? visibleTaskEntries(hudChapter,hudState) : [];
-  const hudCurrent = hudEntries.find(item => item.progress?.status === 'accepted' ||
-    item.progress?.status === 'completed') ||
-    hudEntries.find(item => item.progress?.status !== 'submitted' &&
-      questPrerequisitesSatisfied(hudChapter,hudState,item.quest));
   const mapTaskbar = el('section', undefined, root);
   mapTaskbar.className = 'room-map-taskbar';
   mapTaskbar.setAttribute('aria-label', '当前任务');
@@ -943,10 +941,61 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   mapRule.alt='';mapRule.setAttribute('aria-hidden','true');
   const mapTaskBody = el('div',undefined,mapTaskbar);
   mapTaskBody.className='room-map-taskbar-content';
-  el('strong',hudCurrent?questBookPlainTitle(hudCurrent.quest):'暂无进行中的任务',mapTaskBody)
-    .className='room-map-taskbar-quest-title';
-  if (hudCurrent) el('p',sceneHint(hudChapter,hudCurrent.quest,hudCurrent.progress),mapTaskBody)
-    .className='room-map-taskbar-hint';
+  const mapTaskTitle = el('strong', '', mapTaskBody);
+  mapTaskTitle.className = 'room-map-taskbar-quest-title';
+  const mapTaskHint = el('p', '', mapTaskBody);
+  mapTaskHint.className = 'room-map-taskbar-hint';
+  const mapGuide = el('div', undefined, mapTaskBody);
+  mapGuide.dataset.sidebarGuide = '';
+  let guideBusy = false;
+  let renderedEntry;
+  function mapGuideEntry(state, entries) {
+    return currentMain({chapter:hudChapter, state, entries}) ||
+      entries.find(entry => entry.progress?.status === 'accepted') || null;
+  }
+  async function navigateMapGuide() {
+    if (guideBusy) return;
+    const state = chapterState(hudChapter.id);
+    const entry = mapGuideEntry(state, visibleTaskEntries(hudChapter, state));
+    const route = sidebarGuideModel(hudChapter, state, entry)?.route;
+    if (!route?.target) return;
+    guideBusy = true;
+    let intent;
+    try {
+      closeMapTaskPanel();
+      if (route.target.type === 'level') {
+        const questGuideReturn = makeQuestReturnContext({
+          chapterId:hudChapter.id, locationId:route.locationId, levelId:route.target.id,
+          questId:route.questId, stepId:route.stepId,
+        });
+        await showLevel(hudChapter.id, route.target.id, {questGuideReturn});
+      } else {
+        intent = {chapterId:hudChapter.id, locationId:route.locationId,
+          questId:route.questId, mode:'dialogue', sidebar:true};
+        pendingRoomReview = intent;
+        await showRoom(hudChapter.id, route.locationId);
+      }
+    } catch (error) {
+      await showError(error);
+    } finally {
+      if (intent && pendingRoomReview === intent) pendingRoomReview = null;
+      guideBusy = false;
+    }
+  }
+  function refreshMapGuide(state, entries) {
+    const current = mapGuideEntry(state, entries);
+    if (current === renderedEntry) return;
+    renderedEntry = current;
+    mapTaskTitle.textContent = current ? questBookPlainTitle(current.quest) : '暂无进行中的任务';
+    mapTaskHint.textContent = current ? sceneHint(hudChapter,current.quest,current.progress) : '';
+    renderSidebarGuide(mapGuide, sidebarGuideModel(hudChapter, state, current), {
+      navigate:navigateMapGuide, busy:() => guideBusy,
+    });
+  }
+  mapTaskbar.sidebarRefresh = context => {
+    if (context.chapter === hudChapter) refreshMapGuide(context.state, context.entries);
+  };
+  refreshMapGuide(hudState, hudEntries);
 
   // The map uses the same real parchment task book as the rooms.  Opening it
   // never collapses the top-left task HUD or changes chapter/quest progress.
@@ -957,7 +1006,7 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   mapTaskPanel.setAttribute('role','dialog');
   mapTaskPanel.setAttribute('aria-modal','true');
   mapTaskPanel.setAttribute('aria-label','任务总览');
-  let mapSelectedQuestKey=hudCurrent?.key||'';
+  let mapSelectedQuestKey=mapGuideEntry(hudState, hudEntries)?.key||'';
   let mapChapterExpanded=true;
   const mapExpandedBranches=new Set();
   function closeMapTaskPanel(){
@@ -1389,17 +1438,19 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
     state.tasks = copy(committed);
     roomDispose?.refreshTaskView?.();
   }
-  async function exitRoomTo(destination) {
+  async function exitRoomTo(destination, {instant = false} = {}) {
     if (!stillOnView(roomView, roomSession)) return;
-    state.flags ??= {};
-    state.flags.completedLocations ??= [];
-    if (location.roomType !== 'story-preview' &&
-        state.tasks?.main?.status === "submitted" &&
-        !state.flags.completedLocations.includes(location.id)) {
-      state.flags.completedLocations.push(location.id);
+    if (!instant) {
+      state.flags ??= {};
+      state.flags.completedLocations ??= [];
+      if (location.roomType !== 'story-preview' &&
+          state.tasks?.main?.status === "submitted" &&
+          !state.flags.completedLocations.includes(location.id)) {
+        state.flags.completedLocations.push(location.id);
+      }
     }
     captureRoomLocationPosition(state, location.id);
-    await cloudDescend(async () => {
+    const navigate = async () => {
       await saveChapter(chapterId, state, "exit_room", roomSession);
       if (!stillOnView(roomView, roomSession)) return;
       await loadGame();
@@ -1413,7 +1464,9 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
         location.id.startsWith('yin-zhongcun-') ? 'zhongcun' :
         location.id.startsWith('yin-zhenxun-') ? 'zhenxun' :
         location.id.startsWith('yin-jingbo-') ? 'jingbo' : 'mengjin');
-    }, {
+    };
+    if (instant) return navigate();
+    await cloudDescend(navigate, {
       enter: {el: () => document.querySelector('.map-camera-scene')},
     });
   }
@@ -1421,23 +1474,31 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
   // 云雾转场后直接进入目标房间，不经过地图（与地图上点「前往」一致）。
   async function travelRoomTo(targetLocationId, reviewIntent = null) {
     if (!stillOnView(roomView, roomSession)) return;
-    state.flags ??= {};
-    state.flags.completedLocations ??= [];
-    if (location.roomType !== 'story-preview' &&
-        state.tasks?.main?.status === "submitted" &&
-        !state.flags.completedLocations.includes(location.id)) {
-      state.flags.completedLocations.push(location.id);
+    if (!reviewIntent?.sidebar) {
+      state.flags ??= {};
+      state.flags.completedLocations ??= [];
+      if (location.roomType !== 'story-preview' &&
+          state.tasks?.main?.status === "submitted" &&
+          !state.flags.completedLocations.includes(location.id)) {
+        state.flags.completedLocations.push(location.id);
+      }
     }
     captureRoomLocationPosition(state, location.id);
-    await cloudDescend(async () => {
+    const navigate = async () => {
       await saveChapter(chapterId, state, "exit_room", roomSession);
       if (!stillOnView(roomView, roomSession)) return;
       await loadGame();
       if (!stillOnView(roomView, roomSession)) return;
       pendingRoomReview = reviewIntent
         ? {chapterId, locationId: targetLocationId, ...reviewIntent} : null;
-      showRoom(chapterId, targetLocationId);
-    }, {
+      const intent = pendingRoomReview;
+      try { await showRoom(chapterId, targetLocationId); }
+      finally {
+        if (intent && pendingRoomReview === intent) pendingRoomReview = null;
+      }
+    };
+    if (reviewIntent?.sidebar) return navigate();
+    await cloudDescend(navigate, {
       exit: {el: () => document.querySelector('.room-stage'), to: 1.20},
       enter: {el: () => document.querySelector('.room-stage')},
     });
@@ -1583,13 +1644,17 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       if (!chapter.levels?.some(level => level.id === levelId)) {
         throw new Error('本章没有此电路关卡');
       }
+      const destinationId = navigation.instant ? navigation.locationId : location.id;
+      if (!chapter.locations?.some(item => item.id === destinationId)) {
+        throw new Error('任务地点尚未开放');
+      }
       if (navigation.questId) {
         const quest = [chapter.quests?.main, ...(chapter.quests?.side || [])]
           .find(item => item?.id === navigation.questId);
         const progress = quest === chapter.quests?.main
           ? state.tasks?.main : state.tasks?.side?.[navigation.questId];
         const route = resolveQuestDestination({
-          entry:{quest,progress}, chapter, state, locationId:location.id,
+          entry:{quest,progress}, chapter, state, locationId:destinationId,
           canGoToLevel:true,
         });
         const currentTarget = !route.reason && route.target?.type === 'level' &&
@@ -1604,7 +1669,7 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
           replayStep?.condition?.type === 'level-completed' &&
           replayStep.condition.levelId === levelId &&
           chapter.questTargets?.[quest.id]?.steps?.[replayStep.id]?.id === levelId;
-        if (navigation.locationId && navigation.locationId !== location.id ||
+        if (navigation.locationId && navigation.locationId !== destinationId ||
             !currentTarget && !authorizedReplay) {
           throw new Error('当前任务、步骤、地点与关卡入口不匹配');
         }
@@ -1613,9 +1678,9 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       // No extra database, and no user-supplied quest progress is trusted here.
       const previousReturn = state.questReturn;
       state.questReturn = makeQuestReturnContext({
-        chapterId, locationId:location.id, levelId,
+        chapterId, locationId:destinationId, levelId,
         questId:navigation.questId ?? null, stepId:navigation.stepId ?? null,
-        playerX:state.position?.x,
+        playerX:destinationId === location.id ? state.position?.x : null,
       });
       try {
         captureRoomLocationPosition(state, location.id);
@@ -1625,6 +1690,7 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
         throw error;
       }
       if (!stillOnView(roomView, roomSession)) return;
+      if (navigation.instant) return showLevel(chapterId, levelId);
       try { await syncFirstCircuitQuestCompletion(chapterId); }
       catch (error) { console.warn('电路任务进度暂未同步：', error); }
       if (!stillOnView(roomView, roomSession)) return;
@@ -1634,7 +1700,7 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       }, {durationMs: 480});
     },
     onExit: () => exitRoomTo('chapter'),
-    onWorldMap: () => exitRoomTo('world'),
+    onWorldMap: options => exitRoomTo('world', options),
     onTravelToLocation: (targetLocationId, reviewIntent) => travelRoomTo(targetLocationId, reviewIntent),
     onError: showError,
   });
@@ -1644,7 +1710,8 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       pendingRoomReview.locationId === location.id) {
     const intent = pendingRoomReview;
     pendingRoomReview = null;
-    roomDispose?.openQuestReview?.(intent.questId, intent.mode);
+    if (intent.sidebar) roomDispose?.openSidebarQuest?.(intent.questId);
+    else roomDispose?.openQuestReview?.(intent.questId, intent.mode);
   }
   if (!saved.has(chapterId)) {
     try {
@@ -1730,14 +1797,14 @@ async function syncFirstCircuitQuestCompletion(chapterId, resultRows = null) {
 
 async function showLevel(chapterId, selectedLevelId, {
   workshopReturn = null, workshopVolumeId = null, storyReviewLocationId = null,
-  workshopAlreadyCompleted = false,
+  workshopAlreadyCompleted = false, questGuideReturn = null,
 } = {}) {
   // These are ephemeral per-editor return hints, never authorization flags.
   const fromWorkshop = typeof workshopReturn === 'function';
   const fromScoreReview = typeof storyReviewLocationId === 'string' &&
     storyReviewLocationId.length > 0;
   const routeOptions = {workshopReturn, workshopVolumeId, storyReviewLocationId,
-    workshopAlreadyCompleted};
+    workshopAlreadyCompleted, questGuideReturn};
   const levelSession = getAuthSnapshot();
   // Do not retire the current room before the level GET actually succeeds.
   const navigation = beginNavigation();
@@ -1765,7 +1832,7 @@ async function showLevel(chapterId, selectedLevelId, {
   currentLevelRoute = { chapterId, levelId: selectedLevelId, routeOptions };
   const levelView = viewGeneration;
   const levelState = copy(saved.get(chapterId)?.state || defaultState(chapterId));
-  const returnContext = readQuestReturnContext(levelState.questReturn, {
+  const returnContext = readQuestReturnContext(questGuideReturn || levelState.questReturn, {
     chapterId, levelId:selectedLevelId, locations:chapter.locations,
   });
   const returnLocation = chapter.locations?.find(loc => loc.id === returnContext?.locationId);
@@ -1826,13 +1893,14 @@ async function showLevel(chapterId, selectedLevelId, {
         } else {
           // No changes to the existing, tested NPC room return path.
           const latestState = saved.get(chapterId)?.state || levelState;
-          const restored = readQuestReturnContext(latestState.questReturn, {
+          const restored = readQuestReturnContext(questGuideReturn || latestState.questReturn, {
             chapterId, levelId:selectedLevelId, locations:chapter.locations,
           });
           await cloudDescend(() => {
             if (activePlugin !== lifetime || !stillOnView(levelView, levelSession)) return;
             return showRoom(chapterId,
-              resolveReturnLocation(latestState, chapter, selectedLevelId), restored);
+              (questGuideReturn && restored?.locationId) ||
+                resolveReturnLocation(latestState, chapter, selectedLevelId), restored);
           }, {durationMs: 500});
         }
       } finally {

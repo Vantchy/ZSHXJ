@@ -38,13 +38,9 @@ function sameText(node, value){
   if(node && node.textContent!==value) node.textContent=value;
 }
 
-function currentMain(context) {
+export function currentMain(context, locationId = null) {
   if(!context)return null;
   const {chapter,state,entries}=context;
-  const app=document.getElementById('app');
-  const locationId=app?.classList.contains('page--room')
-    ? app.querySelector('.room-stage[data-visual-location]')?.dataset.visualLocation||null
-    : null;
   const candidates=entries.filter(entry=>
     entry.category==='story'&&!isOptional(entry));
   if(!candidates.length)return null;
@@ -89,7 +85,14 @@ function repaintHud(){
   const taskbar=app.querySelector(inRoom?'.room-taskbar':'.room-map-taskbar');
   if(!taskbar)return;
 
-  const entry=currentMain(lastContext);
+  if (taskbar.sidebarRefresh) {
+    taskbar.sidebarRefresh(lastContext);
+    return;
+  }
+  const locationId = inRoom
+    ? app.querySelector('.room-stage[data-visual-location]')?.dataset.visualLocation || null
+    : null;
+  const entry=currentMain(lastContext, locationId);
   const title=entry?questBookPlainTitle(entry.quest):'主线已完成';
   const hint=entry?sceneHint(lastContext.chapter,entry.quest,entry.progress):'';
   const titleNode=taskbar.querySelector(
@@ -131,7 +134,9 @@ function observeApp(){
       const target=change.target;
       if(target===app ||
          (target instanceof Element &&
-           target.closest('.room-taskbar,.room-map-taskbar'))){
+           target.closest('.room-taskbar,.room-map-taskbar') &&
+           !target.closest('[data-sidebar-guide]') &&
+           !target.closest('.room-taskbar,.room-map-taskbar').sidebarRefresh)){
         scheduleHud();return;
       }
       for(const node of change.addedNodes){

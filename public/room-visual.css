@@ -1850,3 +1850,37 @@
 #app.page--room .npc-dialogue-embed-dim{position:fixed;left:0;right:0;top:var(--ui-header-height,58px);bottom:0;background:rgba(15,13,10,.5);z-index:190;pointer-events:none}
 #app.page--room .npc-dialogue-embed-dim[hidden]{display:none}
 #app.page--room .room-dialogue.room-dialogue--open.room-dialogue--showcase{z-index:200}
+
+[data-sidebar-guide] {
+  color: #e7d3b2;
+  font-size: .8rem;
+  line-height: 1.4;
+}
+.sidebar-guide summary {
+  cursor: pointer;
+}
+.sidebar-guide ol {
+  margin: .3rem 0;
+  padding-inline-start: 1.4rem;
+  max-height: 18vh;
+  overflow-y: auto;
+}
+.sidebar-guide .is-current {
+  color: #ffdf9e;
+  font-weight: 700;
+}
+.sidebar-guide .is-done {
+  color: #cbd3aa;
+}
+.sidebar-guide p {
+  margin: .2rem 0;
+}
+[data-sidebar-guide] button {
+  margin: .2rem 0;
+  padding: .15rem .5rem;
+  color: #fff0d0;
+  background: #493221;
+  border: 1px solid #a47c4b;
+  border-radius: .25rem;
+  cursor: pointer;
+}

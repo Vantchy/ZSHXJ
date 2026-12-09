@@ -14,6 +14,8 @@ import {normalizeFlowProgress, syncFlowOfficialPass} from './quest-flow.js';
 import {sceneConfig, sceneProgress, activeSceneStep,
         sceneHint, sceneCheckpoint, sceneDialogueContext, sceneEndActions,
         sceneLevelStep, sceneReviewTarget} from './quest-scene.js';
+import {currentMain} from './zshxj-mainline-hud.js?v=1';
+import {sidebarGuideModel, renderSidebarGuide} from './sidebar-guide.js';
 import {resolveQuestDestination} from './quest-navigation.js';
 import {visibleTaskEntries, selectVisibleTaskKey} from './story-task-presentation.js';
 import {questBookPlainTitle,questBookDisplayTitle,questBookDescription,questBookCurrentKey,renderQuestBookGroups} from './quest-book-display.js?v=chapter-ui-7';
@@ -283,6 +285,7 @@ export function createRoom({
   taskHint.className = 'room-taskbar-hint';
   const taskRows = node('div', undefined, taskContent);
   taskRows.className = 'room-taskbar-rows';
+  taskRows.dataset.sidebarGuide = '';
   // A full-viewport modal belongs to the room root, not the clipped world stage.
   // This puts one flat dark backdrop behind the central parchment book, never on it.
   const taskPanel = node('section', undefined, host);
@@ -1155,21 +1158,79 @@ function openBagPanel() {
     go.disabled = (!replayThisScene && Boolean(destination.reason) && !travelable) ||
       Boolean(questMutationPending) || questNavigationBusy;
   }
-  function refreshTaskbar() {
+  function sidebarBusy() {
+    return !running || dialogOpen || sceneBusy || actionBusy ||
+      questMutationPending || questNavigationBusy;
+  }
+
+  function sidebarEntry(entries) {
+    return currentMain({chapter, state, entries}, location.id) ||
+      entries.find(item => item.progress?.status === 'accepted') || null;
+  }
+
+  function navigateSidebar(questId) {
+    if (sidebarBusy()) return;
+    const entries = visibleTaskEntries(chapter, state);
+    const entry = entries.find(item => item.quest.id === questId);
+    const route = sidebarGuideModel(chapter, state, entry)?.route;
+    if (!route?.target) return;
+    questNavigationBusy = true;
+    return perform(async () => {
+      closeTaskPanel();
+      const {target, locationId, stepId} = route;
+      if (target.type === 'level') {
+        clearTimeout(saveTimer);
+        await onGoToLevel(target.id, {questId, stepId, locationId, instant:true});
+        return;
+      }
+      if (locationId !== location.id) {
+        clearTimeout(saveTimer);
+        await travelDirect?.(locationId, {questId, mode:'dialogue', sidebar:true});
+        return;
+      }
+      const owner = actorForQuest(actors, questId);
+      if (!owner) return;
+      setActiveActor(owner.id, {focusTask:false});
+      const isScene = sceneHere && sceneQuest.id === questId;
+      const context = {entryId:target.id, kind:'quest-target', questId, stepId};
+      if (near(owner)) {
+        if (isScene) await startSceneConversation();
+        else openDialogue(false, context);
+      } else {
+        pendingDialogueTarget = isScene ? null : {...context, actorId:owner.id};
+        tapTarget = owner.x;
+        tapInteract = {type:'npc', actorId:owner.id};
+      }
+    }).finally(() => { questNavigationBusy = false; });
+  }
+
+  let renderedSidebarEntry;
+  function refreshTaskbar(entries = visibleTaskEntries(chapter, state)) {
     // The taskbar is a persistent progress readout: what it shows depends
     // only on the player's overall progress, never on the current room.
-    const entries = visibleTaskEntries(chapter,state);
-    const current = entries.find(item => item.progress && item.progress.status !== 'submitted')
-      || entries.find(item => questPrerequisitesSatisfied(chapter,state,item.quest))
-      || entries[0] || null;
+    const current = sidebarEntry(entries);
+    renderedSidebarEntry = current;
     headingLabel.textContent = current ? '当前任务' : '任务';
-    taskbar.hidden = !current || Boolean(recallPanel);
-    taskText.textContent = current ? questBookPlainTitle(current.quest) : '';
+    taskbar.hidden = Boolean(recallPanel);
+    taskText.textContent = current ? questBookPlainTitle(current.quest) : '暂无进行中的任务';
     taskHint.textContent = current ? sceneHint(chapter,current.quest,current.progress) : '';
-    taskRows.replaceChildren();
-    // The task book contains the complete history. The HUD only shows the
-    // current step rather than every unrelated accepted quest from the chapter.
+    renderSidebarGuide(taskRows, sidebarGuideModel(chapter, state, current), {
+      busy:sidebarBusy,
+      navigate:() => navigateSidebar(sidebarEntry(visibleTaskEntries(chapter, state))?.quest.id),
+      map:() => {
+        questNavigationBusy = true;
+        clearTimeout(saveTimer);
+        return perform(() => worldDirect?.({instant:true}))
+          .finally(() => { questNavigationBusy = false; });
+      },
+    });
   }
+  taskbar.sidebarRefresh = context => {
+    if (context.chapter === chapter && context.state === state &&
+        sidebarEntry(context.entries) !== renderedSidebarEntry) {
+      refreshTaskbar(context.entries);
+    }
+  };
   function draw(delta = .016) {
     if (!running) return;
     if (!movementAllowed()) resetMotion();
@@ -2336,6 +2397,7 @@ function openBagPanel() {
   // 地图任务书与房间内跨地点重温的落点：进入房间后由 app.js 调用，
   // 把玩家刚才点的「重温对白 / 重温本场」接着打开，
   // 行为与直接在本房间里点这两个入口相同。
+  dispose.openSidebarQuest = navigateSidebar;
   dispose.openQuestReview = (questId, mode) => {
     if (!running) return;
     if (mode === 'dialogue') {

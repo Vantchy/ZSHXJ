@@ -771,3 +771,11 @@
     transition:none;
   }
 }
+
+#app.page--map .room-map-taskbar [data-sidebar-guide] {
+  padding-inline-start: .8rem;
+  max-width: 100%;
+}
+#app.page--map .sidebar-guide ol {
+  max-height: 16vh;
+}
