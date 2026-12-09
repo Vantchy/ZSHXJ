@@ -1,50 +1,27 @@
 /*
- * ZSHXJ · soundtrack replacement, no synthesized ambient white noise.
- * The uploaded MP3 is played locally and loops; original step, chisel and
+ * ZSHXJ · scene soundtrack and short effects.
+ * Soundtracks play from local MP3 files; original step, chisel and
  * interaction sound effects are kept in the same createSound() public API.
  *
  * Import the independent interface adjustments (map cursor and scores nav)
  * from the sound module so no user-modified index.html/app.js is overwritten.
  */
 import './zshxj-interface-polish.js?v=1';
+import {createStoryMusic} from './story-music.js';
 
-const MUSIC_URL='/assets/audio/zshxj-background-score.mp3';
-const BACKGROUND_VOLUME=.27;
 const WATER_MODES=new Set(['rain','water','water-night','mist']);
 
 export function createSound(){
   let mode='map';
   let enabled=true;
-  let started=false;
   let destroyed=false;
 
-  // HTMLAudioElement lives across SPA routes. No cloud link, no temp file.
-  const music=new Audio(MUSIC_URL);
-  music.loop=true;
-  music.preload='auto';
-  music.volume=BACKGROUND_VOLUME;
-  music.setAttribute('aria-hidden','true');
-  music.playsInline=true;
+  const music = createStoryMusic();
 
   // Effects use the original WebAudio bus, but they no longer start
   // continuous pink-noise layers or the procedural pentatonic ambience loop.
   let ctx=null, bus=null, master=null, roomSend=null, noise=null;
   let analyser=null, samples=null;
-
-  function musicState(){
-    if(destroyed || !enabled || !started || document.hidden){
-      if(!music.paused)music.pause();
-      return;
-    }
-    if(music.paused){
-      // Browser autoplay rules are respected: start() is invoked by the
-      // project's original pointerdown / click / settings user gestures.
-      void music.play().catch(error=>{
-        if(error?.name!=='NotAllowedError' && error?.name!=='AbortError')
-          console.warn('[ZSHXJ] 背景音乐暂未播放:',error);
-      });
-    }
-  }
 
   function initEffects(){
     if(ctx || destroyed)return;
@@ -129,11 +106,11 @@ export function createSound(){
   }
 
   function start(){
-    if(!enabled||destroyed)return;
-    started=true;
+    if(destroyed)return;
+    music.start();
+    if(!enabled)return;
     initEffects();
     if(ctx?.state==='suspended')void ctx.resume().catch(()=>{});
-    musicState();
   }
 
   function updateEnabled(value,begin=true){
@@ -141,19 +118,17 @@ export function createSound(){
     if(enabled && begin)start();
     if(master && ctx?.state!=='closed')
       master.gain.setTargetAtTime(enabled && !document.hidden ? .64 : 0,ctx.currentTime,.07);
-    musicState();
   }
 
   function onVisibility(){
     if(master && ctx?.state!=='closed')
       master.gain.setTargetAtTime(enabled && !document.hidden ? .64 : 0,ctx.currentTime,.07);
-    musicState();
   }
   document.addEventListener('visibilitychange',onVisibility);
   window.addEventListener('pagehide',event=>{
     if(event.persisted)return;
     destroyed=true;
-    music.pause();
+    music.stop();
     document.removeEventListener('visibilitychange',onVisibility);
     if(ctx && ctx.state!=='closed')void ctx.close().catch(()=>{});
   });
@@ -167,11 +142,9 @@ export function createSound(){
       for(const sample of samples)square+=sample*sample;
       return Math.min(1,Math.sqrt(square/samples.length)*13);
     },
-    mode(value){
-      mode=value;
-      // Keep one consistent score across the world map and all five chapters.
-      musicState();
-    },
+    mode(value){ mode=value; },
+    scene: descriptor => music.scene(descriptor),
+    musicVolume: value => music.setVolume(value),
     enabled:updateEnabled,
     step(){
       const water=WATER_MODES.has(mode);

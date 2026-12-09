@@ -1,22 +1,28 @@
-/**
- * ZSHXJ · 玉质光标（第二组版本）+ 环境声与 NPC 交互入口。
- *
- * 光标是跟随指针的 SVG 覆盖层：按场景换材质（夜景与贞人居所用蓝玛瑙，
- * 其余用紫石英），按悬停目标显示意图符号；被装饰的目标上原生光标隐藏。
- * 环境声、脚步声与交互守卫沿用原有实现，设置键与返回值不变。
- */
-import "./cursor-visual.js";
+/** 原生玉锋光标、场景配乐与 NPC 交互入口。 */
 import { installNpcOnlyInteraction } from "./zshxj-npc-interaction-guard.js?v=1";
 import { createSound } from "./story-sound.js";
 
 const CURSOR_KEY = "zshxj.visual.c038.cursor";
 const SOUND_KEY = "zshxj.visual.c038.ambience";
-const texture = "/assets/ui/cursor-mineral-atlas.webp";
-const nativeSurface = [
-  "input", "textarea", "select", "[contenteditable]", "a[download]",
-  ".ce-canvas", "[data-pin-comp]", ".ce-stage", ".ce-palette-item",
-  ".mj-board-stage", ".mj-board-canvas", ".dialog-overlay", ".dialog-backdrop",
-].join(",");
+const MUSIC_KEY = "zshxj.visual.musicVolume";
+const KNIFE_CSS = "/zshxj-native-knife-cursor.css";
+
+function loadKnifeAssets() {
+  const ensureLink = (rel, href, as) => {
+    if (document.head.querySelector(`link[rel="${rel}"][href="${href}"]`)) return;
+    const link = document.createElement("link");
+    link.rel = rel;
+    link.href = href;
+    if (as) link.as = as;
+    document.head.append(link);
+  };
+  ensureLink("stylesheet", KNIFE_CSS);
+  for (const color of ["purple", "blue"]) {
+    for (const state of ["", "-pressed"]) {
+      ensureLink("preload", `/assets/ui/jade-knife-${color}${state}.webp`, "image");
+    }
+  }
+}
 
 function read(key, fallback) {
   try { return localStorage.getItem(key) === null ? fallback : localStorage.getItem(key) === "on"; }
@@ -47,135 +53,71 @@ export function mountStoryFeel(root) {
   let soundEnabled = read(SOUND_KEY, true);
   let cursorEnabled = read(CURSOR_KEY, true);
   sound.enabled(soundEnabled, false);
+  let musicVolume = .3;
+  try {
+    const savedVolume = localStorage.getItem(MUSIC_KEY);
+    if (savedVolume !== null && Number.isFinite(Number(savedVolume))) {
+      musicVolume = Math.max(0, Math.min(1, Number(savedVolume)));
+    }
+  } catch { /* Guest browser storage is optional. */ }
+  sound.musicVolume(musicVolume);
+  // Music and effects have independent controls. Keyboard navigation also
+  // supplies a user gesture for browsers that block autoplay.
+  const startMusic = () => sound.start();
+  root.addEventListener("pointerdown", startMusic, {passive:true});
+  root.addEventListener("keydown", startMusic);
 
-  /* ---- 玉质光标（第二组）：SVG 跟随层 ---- */
-  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const template = document.getElementById("cursor-template");
-  const layer = document.createElement("div");
-  layer.id = "jade-game-pointer";
-  layer.hidden = true;
-  layer.setAttribute("aria-hidden", "true");
-  document.body.append(layer);
-  const art = template && window.ZshxjCursorVisual?.mount(layer, template);
-  let decorated = null;
-  let pointer = null;
-  let pendingFrame = 0;
-  let pressed = false;
-  let releasedAt = -1000;
-  let lastMove = 0;
-  let material = null;
+  loadKnifeAssets();
+  const html = document.documentElement;
+  const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
   let level = "";
   let area = "";
 
-  function clearTarget() {
-    decorated?.classList.remove("jade-cursor-target");
-    decorated = null;
-    layer.hidden = true;
+  function clearPress() {
+    html.removeAttribute("data-zshxj-knife-down");
   }
-  function reset() {
-    pointer = null;
-    pressed = false;
-    releasedAt = -1000;
-    art?.stopRelease();
-    clearTarget();
-  }
-  function inspect(hit) {
-    if (!hit || !root.contains(hit) || hit.closest(nativeSurface) ||
-        !["map", "room", "level"].includes(level)) return null;
-    if (hit.closest(".map-viewport.is-panning")) return {context: "grab", kind: "place", dragging: true};
-    const control = hit.closest("button, [role='button'], a[href]");
-    if (control?.matches(":disabled, [aria-disabled='true'], [data-cursor-unavailable='true']")) {
-      return {context: "disabled", kind: "lock"};
+  function syncCursor() {
+    clearPress();
+    if (cursorEnabled && finePointer.matches && ["map", "room", "level"].includes(level)) {
+      html.dataset.zshxjKnife = /night|diviner/.test(area) ? "blue" : "purple";
+    } else {
+      html.removeAttribute("data-zshxj-knife");
     }
-    if (control?.matches(".room-actor--npc, .room-approach, .npc-dialogue-option")) return {context: "interactive", kind: "talk"};
-    if (control?.matches(".mj-board-hotspot, .taosi-desk-hotspot, .room-quest-go")) {
-      return {context: "interactive", kind: "gear"};
-    }
-    if (control?.matches(".scene-gate, .story-position-control")) return {context: "interactive", kind: "place"};
-    if (control) return {context: "hover", kind: "place"};
-    if (hit.closest(".map-viewport")) return {context: "grab", kind: "place"};
-    if (hit.closest(".room-stage")) return {context: "default", kind: "place"};
-    return null;
   }
-  function render(now) {
-    pendingFrame = 0;
-    if (!art || !cursorEnabled || !pointer || document.hidden) return clearTarget();
-    const {x, y} = pointer;
-    const hit = document.elementFromPoint(x, y);
-    const intent = inspect(hit);
-    if (!intent) return clearTarget();
-    if (hit !== decorated) {
-      decorated?.classList.remove("jade-cursor-target");
-      decorated = hit;
-      decorated.classList.add("jade-cursor-target");
-    }
-    const choice = /night|diviner/.test(area) ? "blue" : "purple";
-    if (choice !== material) {
-      art.setMaterial(choice, texture);
-      material = choice;
-    }
-    const recentlyReleased = !reduceMotion.matches && now - releasedAt < 250;
-    const moving = !reduceMotion.matches && now - lastMove < 70;
-    const state = intent.dragging ? "dragging" : pressed ? "pressed" :
-      recentlyReleased ? "release" : moving && intent.context === "default" ? "moving" : "default";
-    art.setState(state, intent.context, intent.kind);
-    art.position(x, y, 34);
-    art.light(state, moving ? .38 : 0, recentlyReleased ? 1 - (now - releasedAt) / 250 : 0, pointer.direction);
-    layer.hidden = false;
-    if (recentlyReleased || moving) request();
-  }
-  function request() {
-    if (!pendingFrame) pendingFrame = requestAnimationFrame(render);
-  }
-  function remember(event) {
-    if (event.pointerType !== "mouse") return;
-    pointer = {x: event.clientX, y: event.clientY,
-      direction: event.clientX < (pointer?.x ?? event.clientX) ? -1 : 1};
-  }
-  root.addEventListener("pointermove", event => {
-    if (event.pointerType !== "mouse") return reset();
-    remember(event);
-    lastMove = performance.now();
-    request();
-  }, {passive: true});
+
+  finePointer.addEventListener("change", syncCursor);
   window.addEventListener("pointerdown", event => {
     if (root.contains(event.target) && soundEnabled && level) sound.start();
-    if (!root.contains(event.target)) return;
-    if (event.pointerType !== "mouse" || event.button !== 0) return;
-    remember(event);
-    pressed = true;
-    releasedAt = -1000;
-    art?.stopRelease();
-    request();
-  }, {passive: true});
-  window.addEventListener("pointerup", event => {
-    if (event.pointerType !== "mouse" || !pressed) return;
-    remember(event);
-    pressed = false;
-    const intent = inspect(document.elementFromPoint(pointer.x, pointer.y));
-    if (intent && !intent.dragging && !reduceMotion.matches && cursorEnabled) {
-      art?.release(intent.context);
-      releasedAt = performance.now();
+    if (html.hasAttribute("data-zshxj-knife") && event.pointerType === "mouse" && event.button === 0) {
+      html.dataset.zshxjKnifeDown = "1";
     }
-    request();
-  }, {passive: true});
-  window.addEventListener("pointercancel", reset);
-  window.addEventListener("blur", reset);
-  document.documentElement.addEventListener("pointerleave", reset);
-  document.addEventListener("visibilitychange", reset);
-  window.addEventListener("keydown", event => {
-    if (["Tab", "Escape"].includes(event.key)) reset();
-  }, {passive: true});
+  }, {passive:true});
+  for (const event of ["pointerup", "pointercancel", "blur", "dragend"]) {
+    window.addEventListener(event, clearPress);
+  }
 
   /* ---- 场景识别：环境声沿用原有口径，切换时重置光标 ---- */
+  let musicFamily = "";
+  let musicLocation = "";
   function sceneMode() {
     const stage = root.querySelector(".room-stage[data-visual-location]");
     const viewed = stage?.getAttribute("data-visual-location") || "";
-    const family = root.classList.contains("page--map") ? "map" :
-      stage ? "room" : root.classList.contains("page--level") ? "level" : "";
+    const classes = root.classList;
+    const family = classes.contains("page--map") ? "map" :
+      stage ? "room" : classes.contains("page--level") ? "level" : "";
+    const scene = family === "map"
+      ? (classes.contains("map--world") ? "map-world" : "map-region")
+      : family || ["landing", "auth", "home", "scores", "leaderboard"]
+        .find(name => classes.contains(`page--${name}`)) || musicFamily || "home";
+    const keepTrack = classes.contains("page--settings") || classes.contains("page--shop");
+    if ((!keepTrack || !musicFamily) && (scene !== musicFamily || viewed !== musicLocation)) {
+      musicFamily = scene;
+      musicLocation = viewed;
+      sound.scene({family:scene, locationId:viewed || undefined});
+    }
     if (area === viewed && family === level) return;
     area = viewed; level = family;
-    reset();
+    syncCursor();
     const tone = level === "room" ? modeFor(area) : level === "map" ? "map" : "dim";
     if (stage) stage.dataset.ambience = tone;
     if (level) sound.mode(tone);
@@ -198,14 +140,24 @@ export function mountStoryFeel(root) {
     childList: true, subtree: false, attributes: true, attributeFilter: ["class"]
   });
   sceneMode();
+  syncCursor();
 
   return {
     cursorEnabled: () => cursorEnabled,
     soundEnabled: () => soundEnabled,
+    musicVolume: () => musicVolume,
+    setMusicVolume(value) {
+      if (!Number.isFinite(value)) return;
+      musicVolume = Math.max(0, Math.min(1, value));
+      sound.musicVolume(musicVolume);
+      sound.start();
+      try { localStorage.setItem(MUSIC_KEY, String(musicVolume)); }
+      catch { /* Guest browser storage is optional. */ }
+    },
     setCursor(value) {
       cursorEnabled = Boolean(value);
       save(CURSOR_KEY, cursorEnabled);
-      if (!cursorEnabled) reset();
+      syncCursor();
     },
     setSound(value) {
       soundEnabled = Boolean(value);

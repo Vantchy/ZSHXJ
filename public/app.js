@@ -141,7 +141,7 @@ function page(title, skin = "general") {
   // Only add presentation classes; preserve DOM order and existing behavior.
   root.className = `page page--${skin}`;
   syncMapStylePage(root, skin.startsWith('map '));
-  if (skin === "scores" || skin === "leaderboard") return root;
+  if (skin === "scores" || skin === "leaderboard" || skin === "shop") return root;
   const heading = el("h2", title, root);
   heading.className = "page-title";
   if (!["landing", "auth", "home", "placeholder", "settings"].includes(skin)) {
@@ -467,6 +467,15 @@ function showHome() {
  * 功能入口（成就、成绩、排行榜、行囊、商店）在铜钱左侧、竖线分隔，
  * 右端为返回（回到来源页）与设置。顶栏下方是居中标题。
  */
+async function openGameBag(returnTo) {
+  const session = getAuthSnapshot();
+  const view = viewGeneration;
+  const {showBag} = await import("./bag.js");
+  if (!stillOnView(view, session)) return;
+  const host = el("section", undefined, page("行囊", "placeholder"));
+  return showBag(host, returnTo, chapters, profile => { gameProfile = profile; });
+}
+
 function renderResultsHeader(label, returnTo = showHome) {
   const topbar = el("header", undefined, root);
   topbar.className = "results-standard-topbar";
@@ -482,8 +491,17 @@ function renderResultsHeader(label, returnTo = showHome) {
   const entryDefs = [
     ["成就", () => showPlaceholder("成就", reopenSelf)],
     ["排行榜", () => showLeaderboard(returnTo)],
-    ["行囊", () => showPlaceholder("行囊", reopenSelf)],
-    ["商店", () => showPlaceholder("商店（敬请期待）", reopenSelf)],
+    ["行囊", () => openGameBag(reopenSelf)],
+    ["商店", async () => {
+      const session = getAuthSnapshot();
+      const view = viewGeneration;
+      const {showShop} = await import("./shop.js");
+      if (!stillOnView(view, session)) return;
+      const host = el("section", undefined, page("商店", "shop"));
+      return showShop(host, reopenSelf, profile => {
+        gameProfile = {...gameProfile, ...profile};
+      });
+    }],
   ];
   for (const [name, go] of entryDefs) {
     if (name === currentName) {
@@ -866,6 +884,24 @@ function showSettings() {
     });
     option.setAttribute("aria-pressed", String(read()));
   }
+  // 背景音乐音量：独立于音效开关，写入 localStorage，重开浏览器仍保留。
+  const volumeRow = el("label", undefined, panel);
+  volumeRow.className = "story-feel-volume";
+  volumeRow.style.cssText = "display:flex;align-items:center;gap:10px;text-align:left;";
+  el("span", "背景音乐音量", volumeRow);
+  const volumeRange = el("input", undefined, volumeRow);
+  volumeRange.type = "range";
+  volumeRange.min = "0";
+  volumeRange.max = "100";
+  volumeRange.step = "5";
+  volumeRange.value = String(Math.round(storyFeel.musicVolume() * 100));
+  volumeRange.style.cssText = "flex:1;accent-color:#c9a227;";
+  const volumeOut = el("span", `${volumeRange.value}%`, volumeRow);
+  volumeOut.style.cssText = "min-width:3.4em;text-align:right;opacity:.8;";
+  volumeRange.addEventListener("input", () => {
+    volumeOut.textContent = `${volumeRange.value}%`;
+    storyFeel.setMusicVolume(Number(volumeRange.value) / 100);
+  });
   button('返回', root, returnTo).className = 'settings-page-back';
 }
 /* Map landmarks are image-relative points. 0..1 coordinates keep city
@@ -877,7 +913,8 @@ const MAP_LANDMARKS = Object.freeze({
 /** Map pages are true replacement scenes: never render the former header,
  * framed map card, explanatory text or footer from previous prototypes. */
 function mountMapScene({type, source, width, height, marker, markers, back, backLabel,
-  focus, contentBounds = null, regionName = null, temporarySample = null, chapterId = 'ch1', reopen = null}) {
+  focus, contentBounds = null, regionName = null, mapRegionId = null,
+  temporarySample = null, chapterId = 'ch1', reopen = null}) {
   const label = type === 'world' ? '大地图' : regionName ? `${regionName}小地图` : '小地图';
   page(label, `map map--${type}`);
   // A map has the same semantic header and controls as a room, rather than
@@ -897,8 +934,17 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   mapEntries.setAttribute('aria-label', '功能入口');
   button('成就', mapEntries, () => showPlaceholder('成就', reopen || showHome)).className = 'topbar-entry';
   button('排行', mapEntries, () => showLeaderboard(reopen || showHome)).className = 'topbar-entry';
-  button('行囊', mapEntries, () => showPlaceholder('行囊', reopen || showHome)).className = 'topbar-entry';
-  button('商店', mapEntries, () => showPlaceholder('商店（敬请期待）', reopen || showHome)).className = 'topbar-entry';
+  button('行囊', mapEntries, () => openGameBag(reopen || showHome)).className = 'topbar-entry';
+  button('商店', mapEntries, async () => {
+    const session = getAuthSnapshot();
+    const view = viewGeneration;
+    const {showShop} = await import("./shop.js");
+    if (!stillOnView(view, session)) return;
+    const host = el("section", undefined, page("商店", "shop"));
+    return showShop(host, reopen || showHome, profile => {
+      gameProfile = {...gameProfile, ...profile};
+    });
+  }).className = 'topbar-entry';
   const wallet = el('strong', undefined, topbar);
   wallet.className = 'room-wallet';
   const coin = el('img', undefined, wallet);
@@ -949,6 +995,8 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   mapGuide.dataset.sidebarGuide = '';
   let guideBusy = false;
   let renderedEntry;
+  let taskLocationId;
+  let updateTaskLocator = () => {};
   function mapGuideEntry(state, entries) {
     return currentMain({chapter:hudChapter, state, entries}) ||
       entries.find(entry => entry.progress?.status === 'accepted') || null;
@@ -988,9 +1036,12 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
     renderedEntry = current;
     mapTaskTitle.textContent = current ? questBookPlainTitle(current.quest) : '暂无进行中的任务';
     mapTaskHint.textContent = current ? sceneHint(hudChapter,current.quest,current.progress) : '';
-    renderSidebarGuide(mapGuide, sidebarGuideModel(hudChapter, state, current), {
+    const model = sidebarGuideModel(hudChapter, state, current);
+    renderSidebarGuide(mapGuide, model, {
       navigate:navigateMapGuide, busy:() => guideBusy,
     });
+    taskLocationId = model?.route?.locationId || current?.quest.locationId;
+    updateTaskLocator();
   }
   mapTaskbar.sidebarRefresh = context => {
     if (context.chapter === hudChapter) refreshMapGuide(context.state, context.entries);
@@ -1155,16 +1206,33 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
     camera.dispose();
   };
   const currentMarker = markerList.find(item => item.currentLocator);
-  if (currentMarker) {
-    primeSceneArt(currentMarker.previewArt);
-    const activeLocation = hudChapter?.locations?.find(item =>
-      item.id === resolveMengjinDefaultLocation(hudState));
-    const control = button('定位当前关卡', mapTaskBody, () => camera.focusMarker(currentMarker.id));
-    control.className = 'room-map-taskbar-locate';
-    control.title = '将地图镜头移到当前关卡';
-    control.setAttribute('aria-label', `定位当前关卡：${activeLocation?.roomTitle ||
-      activeLocation?.name || currentMarker.label}`);
-  }
+  if (currentMarker) primeSceneArt(currentMarker.previewArt);
+  let taskMarker = null;
+  const control = button('定位当前关卡', mapTaskBody, () => {
+    if (taskMarker) camera.focusMarker(taskMarker.id);
+  });
+  control.className = 'room-map-taskbar-locate';
+  updateTaskLocator = () => {
+    const location = hudChapter?.locations?.find(item => item.id === taskLocationId);
+    const regionId = location && hudChapter.id === 'ch1'
+      ? regionIdForChapterOneLocation(location.id) : null;
+    const markerId = type === 'world' ? regionId
+      : regionId && regionId === mapRegionId && hudChapter.id === chapterId
+        ? activeSpotIdForRegion(regionId, location.id) : null;
+    taskMarker = markerList.find(item => item.id === markerId) || null;
+    control.hidden = !taskMarker;
+    if (!taskMarker) {
+      control.removeAttribute('aria-label');
+      control.removeAttribute('title');
+      return;
+    }
+    const place = location.name || location.roomTitle || '';
+    const region = type === 'world' ? taskMarker.label : '';
+    const destination = place.startsWith(region) ? place : [region, place].filter(Boolean).join(' · ');
+    control.setAttribute('aria-label', `定位当前关卡：${destination}`);
+    control.title = `将地图镜头移到${region || destination}`;
+  };
+  updateTaskLocator();
 }
 
 function regionIdForChapterOneLocation(locationId) {
@@ -1381,6 +1449,7 @@ function showChapterMap(chapterId, regionId = 'mengjin') {
     type: 'chapter', source:getMapStyle().chapterArtwork(region),
     width:region.width, height:region.height,
     markers, focus:{x:.5,y:.5}, regionName:region.title, chapterId,
+    mapRegionId:region.id,
     back: () => cloudDescend(showMap, {
       enter: {el: () => document.querySelector('.map-camera-scene')},
     }),
@@ -1556,7 +1625,16 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       }, {durationMs:480});
     },
     onAchievements: () => showPlaceholder("成就", () => showRoom(chapterId, location.id)),
-    onShop: () => showPlaceholder("商店（敬请期待）", () => showRoom(chapterId, location.id)),
+    onShop: async () => {
+      const session = getAuthSnapshot();
+      const view = viewGeneration;
+      const {showShop} = await import("./shop.js");
+      if (!stillOnView(view, session)) return;
+      const host = el("section", undefined, page("商店", "shop"));
+      return showShop(host, () => showRoom(chapterId, location.id), profile => {
+        gameProfile = {...gameProfile, ...profile};
+      });
+    },
     onLeaderboard: async () => {
       // The room already saved checkpoint room_open_ranking behind its quest
       // transaction barrier. A second unsynchronized whole-chapter PUT here
