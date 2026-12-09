@@ -234,3 +234,471 @@ body:has(#app.page--leaderboard) {
     left:7px;
   }
 }
+
+/* 双模式正式排行榜：在原凤凰画框内添控件，不替换背景、纹饰和顶栏。 */
+#app.page--leaderboard .leaderboard-content {
+  overflow:hidden;  /* only the records scroll, not the art-framed controls */
+  gap:0;
+}
+#app.page--leaderboard .leaderboard-controls {
+  flex:0 0 auto;
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:clamp(4px,.65vh,8px);
+  padding:0 0 clamp(3px,.7vh,8px);
+}
+#app.page--leaderboard .leaderboard-tabs {
+  width:min(360px,100%);
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:0;
+  border-bottom:1px solid rgba(133,94,55,.28);
+}
+#app.page--leaderboard .leaderboard-tab {
+  position:relative;
+  box-sizing:border-box;
+  width:100%;min-height:35px;height:auto;
+  margin:0;padding:7px 4px 10px;
+  border:0;border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  color:#936e4d;
+  font:600 clamp(13px,1.15vw,16px)/1.2 var(--font-heading);
+  letter-spacing:.075em;cursor:pointer;
+  transform:none;transition:color .15s ease;
+}
+#app.page--leaderboard .leaderboard-tab:hover,
+#app.page--leaderboard .leaderboard-tab:focus-visible {
+  color:#6d452c;background:transparent;transform:none;
+}
+#app.page--leaderboard .leaderboard-tab.is-active {
+  color:#663a22;font-weight:750;
+}
+#app.page--leaderboard .leaderboard-tab.is-active::after {
+  content:"";position:absolute;
+  left:16%;right:16%;bottom:-1px;
+  height:2px;background:#b5814b;
+}
+#app.page--leaderboard .leaderboard-tab:focus-visible {
+  outline:2px solid #a87945;outline-offset:2px;
+}
+#app.page--leaderboard .leaderboard-level-filter {
+  display:flex;align-items:center;justify-content:center;
+  width:100%;min-height:30px;
+}
+#app.page--leaderboard .leaderboard-level-filter[hidden] {
+  display:none!important;
+}
+#app.page--leaderboard .leaderboard-level-trigger {
+  display:inline-flex;align-items:center;justify-content:center;
+  gap:9px;max-width:min(560px,100%);min-height:34px;
+  margin:0;padding:4px 12px;
+  appearance:none;border:0;border-radius:0;box-shadow:none;
+  background:transparent;color:#745239;
+  font:600 clamp(13px,1.05vw,15px)/1.35 var(--font-heading);
+  letter-spacing:.06em;cursor:pointer;
+  transition:color .15s ease,opacity .15s ease;
+}
+#app.page--leaderboard .leaderboard-level-trigger:hover,
+#app.page--leaderboard .leaderboard-level-trigger:focus-visible {
+  background:transparent;color:#613b25;transform:none;box-shadow:none;
+}
+#app.page--leaderboard .leaderboard-level-trigger:focus-visible {
+  outline:2px solid #a87945;outline-offset:2px;
+}
+#app.page--leaderboard .leaderboard-level-trigger:disabled {
+  opacity:.55;cursor:default;
+}
+#app.page--leaderboard .leaderboard-level-current {
+  max-width:min(340px,48vw);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;color:#906844;font-size:.92em;font-weight:500;
+  letter-spacing:.025em;
+}
+#app.page--leaderboard .leaderboard-level-chevron {
+  display:inline-block;color:#9b754e;font-size:18px;line-height:1;
+  transform:translateY(-2px);
+}
+#app.page--leaderboard .leaderboard-scroll {
+  box-sizing:border-box;
+  flex:1 1 auto;min-height:0;
+  width:100%;
+  overflow-y:auto;overflow-x:hidden;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(142,94,61,.35) transparent;
+}
+#app.page--leaderboard .leaderboard-table[hidden],
+#app.page--leaderboard .leaderboard-empty[hidden] {
+  display:none!important;
+}
+#app.page--leaderboard .leaderboard-table--overall th:nth-child(1),
+#app.page--leaderboard .leaderboard-table--overall td:nth-child(1){width:18%}
+#app.page--leaderboard .leaderboard-table--overall th:nth-child(2),
+#app.page--leaderboard .leaderboard-table--overall td:nth-child(2){width:46%}
+#app.page--leaderboard .leaderboard-table--overall th:nth-child(3),
+#app.page--leaderboard .leaderboard-table--overall td:nth-child(3){width:36%}
+#app.page--leaderboard .leaderboard-table--level th:nth-child(1),
+#app.page--leaderboard .leaderboard-table--level td:nth-child(1){width:14%}
+#app.page--leaderboard .leaderboard-table--level th:nth-child(2),
+#app.page--leaderboard .leaderboard-table--level td:nth-child(2){width:37%}
+#app.page--leaderboard .leaderboard-table--level th:nth-child(3),
+#app.page--leaderboard .leaderboard-table--level td:nth-child(3){width:23%}
+#app.page--leaderboard .leaderboard-table--level th:nth-child(4),
+#app.page--leaderboard .leaderboard-table--level td:nth-child(4){width:26%}
+#app.page--leaderboard .leaderboard-table td.leaderboard-rank {
+  color:#9b6a40;
+  font:700 clamp(14px,1.26vw,18px)/1.4 var(--font-heading);
+}
+#app.page--leaderboard .leaderboard-table td.leaderboard-player {
+  overflow-wrap:anywhere;
+}
+#app.page--leaderboard .leaderboard-table .leaderboard-row--me td {
+  color:#874c27;
+  font-weight:700;
+}
+#app.page--leaderboard .leaderboard-table .leaderboard-me-label {
+  color:#aa7c48;
+  font-size:.75em;font-weight:500;white-space:nowrap;
+}
+#app.page--leaderboard .leaderboard-table--level td.leaderboard-duration {
+  white-space:normal;overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+#app.page--leaderboard .leaderboard-table--level td.leaderboard-metric,
+#app.page--leaderboard .leaderboard-table--overall td.leaderboard-metric {
+  font-variant-numeric:tabular-nums;
+}
+@media(max-width:760px) {
+  #app.page--leaderboard .leaderboard-tab {
+    min-height:31px;padding:5px 2px 9px;font-size:12px;
+  }
+  #app.page--leaderboard .leaderboard-level-trigger {
+    min-height:30px;padding:3px 8px;font-size:12px;gap:6px;
+  }
+  #app.page--leaderboard .leaderboard-level-current {max-width:42vw;}
+  #app.page--leaderboard .leaderboard-table th,
+  #app.page--leaderboard .leaderboard-table td {
+    padding:8px 2px 10px;
+  }
+  #app.page--leaderboard .leaderboard-table td {
+    font-size:clamp(11px,2.85vw,13px);
+    line-height:1.4;
+  }
+  #app.page--leaderboard .leaderboard-table td.leaderboard-rank {
+    font-size:13px;
+  }
+}
+@media(max-height:520px) {
+  #app.page--leaderboard .leaderboard-controls {gap:2px;padding-bottom:3px}
+  #app.page--leaderboard .leaderboard-tab {padding:4px 2px 7px;min-height:25px}
+  #app.page--leaderboard .leaderboard-level-trigger {min-height:27px}
+}
+
+
+/* The current player's row is marked with a restrained, warm bronze-brown tint. */
+#app.page--leaderboard .leaderboard-table tbody tr.leaderboard-row--me {
+  background:transparent !important;
+}
+#app.page--leaderboard .leaderboard-table tbody tr.leaderboard-row--me td {
+  background:rgba(143,92,50,.17) !important;
+  color:#805131 !important;
+  border-top:1px solid rgba(127,79,43,.12);
+  border-bottom:1px solid rgba(127,79,43,.12);
+}
+#app.page--leaderboard .leaderboard-table .leaderboard-row--me .leaderboard-me-label {
+  color:#986a40 !important;
+}
+
+/* Ranking rows have no hover state.  In particular, the shared game's
+ * green-hover stylesheet must never leak into the leaderboard. */
+#app.page--leaderboard .leaderboard-table tbody tr,
+#app.page--leaderboard .leaderboard-table tbody tr:hover {
+  background:transparent !important;
+  box-shadow:none !important;
+  filter:none !important;
+  transform:none !important;
+  transition:none !important;
+}
+#app.page--leaderboard .leaderboard-table tbody tr:not(.leaderboard-row--me) td,
+#app.page--leaderboard .leaderboard-table tbody tr:not(.leaderboard-row--me):hover td {
+  background:transparent !important;
+  color:#64442e !important;
+  box-shadow:none !important;
+  text-shadow:none !important;
+  transform:none !important;
+  transition:none !important;
+}
+#app.page--leaderboard .leaderboard-table tbody tr:not(.leaderboard-row--me) td.leaderboard-rank,
+#app.page--leaderboard .leaderboard-table tbody tr:not(.leaderboard-row--me):hover td.leaderboard-rank {
+  color:#9b6a40 !important;
+}
+/* My row also stays exactly the same soft brown while hovered. */
+#app.page--leaderboard .leaderboard-table tbody tr.leaderboard-row--me:hover td {
+  background:rgba(143,92,50,.17) !important;
+  color:#805131 !important;
+  box-shadow:none !important;
+  text-shadow:none !important;
+}
+#app.page--leaderboard .leaderboard-table tbody tr.leaderboard-row--me:hover .leaderboard-me-label {
+  color:#986a40 !important;
+}
+
+/* Chapter/level picker: keep the existing game's parchment dialog and dimmed
+ * backdrop, but use a taller paper and unboxed, ink-only choices. */
+dialog.zshxj-level-intro.zshxj-level-intro--leaderboard[open] {
+  box-sizing:border-box;
+  width:min(744px,calc(100vw - 28px));
+  max-width:calc(100vw - 28px);
+  height:min(780px,calc(100dvh - 28px));
+  min-height:0;
+  max-height:calc(100dvh - 28px);
+  overflow:hidden;
+  overscroll-behavior:contain;
+}
+dialog.zshxj-level-intro--leaderboard .zshxj-level-intro__paper {
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  width:100%;
+  height:100%;
+  min-height:0;
+  max-height:none;
+  aspect-ratio:auto;
+  padding:clamp(68px,9vh,88px) clamp(42px,7vw,76px) clamp(34px,5vh,48px);
+}
+dialog.zshxj-level-intro--leaderboard .zshxj-level-intro__eyebrow {
+  flex:none;
+  margin-bottom:4px;
+}
+dialog.zshxj-level-intro--leaderboard .zshxj-level-intro__heading {
+  flex:none;
+  font-size:clamp(21px,2.2vw,25px);
+}
+dialog.zshxj-level-intro--leaderboard .zshxj-level-intro__rule {
+  flex:none;
+  margin:12px 0 17px;
+}
+dialog.zshxj-level-intro--leaderboard .zshxj-level-intro__close {
+  top:clamp(38px,5.8vh,52px);
+  right:clamp(34px,6.5vw,84px);
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-list {
+  box-sizing:border-box;
+  flex:1 1 auto;
+  min-height:0;
+  max-height:none;
+  width:min(100%,590px);
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+  touch-action:pan-y;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-list::-webkit-scrollbar {
+  display:none;
+  width:0;
+  height:0;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter {
+  margin:0;
+  padding:0;
+  background:transparent !important;
+  border:0;
+  border-bottom:1px solid rgba(132,91,56,.2);
+  box-shadow:none !important;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter:first-child {
+  border-top:1px solid rgba(132,91,56,.2);
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-heading {
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  min-height:50px;
+  width:100%;
+  margin:0;
+  padding:9px 13px;
+  appearance:none;
+  border:0 !important;
+  border-radius:0 !important;
+  outline:none !important;
+  box-shadow:none !important;
+  background:transparent !important;
+  color:#68482f;
+  font:600 clamp(14px,1.25vw,17px)/1.4 var(--font-heading);
+  letter-spacing:.045em;
+  cursor:pointer;
+  list-style:none;
+  transform:none !important;
+  transition:color .14s ease;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-heading::-webkit-details-marker {
+  display:none;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-heading::marker {
+  content:"";
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-heading:hover,
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-heading:focus,
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-heading:active {
+  outline:none !important;
+  border:0 !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+  background:transparent !important;
+  color:#8c5535;
+  transform:none !important;
+}
+/* Keyboard users get text underlining instead of an intrusive focus rectangle. */
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-heading:focus-visible .leaderboard-chapter-title {
+  text-decoration:underline;
+  text-decoration-color:rgba(143,85,54,.65);
+  text-decoration-thickness:1px;
+  text-underline-offset:5px;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-chevron {
+  flex:none;
+  width:8px;
+  height:8px;
+  margin-right:3px;
+  border-right:1.5px solid #99734f;
+  border-bottom:1.5px solid #99734f;
+  transform:rotate(45deg) translateY(-2px);
+  transition:transform .16s ease;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter[open] .leaderboard-chapter-chevron {
+  transform:rotate(225deg) translate(-1px,-1px);
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-levels {
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  padding:2px 8px 12px 18px;
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-level-option {
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  min-height:42px;
+  margin:0;
+  padding:7px 12px;
+  appearance:none;
+  border-top:0 !important;
+  border-left:0 !important;
+  border-right:0 !important;
+  border-bottom:1px solid rgba(139,99,61,.13) !important;
+  border-radius:0 !important;
+  outline:none !important;
+  box-shadow:none !important;
+  background:transparent !important;
+  color:#735239;
+  font:500 clamp(12px,1.05vw,14px)/1.45 var(--font-heading);
+  text-align:left;
+  cursor:pointer;
+  transform:none !important;
+  transition:color .14s ease;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-level-option:last-child {
+  border-bottom:0 !important;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-level-option:hover,
+dialog.zshxj-level-intro--leaderboard .leaderboard-level-option:focus,
+dialog.zshxj-level-intro--leaderboard .leaderboard-level-option:focus-visible,
+dialog.zshxj-level-intro--leaderboard .leaderboard-level-option:active {
+  background:transparent !important;
+  border-radius:0 !important;
+  outline:none !important;
+  box-shadow:none !important;
+  color:#905735;
+  transform:none !important;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-level-option.is-selected,
+dialog.zshxj-level-intro--leaderboard .leaderboard-level-option.is-selected:hover,
+dialog.zshxj-level-intro--leaderboard .leaderboard-level-option.is-selected:focus {
+  background:transparent !important;
+  outline:none !important;
+  box-shadow:none !important;
+  color:#a44833;
+  font-weight:650;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-level-option:focus-visible .leaderboard-level-option-name {
+  text-decoration:underline;
+  text-decoration-color:rgba(145,78,47,.66);
+  text-decoration-thickness:1px;
+  text-underline-offset:4px;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-level-option-name {
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+dialog.zshxj-level-intro--leaderboard .leaderboard-level-side {
+  flex:none;
+  color:#98734f;
+  font:500 11px/1.2 var(--font-body);
+  letter-spacing:.04em;
+}
+@media(max-width:700px) {
+  dialog.zshxj-level-intro.zshxj-level-intro--leaderboard[open] {
+    width:calc(100vw - 16px);
+    max-width:calc(100vw - 16px);
+    height:calc(100dvh - 16px);
+    max-height:calc(100dvh - 16px);
+  }
+  dialog.zshxj-level-intro--leaderboard .zshxj-level-intro__paper {
+    padding:72px 38px 30px;
+  }
+  dialog.zshxj-level-intro--leaderboard .zshxj-level-intro__close {
+    top:36px;
+    right:29px;
+  }
+  dialog.zshxj-level-intro--leaderboard .zshxj-level-intro__rule {
+    margin:10px 0 12px;
+  }
+  dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-heading {
+    min-height:45px;
+    padding:7px 8px;
+    font-size:14px;
+  }
+  dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-levels {
+    padding:2px 4px 8px 10px;
+  }
+  dialog.zshxj-level-intro--leaderboard .leaderboard-level-option {
+    min-height:39px;
+    padding:6px 8px;
+    font-size:12px;
+  }
+}
+@media(max-height:560px) {
+  dialog.zshxj-level-intro.zshxj-level-intro--leaderboard[open] {
+    height:calc(100dvh - 14px);
+    max-height:calc(100dvh - 14px);
+  }
+  dialog.zshxj-level-intro--leaderboard .zshxj-level-intro__paper {
+    padding-top:40px;
+    padding-bottom:20px;
+  }
+  dialog.zshxj-level-intro--leaderboard .zshxj-level-intro__close {
+    top:16px;
+  }
+  dialog.zshxj-level-intro--leaderboard .zshxj-level-intro__rule {
+    margin:5px 0 8px;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-heading,
+  dialog.zshxj-level-intro--leaderboard .leaderboard-chapter-chevron,
+  dialog.zshxj-level-intro--leaderboard .leaderboard-level-option {
+    transition:none;
+  }
+}

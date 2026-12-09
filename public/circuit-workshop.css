@@ -5,6 +5,7 @@ body:has(#app.page--workshop-page) {
     center/cover fixed no-repeat;
 }
 #app.page.page--workshop-page {
+  position:relative;
   width:100%;max-width:none;
   height:100dvh;min-height:100dvh;
   padding:0;margin:0;overflow:hidden;
@@ -40,11 +41,26 @@ body:has(#app.page--workshop-page) {
   width:26px;height:26px;display:block;object-fit:contain;
 }
 #app.page--workshop-page .wk-back {
-  flex:none;width:76px;height:34px;min-height:0;
-  padding:0;border:0;box-shadow:none;
+  /* Identical artwork and dimensions to Scores / Leaderboard return. */
+  box-sizing:border-box;
+  position:absolute;z-index:25;
+  top:calc(var(--ui-header-height,58px) + clamp(13px,2.2vw,25px));
+  left:clamp(12px,2vw,29px);
+  width:clamp(70px,7.2vw,88px);
+  height:clamp(31px,3.2vw,39px);
+  min-height:0;margin:0;padding:0;
+  border:0;border-radius:0;box-shadow:none;
   background:url('/assets/quests/back-button.webp') center/100% 100% no-repeat;
+  cursor:pointer;
 }
-#app.page--workshop-page .wk-back:hover {filter:brightness(1.08);transform:none;}
+#app.page--workshop-page .wk-back:hover,
+#app.page--workshop-page .wk-back:focus-visible {
+  background:url('/assets/quests/back-button.webp') center/100% 100% no-repeat;
+  filter:brightness(1.09);transform:none;
+}
+#app.page--workshop-page .wk-back:focus-visible {
+  outline:2px solid #ae7b46;outline-offset:3px;
+}
 
 /* Camera: the background stays still, while all cards and wires pan together. */
 #app.page--workshop-page .wk-viewport {
@@ -68,6 +84,10 @@ body:has(#app.page--workshop-page) {
   fill:none;stroke-linecap:round;stroke-linejoin:round;
   vector-effect:non-scaling-stroke;
 }
+#app.page--workshop-page .wk-wire--guide {
+  stroke:#aa9580;stroke-width:1.06;opacity:.72;
+  filter:none;
+}
 #app.page--workshop-page .wk-wire--gold {
   /* Same warm golden-tan as the earlier completed-card artwork. */
   stroke:#dda971;stroke-width:1.16;
@@ -78,11 +98,11 @@ body:has(#app.page--workshop-page) {
 /* Original 480x416 transparent circuit-element plate, unchanged proportion. */
 #app.page--workshop-page .wk-card {
   position:absolute;z-index:2;
-  width:196px;height:170px;min-height:0;
+  width:150px;height:130px;min-height:0;
   transform:translate(-50%,-50%);
   display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:5px;
-  margin:0;padding:24px 24px 20px;
+  margin:0;padding:17px 15px 15px;
   border:0;border-radius:0;box-shadow:none;
   background:transparent;
   text-align:center;cursor:pointer;
@@ -122,13 +142,13 @@ body:has(#app.page--workshop-page) {
 }
 #app.page--workshop-page .wk-kicker {
   position:relative;z-index:1;
-  color:#8c7358;font:500 11px/1.2 var(--font-heading);
+  color:#8c7358;font:500 10px/1.2 var(--font-heading);
   letter-spacing:.12em;pointer-events:none;
 }
 #app.page--workshop-page .wk-name {
   position:relative;z-index:1;
-  max-width:154px;min-width:0;
-  color:#5d412c;font:650 15px/1.35 var(--font-heading);
+  max-width:118px;min-width:0;
+  color:#5d412c;font:650 13px/1.28 var(--font-heading);
   overflow-wrap:anywhere;pointer-events:none;
 }
 #app.page--workshop-page .wk-card--locked .wk-name {color:#89877d}
@@ -138,7 +158,7 @@ body:has(#app.page--workshop-page) {
 #app.page--workshop-page .wk-completed-caption {
   position:relative;z-index:1;
   color:#9b754d;
-  font:500 10px/1.15 var(--font-heading);
+  font:500 9px/1.1 var(--font-heading);
   letter-spacing:.03em;pointer-events:none;
 }
 #app.page--workshop-page .wk-card--appearing {
@@ -174,7 +194,10 @@ body:has(#app.page--workshop-page) {
   #app.page--workshop-page .wk-right{gap:5px}
   #app.page--workshop-page .wk-wallet{font-size:12px;gap:3px}
   #app.page--workshop-page .wk-coin{width:17px;height:17px}
-  #app.page--workshop-page .wk-back{width:55px;height:27px}
+  #app.page--workshop-page .wk-back{
+    top:calc(var(--ui-header-height,58px) + 12px);
+    left:12px;width:72px;height:32px;
+  }
 }
 @media(prefers-reduced-motion:reduce) {
   #app.page--workshop-page .wk-card--appearing.wk-card--shown{

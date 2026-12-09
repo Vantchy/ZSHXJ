@@ -1,9 +1,8 @@
-import {JUMP_ENABLED} from './motion-features.js';
 import {npcArtForLocation, dialogueArtForSpeaker} from './npc-art.js';
 import {splitDialogueText,countReachableDialogueLines} from './dialogue-lines.js?v=dialogue-20261129';
 /* ZSHXJ QUEST NAVIGATION V2 */
 /* 房间交互、任务与对话状态由页面协调；镜头及调查物分别由独立模块负责。 */
-import { createRoomWorld, ROOM_WORLD_WIDTH } from "./room-world.js?v=hai-live-20261204";
+import { createRoomWorld, ROOM_WORLD_WIDTH } from "./room-world.js?v=cast-motion-20261201";
 import {createRoomActors, closestActor, actorForQuest, sceneQuestsAtLocation} from "./room-actors.js";
 import { findRoomObject, createItemInspector } from "./room-interactions.js";
 import { mountNavigationPath } from "./navigation-path.js?v=chapter-ui-5";
@@ -22,7 +21,7 @@ import {reviewScenesAtSpot,reviewEntryRoute} from './story-spot-review.js';
 const WIDTH = ROOM_WORLD_WIDTH;
 const DISTANCE = 145;
 const TYPEWRITER_DELAY = 30;
-const MOVE_SPEED = 86; // World units per second; calmer than the old 185.
+const MOVE_SPEED = 120; // World units per second; players found 86 too slow.
 const RUN_DOUBLE_TAP_MS = 280;
 export function movementSpeed(sprinting) { return MOVE_SPEED * (sprinting ? 2 : 1); }
 const JUMP_DURATION = 620;
@@ -53,8 +52,7 @@ function taskName(status) {
 export function createRoom({
   returnContext = null, playerId = null,
   host, chapter, state, location = {}, characters = {}, wallet = 0, inventory = [],
-  onProfileChange = () => {}, onHome = () => {},
-  onOpenWorkshop = () => {}, onRevisitCircuit = async () => {},
+  onProfileChange = () => {}, onHome = () => {}, onSettings = () => {},
   onAchievements = () => {}, onShop = () => {}, onLeaderboard = () => {},
   onSave: saveDirect, onStartLevel: startLevelDirect,
   onVisitStoryAct = null,
@@ -170,9 +168,12 @@ export function createRoom({
   walletCoin.setAttribute('aria-hidden', 'true');
   node('span', '铜钱', walletNode).className = 'room-wallet-sr';
   const walletValue = node('span', String(wallet), walletNode);
-  // Room navigation returns to the small map. Settings intentionally remain
-  // available only on the login/home screen, not inside an NPC room.
   control('小地图', topbar, () => perform(onExit)).className = 'room-top-action room-mini-map';
+  control('设置', topbar, () => perform(async () => {
+    clearTimeout(saveTimer);
+    await onSave('room_open_settings');
+    onSettings();
+  })).className = 'room-top-action';
 
   const stage = node('main', undefined, host);
   stage.className = 'room-stage' + (storyPreview ? ' room-stage--story-preview' : '') +
@@ -204,6 +205,8 @@ export function createRoom({
     npcPlacements:actors.map(actor=>({...actor,fullArt:npcArtForLocation(location.id, actor, characters)?.full})), getPlayerX: () => state.position.x,
     onNpcClick: actorId => {
       if (dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
+      // Near clicks stop and talk at once; far clicks walk to interaction
+      // range, stop there, and then talk (approachActor handles both).
       return approachActor(actors.find(item => item.id === actorId));
     },
   });
@@ -295,6 +298,9 @@ export function createRoom({
   }
   let chapterExpanded = true;
   const expandedQuestBranches = new Set();
+  // Set when a quest is submitted: the book opens on the finished quest,
+  // strikes it through, then the next quest dissolves into the list.
+  let questCelebration = null;
   let selectedSpotReviewQuestId = returnContext?.catalogEntryId
     ? (returnContext?.questId || null) : null;
 
@@ -683,13 +689,14 @@ function openBagPanel() {
   function closeTaskPanel() {
     if (taskPanel.hidden) return;
     taskPanel.hidden = true;
+    delete taskPanel.dataset.requestedOpen;
     stage.inert = false;
     topbar.inert = false;
     taskToggle.setAttribute('aria-expanded', 'false');
     keys.clear();
     taskToggle.focus();
   }
-  function openTaskPanel() {
+  function openTaskPanel({requested = false} = {}) {
     pendingDialogueTarget = null;
     closeDialogue();
     itemInspector.close();
@@ -698,11 +705,32 @@ function openBagPanel() {
     tapTarget = null;
     tapInteract = null;
     renderTaskPanel();
+    // The interaction guard dismisses book opens the player did not ask
+    // for; a post-completion open is deliberate, so mark it before showing.
+    if (requested) taskPanel.dataset.requestedOpen = '1';
     taskPanel.hidden = false;
     stage.inert = true;
     topbar.inert = false; // Task book never disables the independent header.
     taskToggle.setAttribute('aria-expanded', 'true');
     taskPanel.querySelector('.room-quest-close')?.focus();
+    // A completion celebration that could not play yet (the player opened
+    // the book first, escaped the dialogue during the save, or a chained
+    // dialogue intervened) plays on this open instead of being dropped.
+    if (questCelebration) runQuestCelebration();
+  }
+  function setupQuestCelebration(completedQuest) {
+    // Stay on the finished quest's page: its objectives get struck
+    // through, then the next quest dissolves into the list. The book
+    // does not switch to the new quest on its own.
+    const entries = visibleTaskEntries(chapter,state);
+    const finishedEntry = entries.find(item => item.quest.id === completedQuest.id);
+    if (finishedEntry) selectedQuestKey = finishedEntry.key;
+    const upcoming = entries.find(item =>
+      item.quest.id !== completedQuest.id &&
+      item.progress?.status !== 'submitted' &&
+      questPrerequisitesSatisfied(chapter,state,item.quest));
+    questCelebration = {completedId: completedQuest.id,
+      nextId: upcoming?.quest.id || null};
   }
   // One review entry point for this physical map spot. NPC interactions,
   // the completed quest's '重温本场' button and review-dialogue return all open
@@ -746,6 +774,100 @@ function openBagPanel() {
       reviewTarget:sceneReviewTarget(chapter, entry?.quest, location.id),
     });
   }
+  // Dissolve filter for the newly unlocked quest entry: fractal noise plus
+  // a left-to-right gradient, thresholded so the entry materializes with
+  // an irregular edge (burning-paper shape in reverse, without the fire).
+  const dissolveSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  dissolveSvg.setAttribute('width', '0');
+  dissolveSvg.setAttribute('height', '0');
+  dissolveSvg.style.position = 'absolute';
+  dissolveSvg.setAttribute('aria-hidden', 'true');
+  const gradientSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">' +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="0">' +
+    '<stop offset="0" stop-color="#fff" stop-opacity="1"/>' +
+    '<stop offset="1" stop-color="#fff" stop-opacity="0"/>' +
+    '</linearGradient></defs><rect width="100" height="100" fill="url(#g)"/></svg>';
+  dissolveSvg.innerHTML =
+    '<defs><filter id="zshxj-quest-dissolve" x="-5%" y="-40%" width="110%" height="180%">' +
+    '<feTurbulence type="fractalNoise" baseFrequency="0.038" numOctaves="3" seed="7" result="noise"/>' +
+    '<feColorMatrix in="noise" type="matrix" ' +
+    'values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.2 0 0 0 -0.1" result="noiseAlpha"/>' +
+    `<feImage preserveAspectRatio="none" href="data:image/svg+xml;charset=utf-8,${encodeURIComponent(gradientSvg)}" result="grad"/>` +
+    '<feComposite operator="arithmetic" k1="0" k2="0.5" k3="0.5" k4="0" in="noiseAlpha" in2="grad" result="field"/>' +
+    '<feComponentTransfer in="field" result="mask">' +
+    '<feFuncA type="linear" slope="4" intercept="-4.4"/></feComponentTransfer>' +
+    '<feComposite operator="in" in="SourceGraphic" in2="mask"/>' +
+    '</filter></defs>';
+  stage.append(dissolveSvg);
+  const dissolveThreshold = dissolveSvg.querySelector('feFuncA');
+  const dissolveTurb = dissolveSvg.querySelector('feTurbulence');
+
+  function runQuestCelebration() {
+    const celebration = questCelebration;
+    questCelebration = null;
+    if (!celebration || taskPanel.hidden || !running) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    // Strike every finished objective at once; the quest title and its
+    // list entry stay untouched. Each objective gets an overlay copy of
+    // its text carrying the static done style, revealed left to right
+    // by clip-path, so the line seen animating is the real strikethrough.
+    const objectiveTexts = taskPanel.querySelectorAll(
+      '.room-quest-objectives.celebrating .room-quest-objective.is-done ' +
+      '.room-quest-objective-text');
+    for (const element of objectiveTexts) {
+      element.classList.add('has-strike');
+      const overlay = node('span', element.textContent, element);
+      overlay.className = 'room-quest-strike-overlay';
+      overlay.setAttribute('aria-hidden', 'true');
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      for (const element of objectiveTexts) element.classList.add('is-struck');
+    }));
+    // Once revealed, drop the overlays and the celebrating state; the
+    // static done style underneath is identical, so nothing visibly
+    // changes, and the strike persists on every later render.
+    setTimeout(() => {
+      const objectives = taskPanel.querySelector('.room-quest-objectives.celebrating');
+      if (!objectives) return;
+      objectives.classList.remove('celebrating');
+      for (const element of objectiveTexts) {
+        element.classList.remove('has-strike', 'is-struck');
+        element.querySelector('.room-quest-strike-overlay')?.remove();
+      }
+    }, 750);
+    if (!celebration.nextId) return;
+    const nextEntry = taskPanel.querySelector(
+      `.room-quest-task[data-quest-id="${celebration.nextId}"]`);
+    if (!nextEntry) return;
+    // Make sure the branch holding the new quest is open and visible.
+    const collapsed = nextEntry.closest('.room-quest-branch-list.is-collapsed');
+    if (collapsed) {
+      collapsed.closest('.room-quest-branch')
+        ?.querySelector('.room-quest-branch-button')?.click();
+    }
+    nextEntry.scrollIntoView({block:'nearest'});
+    setTimeout(() => {
+      if (!nextEntry.isConnected || taskPanel.hidden) {
+        nextEntry.style.visibility = '';
+        return;
+      }
+      dissolveTurb.setAttribute('seed', String(Math.floor(Math.random() * 100)));
+      nextEntry.style.visibility = '';
+      nextEntry.style.filter = 'url(#zshxj-quest-dissolve)';
+      const total = 1500;
+      const start = performance.now();
+      const frame = now => {
+        if (!nextEntry.isConnected) return;
+        const t = Math.min(1, (now - start) / total);
+        const eased = t * t * (3 - 2 * t);
+        dissolveThreshold.setAttribute('intercept', String(-4.4 + eased * 5.0));
+        if (t < 1) requestAnimationFrame(frame);
+        else nextEntry.style.filter = '';
+      };
+      requestAnimationFrame(frame);
+    }, 950);
+  }
+
   function renderTaskPanel() {
     // Narrative quests remain stored in tasks.side for historical compatibility,
     // but are displayed as the chapter's genuine story mainline. Old placeholder
@@ -789,22 +911,6 @@ function openBagPanel() {
     const left = node('nav', undefined, book);
     left.className = 'room-quest-left';
     left.setAttribute('aria-label', '章节与任务列表');
-    // Workshop is the topmost task-book entry, before the first map.
-    const workshopLink = control('', left, () => perform(async () => {
-      if (!running || questMutationPending || questNavigationBusy || sceneBusy || actionBusy) return;
-      questNavigationBusy = true;
-      try {
-        closeTaskPanel();
-        clearTimeout(saveTimer);
-        await onSave('room_open_circuit_workshop');
-        if (running) await onOpenWorkshop();
-      } finally { questNavigationBusy = false; }
-    }));
-    workshopLink.className = 'room-quest-chapter room-quest-workshop-nav';
-    img(workshopLink, 'quest-group-marker.webp', 'room-quest-workshop-icon');
-    workshopLink.setAttribute('aria-label', '电路工坊 · 独立研习');
-    node('span', '电路工坊', workshopLink).className = 'room-quest-chapter-name';
-
     const chapterButton = control('', left, () => {
       // Preserve the existing list nodes while the collapse motion runs.
       // Re-rendering here would remove the list immediately and kill the animation.
@@ -831,6 +937,14 @@ function openBagPanel() {
         taskPanel.querySelector('.room-quest-task.is-selected')?.focus({preventScroll:true});
       }});
     sections.scrollTop=oldScroll;
+    // The newly unlocked quest stays hidden until its dissolve-in runs,
+    // so it does not flash fully formed when the book first opens.
+    if (questCelebration?.nextId) {
+      const pending = sections.querySelector(
+        `.room-quest-task[data-quest-id="${questCelebration.nextId}"]`);
+      if (pending) pending.style.visibility = 'hidden';
+    }
+
     const right = node('article', undefined, book);
     right.className = 'room-quest-right';
     const header = node('div', undefined, right);
@@ -844,7 +958,8 @@ function openBagPanel() {
     img(right, 'intro-divider.webp', 'room-quest-ornament');
 
     const objectives = node('div', undefined, right);
-    objectives.className = 'room-quest-objectives';
+    objectives.className = 'room-quest-objectives' +
+      (questCelebration ? ' celebrating' : '');
     node('h3', chosenReview ? '已完成内容' : '任务目标', objectives);
     if (chosenReview) {
       for (const entry of chosenReview.entries) {
@@ -888,36 +1003,6 @@ function openBagPanel() {
       }
     }
 
-    // This verified official grade may have come from either the story or the
-    // workshop. It already satisfies the circuit step; NPC dialogue is separate.
-    if (!chosenReview && current) {
-      const verified = (current.quest.steps || []).filter(step => {
-        const progress = current.progress?.steps?.[step.id];
-        return step.condition?.type === 'level-completed' &&
-          progress?.status === 'done' &&
-          progress?.evidence?.assessmentType === 'circuit_server' &&
-          progress.evidence.levelId === step.condition.levelId;
-      });
-      if (verified.length) {
-        const proof = node('div', undefined, objectives);
-        proof.className = 'room-quest-workshop-proof';
-        node('strong', '✓ 正式成绩已认定', proof);
-        node('span', '电路步骤已完成，直接继续剧情即可。', proof);
-        for (const step of verified) {
-          const replay = control(`重新练习 · ${step.title}`, proof, () => perform(async () => {
-            if (!running || questMutationPending || questNavigationBusy ||
-                sceneBusy || actionBusy || boardOpen) return;
-            questNavigationBusy = true;
-            try {
-              closeTaskPanel();
-              clearTimeout(saveTimer);
-              await onRevisitCircuit(step.condition.levelId);
-            } finally { questNavigationBusy = false; }
-          }));
-          replay.className = 'room-quest-workshop-replay';
-        }
-      }
-    }
     const footer = node('div', undefined, right);
     footer.className = 'room-quest-footer';
     if (chosenReview) {
@@ -1116,7 +1201,12 @@ function openBagPanel() {
   function approachActor(actor) {
     if (!actor || dialogOpen || !taskPanel.hidden ||
         sceneBusy || actionBusy || questMutationPending) return;
-    if (near(actor)) return interact(actor.id);
+    if (near(actor)) {
+      // Talking stops any walk in progress immediately.
+      tapTarget = null;
+      tapInteract = null;
+      return interact(actor.id);
+    }
     setActiveActor(actor.id);
     // Same authored actor anchor and interaction range, with room to stand
     // beside the actor when arriving from either direction.
@@ -1457,6 +1547,9 @@ function openBagPanel() {
           sceneConfig(chapter, sceneQuest)?.autoSubmit) {
         await persistQuestStatus(progress, 'submitted',
           sceneCheckpoint(chapter, sceneQuest, 'submit'));
+        // Same completion celebration as the dialogue submit path; the
+        // book open below plays it.
+        setupQuestCelebration(sceneQuest);
       }
       if (running) {
         if (!activeSceneStep(sceneQuest,currentSceneProgress())) {
@@ -1520,11 +1613,14 @@ function openBagPanel() {
         await persistQuestStatus(progress, 'submitted',
           sceneCheckpoint(chapter, sceneQuest, 'submit'));
       }
+      // Arm the celebration before the early return below: if the player
+      // escaped the dialogue while the save was in flight, the animation
+      // stays pending and plays on the next book open.
+      if (action === 'complete-and-submit') setupQuestCelebration(sceneQuest);
       if (!running || !dialogOpen || generation !== dialogueGeneration) return;
       closeDialogue();
       renderTaskPanel();
       if (action === 'complete-and-submit') {
-        const finishedTitle = sceneQuest.title;
         const nextQuest = sceneQuests.find(q => q.id !== sceneQuest.id &&
           questPrerequisitesSatisfied(chapter,state,q) &&
           sceneProgress(state,chapter,q)?.status !== 'submitted');
@@ -1532,17 +1628,29 @@ function openBagPanel() {
         // This is the sole post-submit NPC switch; dialogueAction still holds
         // actionBusy until this async handler completes, so explicitly permit it.
         if (nextActor) setActiveActor(nextActor.id, {allowSubmittedTransition:true});
-        notify(nextActor ? (soloNarration
-          ? `${finishedTitle}已完成，继续在书案整理下一页算稿。`
-          : `${finishedTitle}已完成，请走向${nextActor.name}继续。`) :
-          `${finishedTitle}：本场已完成。`);
-        openTaskPanel();
+        refreshTaskbar();
+        // Let the dialogue box disappear first; the book follows after a
+        // short beat instead of replacing it in the same instant. If the
+        // player opens the book first, openTaskPanel plays the pending
+        // celebration there instead.
+        await new Promise(resolve => setTimeout(resolve, 450));
+        if (running && !dialogOpen && taskPanel.hidden) {
+          openTaskPanel({requested:true});
+        }
       } else if (action === 'complete-and-level') {
         // The current dialogue's save and score checks are finished. Navigate
         // using the next authored step, never a fixed workshop level ID.
         sceneBusy = false;
         await beginSceneExercise();
-      } else notify(sceneHint(chapter, sceneQuest, progress));
+      } else if (activeSceneStep(sceneQuest, progress)?.condition?.type ===
+          'dialogue-finished') {
+        // Consecutive dialogues with the same NPC play through in one
+        // interaction; do not make the player click the NPC again between
+        // story beats of the same scene.
+        showSceneConversation();
+      }
+      // Otherwise the taskbar hint already names the next step; the
+      // top-right toast stays reserved for coin gains.
     } finally {
       sceneBusy = false;
     }
@@ -1775,8 +1883,23 @@ function openBagPanel() {
     if (save) perform(async () => {
       await save;
       if (!running) return;
-      notify('剧情步骤已记录，可从任务书前往下一步。');
+      // Same rule as scene dialogues: a following dialogue step with the
+      // same NPC in this room continues immediately instead of sending the
+      // player back to the task book between story beats.
+      const quest = [chapter.quests?.main, ...(chapter.quests?.side || [])]
+        .find(item => item?.id === context?.questId);
+      const progress = quest === chapter.quests?.main
+        ? state.tasks?.main : state.tasks?.side?.[quest?.id];
+      const destination = quest && quest.locationId === location.id
+        ? taskDestination({quest, progress}) : null;
+      if (destination && !destination.reason &&
+          destination.target?.type === 'dialogue') {
+        openDialogue(false, {kind:'quest-target', questId:quest.id,
+          stepId:destination.stepId, entryId:destination.target.id});
+        return;
+      }
       renderTaskPanel();
+      refreshTaskbar();
     });
   }
 
@@ -1987,6 +2110,8 @@ function openBagPanel() {
       Math.abs(cssX - scene.screenX(actor.x)) < 42 &&
       cssY > bounds.height * .45 && cssY < bounds.height * .85);
     if (clickedActor) {
+      // Same as clicking the figure: near stops and talks, far walks to
+      // interaction range, stops, and talks.
       approachActor(clickedActor);
       return;
     }
@@ -2102,7 +2227,7 @@ function openBagPanel() {
     if (['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) && movementAllowed()) {
       if (['KeyW','ArrowUp'].includes(code)) {
         event.preventDefault();
-        if (JUMP_ENABLED && !event.repeat && jumpElapsed >= JUMP_DURATION) {
+        if (!event.repeat && jumpElapsed >= JUMP_DURATION) {
           jumpMode = keys.has('left') !== keys.has('right') || tapTarget != null ? 'moving' : 'standing';
           jumpElapsed = 0;
         }
