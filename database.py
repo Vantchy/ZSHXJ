@@ -8,6 +8,7 @@ import sqlite3
 import time
 from contextlib import closing
 from chapters import BY_ID
+from shop_catalog import SHOP_ITEMS
 from quest_model import validate_quest_state, TRANSITIONS
 from location_model import validate_location_transition
 from story_step_evidence import validate_ordered_evidence
@@ -602,14 +603,83 @@ def award_level_reward(path, user_id, chapter_id, level_id):
 
 def game_profile(path, user_id):
     with closing(connect(path)) as con:
-        wallet = con.execute("SELECT balance FROM game_wallets WHERE user_id=?", (user_id,)).fetchone()
-        rewards = con.execute("SELECT chapter_id,reward_key,amount,item_id,item_name,item_note,created_at FROM game_rewards WHERE user_id=? ORDER BY id", (user_id,)).fetchall()
+        con.execute("BEGIN")
+        return _game_profile(con, user_id)
+
+
+def _game_profile(con, user_id):
+    wallet = con.execute("SELECT balance FROM game_wallets WHERE user_id=?", (user_id,)).fetchone()
+    rewards = con.execute(
+        "SELECT chapter_id,reward_key,amount,item_id,item_name,item_note,created_at "
+        "FROM game_rewards WHERE user_id=? ORDER BY id", (user_id,)
+    ).fetchall()
     inventory = {}
     for row in rewards:
-        if row["item_id"]:
-            inventory.setdefault(row["chapter_id"], []).append({"id":row["item_id"], "name":row["item_name"], "note":row["item_note"]})
+        item_id = row["item_id"]
+        if not item_id:
+            continue
+        item = {"id": item_id, "name": row["item_name"], "note": row["item_note"]}
+        catalog_item = SHOP_ITEMS.get(item_id)
+        if catalog_item and row["reward_key"] == f"shop:{item_id}":
+            item.update(name=catalog_item["name"], note=catalog_item["note"],
+                        image=catalog_item["image"])
+        inventory.setdefault(row["chapter_id"], []).append(item)
     return {"balance": wallet["balance"] if wallet else 0, "inventory": inventory,
             "rewards": [{"chapterId":r["chapter_id"],"key":r["reward_key"],"amount":r["amount"],"itemName":r["item_name"],"createdAt":display_time(r["created_at"])} for r in rewards]}
+
+class ShopItemNotFound(ValueError):
+    pass
+
+
+class InsufficientShopBalance(ValueError):
+    pass
+
+
+def shop_state(path, user_id):
+    profile = game_profile(path, user_id)
+    owned = {reward["key"] for reward in profile["rewards"]}
+    return {
+        "items": [{**item, "owned": f"shop:{item_id}" in owned}
+                  for item_id, item in SHOP_ITEMS.items()],
+        "balance": profile["balance"],
+        "inventory": profile["inventory"],
+    }
+
+
+def purchase_shop_item(path, user_id, item_id):
+    item = SHOP_ITEMS.get(item_id) if isinstance(item_id, str) else None
+    if item is None:
+        raise ShopItemNotFound("商品不存在")
+    price = item["price"]
+    with closing(connect(path)) as con:
+        con.execute("BEGIN IMMEDIATE")
+        inserted = con.execute(
+            "INSERT OR IGNORE INTO game_rewards"
+            "(user_id, chapter_id, reward_key, amount, item_id, item_name, item_note, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (user_id, item["chapterId"], f"shop:{item_id}", -price, item_id,
+             item["name"], item["note"], now_iso()),
+        )
+        already_owned = inserted.rowcount == 0
+        if already_owned:
+            con.rollback()
+        else:
+            debit = con.execute(
+                "UPDATE game_wallets SET balance = balance - ? WHERE user_id = ? AND balance >= ?",
+                (price, user_id, price),
+            )
+            if debit.rowcount == 0:
+                con.rollback()
+                raise InsufficientShopBalance("铜钱不足")
+            con.commit()
+    profile = game_profile(path, user_id)
+    return {
+        "alreadyOwned": already_owned,
+        "item": {**item, "owned": True},
+        "balance": profile["balance"],
+        "inventory": profile["inventory"],
+    }
+
 
 def start_attempt(path, user_id, chapter_id):
     """仅在已有章节进度且已接取主线时签发尝试ID。"""
