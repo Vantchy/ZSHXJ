@@ -1,6 +1,47 @@
 import {firstIncompleteFlowStep} from './quest-flow.js';
 import {currentTestStep, normalizeQuestProgress, questPrerequisitesSatisfied} from './task-model.js';
 import {resolveQuestDestination} from './quest-navigation.js';
+import {CHAPTER_ONE_REGIONS} from './chapter-one-region-maps.js';
+
+function regionTitle(region) {
+  return region?.title.split('（', 1)[0] || '';
+}
+
+function taskRegion(chapter, locationId, location) {
+  if (chapter.id !== 'ch1' || !locationId) return '';
+  const exact = CHAPTER_ONE_REGIONS.find(region =>
+    region.hotspots.some(spot => spot.locationId === locationId));
+  if (exact) return regionTitle(exact);
+
+  const placePrefix = location?.name?.split(/[·：:（(]/, 1)[0];
+  const named = CHAPTER_ONE_REGIONS.find(region => regionTitle(region) === placePrefix);
+  if (named) return regionTitle(named);
+
+  const parts = locationId.split('-');
+  const prefix = ['yin', 'mao'].includes(parts[0]) ? parts.slice(0, 2).join('-') : parts[0];
+  const byPrefix = CHAPTER_ONE_REGIONS.find(region =>
+    region.id === prefix || region.hotspots.some(spot => spot.locationId.startsWith(prefix + '-')));
+  return regionTitle(byPrefix);
+}
+
+function taskMeta(chapter, quest, current, route) {
+  const levelId = route?.target?.type === 'level' ? route.target.id :
+    quest.levelId || current?.levelId || current?.condition?.levelId || quest.completion?.levelIds?.[0];
+  const levels = chapter.levels || [];
+  const index = levelId ? levels.findIndex(level => level.id === levelId) : -1;
+  const locationId = route?.locationId || quest.locationId;
+  const location = chapter.locations?.find(item => item.id === locationId);
+  const region = taskRegion(chapter, locationId, location);
+  const place = location?.card || location?.name || '';
+  return {
+    chapter: chapter.order ? `第 ${chapter.order} 章` : chapter.title || '',
+    level: index >= 0 ? `第 ${index + 1} 关` : '剧情',
+    levelTitle: index >= 0 ? levels[index].title || '' : '',
+    region,
+    place,
+  };
+}
+
 
 export function sidebarGuideModel(chapter, state, entry) {
   if (!entry) return null;
@@ -34,6 +75,7 @@ export function sidebarGuideModel(chapter, state, entry) {
       current:step.id === current?.id,
     })),
     route,
+    meta: taskMeta(chapter, quest, current, route),
   };
 }
 
@@ -46,6 +88,23 @@ export function renderSidebarGuide(host, model, {navigate, busy = () => false, m
   const summary = document.createElement('summary');
   summary.textContent = model?.total ? `${model.count}/${model.total} 步` : '步骤指引';
   details.append(summary);
+  if (model?.meta) {
+    const {chapter, level, levelTitle, region, place} = model.meta;
+    const meta = document.createElement('div');
+    meta.className = 'sidebar-guide-meta';
+    const badge = document.createElement('p');
+    badge.textContent = [chapter, level].filter(Boolean).join(' · ');
+    if (levelTitle) badge.title = levelTitle;
+    meta.append(badge);
+    if (region || place) {
+      const location = document.createElement('p');
+      const label = region && place && !place.startsWith(region)
+        ? `${region} · ${place}` : place || region;
+      location.textContent = `${region ? '地图' : '地点'}：${label}`;
+      meta.append(location);
+    }
+    details.append(meta);
+  }
   if (model?.rows.length) {
     const list = document.createElement('ol');
     for (const row of model.rows) {

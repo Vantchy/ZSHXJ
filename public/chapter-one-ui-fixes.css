@@ -779,3 +779,8 @@
 #app.page--map .sidebar-guide ol {
   max-height: 16vh;
 }
+
+#app.page--map .room-map-taskbar .sidebar-guide-meta {
+  max-width: 100%;
+  font-size: clamp(.69rem, 1vw, .75rem);
+}

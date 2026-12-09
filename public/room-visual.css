@@ -1884,3 +1884,40 @@
   border-radius: .25rem;
   cursor: pointer;
 }
+
+.sidebar-guide-meta {
+  margin: .25rem 0;
+  min-width: 0;
+  font-size: .75rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.sidebar-guide-meta p { margin: 0; }
+.sidebar-guide-meta p:first-child {
+  color: #ffdf9e;
+  font-weight: 600;
+}
+
+#app.page--room .room-bag-panel > .room-game-bag {
+  box-sizing: border-box;
+  width: min(100%, 790px);
+  max-height: calc(100dvh - 2rem);
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.room-game-bag h2 {
+  margin: 0;
+  color: #603727;
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 3vw, 1.7rem);
+}
+.room-game-bag .game-bag-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 96px), 116px));
+  justify-content: center;
+}
+@media (max-width: 500px) {
+  .room-game-bag .game-bag-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 82px), 1fr));
+  }
+}

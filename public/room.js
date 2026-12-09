@@ -1,3 +1,4 @@
+import {renderBagContents} from './bag.js';
 import {npcArtForLocation, dialogueArtForSpeaker} from './npc-art.js';
 import {splitDialogueText,countReachableDialogueLines} from './dialogue-lines.js?v=dialogue-20261129';
 /* ZSHXJ QUEST NAVIGATION V2 */
@@ -314,84 +315,22 @@ inventoryBar.setAttribute('aria-label', '行囊');
 inventoryBar.setAttribute('aria-modal', 'true');
 
 const bagShell = node('div', undefined, inventoryBar);
-bagShell.className = 'room-bag-shell';
-
-const bagClose = control('', bagShell, () => {
+bagShell.className = 'game-bag room-game-bag';
+const bagHeader = node('header', undefined, bagShell);
+bagHeader.className = 'game-bag-header';
+node('h2', '行囊', bagHeader);
+const bagClose = control('关闭行囊', bagHeader, () => {
   closeBagPanel();
   itemInspector.close();
 });
-bagClose.className = 'room-bag-close';
+bagClose.className = 'game-bag-close';
 const bagCloseIcon = node('img', undefined, bagClose);
 bagCloseIcon.src = '/assets/quests/close-icon.webp';
-bagCloseIcon.alt = '关闭行囊';
-bagCloseIcon.className = 'room-bag-close-icon';
-
-const bagContent = node('div', undefined, bagShell);
-bagContent.className = 'room-bag-content';
-
-// Tabs live beside (not inside) the inset panel so their lower edges can
-// touch its upper border without clipping or covering the first item row.
-const bagTabs = node('div', undefined, bagShell);
-bagTabs.className = 'room-bag-tabs';
-bagTabs.setAttribute('role', 'tablist');
-bagTabs.setAttribute('aria-label', '物品分类');
-let selectedBagTab = 0;
-const bagTabButtons = [];
-const bagCategories = ['分类栏', '分类栏', '分类栏', '分类栏'];
-bagCategories.forEach((label, tabIndex) => {
-  const tab = control(label, bagTabs, () => {
-    selectedBagTab = tabIndex;
-    renderBagTabs();
-  });
-  tab.className = 'room-bag-tab';
-  tab.setAttribute('role', 'tab');
-  bagTabButtons.push(tab);
-});
-
-const bagGrid = node('div', undefined, bagContent);
-bagGrid.className = 'room-bag-grid';
-
-const inventorySlots = [];
-let selectedBagSlot = -1;
-const bagDescription = node('p', undefined, bagContent);
-bagDescription.className = 'room-bag-description';
-bagDescription.hidden = true;
-bagDescription.setAttribute('aria-live', 'polite');
-function addBagSlot(index) {
-  const slot = control('', bagGrid, () => {
-    const item = inventory[index];
-    if (!item) return;
-    selectedBagSlot = index;
-    bagDescription.textContent = `${item.name} · ${item.note || '暂无说明'}`;
-    bagDescription.hidden = false;
-    renderBagSlots();
-  });
-  inventorySlots.push(slot);
+bagCloseIcon.alt = '';
+const bagContents = node('div', undefined, bagShell);
+function renderRoomBag() {
+  renderBagContents(bagContents, {[chapter.id]: inventory}, [chapter]);
 }
-function renderBagSlots() {
-  // Reserve twelve slots as a visual baseline, but never hide new inventory.
-  while (inventorySlots.length < Math.max(12, inventory.length)) {
-    addBagSlot(inventorySlots.length);
-  }
-  inventorySlots.forEach((slot, index) => {
-    const item = inventory[index];
-    slot.textContent = item?.name || '空位';
-    slot.className = 'room-bag-slot' + (item ? ' has-item' : ' is-empty') +
-      (item && selectedBagSlot === index ? ' is-selected' : '');
-    slot.title = item?.note || (item?.name || '空位');
-    slot.disabled = !item;
-    slot.setAttribute('aria-pressed', String(Boolean(item && selectedBagSlot === index)));
-  });
-}
-function renderBagTabs() {
-  bagTabButtons.forEach((button, idx) => {
-    const selected = idx === selectedBagTab;
-    button.className = 'room-bag-tab' + (selected ? ' is-selected' : ' is-unselected');
-    button.setAttribute('aria-selected', String(selected));
-  });
-}
-renderBagSlots();
-renderBagTabs();
 
 function closeBagPanel() {
   if (inventoryBar.hidden) return;
@@ -408,10 +347,7 @@ function openBagPanel() {
   inventoryBar.hidden = false;
   stage.inert = true;
   topbar.inert = false; // The fixed header stays clickable above either overlay.
-  bagDescription.hidden = true;
-  selectedBagSlot = -1;
-  renderBagSlots();
-  renderBagTabs();
+  renderRoomBag();
   bagClose.focus?.();
 }
 
@@ -598,9 +534,7 @@ function openBagPanel() {
       onProfileChange(profile);
       const items = profile.inventory?.[chapter.id] || [];
       inventory = items;
-      selectedBagSlot = -1;
-      bagDescription.hidden = true;
-      renderBagSlots();
+      if (!inventoryBar.hidden) renderRoomBag();
       renderTaskPanel();
       refreshBagBadge();
     }
