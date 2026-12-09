@@ -121,6 +121,6 @@ function createLegacyJumpRig(parent, role='hai') {
   image.onload=standingImage.onload=idleImage.onload=loaded;
   image.src='/assets/room/actors/'+role+'-walk-calibrated.webp';
   standingImage.src='/assets/room/actors/figure-'+role+'.webp';
-  idleImage.src='/assets/room/actors/'+(role==='hai'?'hai-side-idle-warm.webp':role+'-side-idle.webp');
+  idleImage.src='/assets/room/actors/'+(role==='hai'?'hai-side-idle-warm.webp':role==='chou'?'chou-side-idle-relaxed.webp':role+'-side-idle.webp');
   return {update,dispose(){dead=true;image.onload=standingImage.onload=idleImage.onload=null;}};
 }

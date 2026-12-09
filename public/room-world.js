@@ -111,7 +111,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   if (playerArt) {
     player.style.setProperty('--actor-calibrated-walk', `url("${CALIBRATED_WALKS[playerArt.role]}")`);
     player.style.setProperty('--actor-calibrated-aspect', playerArt.role === 'hai' ? String(520 / 695) : String(600 / 695));
-    const side = playerArt.role === 'hai' ? 'hai-side-idle-warm.webp' : `${playerArt.role}-side-idle.webp`;
+    const side = playerArt.role === 'hai' ? 'hai-side-idle-warm.webp' : playerArt.role === 'chou' ? 'chou-side-idle-relaxed.webp' : `${playerArt.role}-side-idle.webp`;
     player.style.setProperty('--actor-side-idle', `url("/assets/room/actors/${side}")`);
   }
   if(haiWalkRig) player.style.setProperty('--actor-calibrated-aspect', String(520/695));

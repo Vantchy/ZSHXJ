@@ -1,7 +1,7 @@
 // Mao's long sleeves and skirt need independent masks and joint anchors.
 export const MAO_JOINTS={farArm:[191,190],farForearm:[177,315],nearArm:[279,181],nearForearm:[300,320],
-  farLeg:[234,486],farShin:[234,591],farFoot:[234,663],
-  nearLeg:[244,486],nearShin:[244,591],nearFoot:[244,663]};
+  farLeg:[294,486],farShin:[315,591],farFoot:[337,654],
+  nearLeg:[234,486],nearShin:[226,591],nearFoot:[218,676]};
 const regions={
   body:[[174,0],[333,0],[350,112],[354,181],[321,190],[294,178],[282,218],[281,263],[286,312],[303,355],[309,400],[337,459],[351,491],[350,535],[371,604],[374,644],[345,666],[280,681],[225,679],[177,664],[158,633],[157,552],[155,480],[157,414],[161,350],[170,305],[177,266],[165,244],[169,204],[184,158],[194,124],[184,101],[175,72]],
   farArm:[[171,159],[205,167],[209,207],[199,244],[189,279],[185,312],[181,339],[164,352],[150,345],[145,321],[150,286],[156,249],[161,211]],
@@ -14,7 +14,7 @@ const regions={
   nearShin:[[220,585],[269,585],[271,639],[258,674],[220,677]],
 };
 export function repairMaoParts(parts,image){
-  return parts.filter(part=>!['farLeg','nearLeg'].includes(part.bone)).map(part=>{
+  return parts.map(part=>{
     const canvas=document.createElement('canvas');canvas.width=520;canvas.height=695;
     const ctx=canvas.getContext('2d'),pivot=MAO_JOINTS[part.bone]||part.pivot;
     if(part.bone==='farArm'||part.bone==='farForearm') {
@@ -61,18 +61,30 @@ export function repairMaoParts(parts,image){
     }
     const foot=part.bone.endsWith('Foot');
     if(foot){
-      // Reuse the complete side-facing slipper, including its heel, for both feet.
-      ctx.translate(...pivot);ctx.scale(1,1.2);ctx.translate(-218,-676);
+      // Both moving shoes share a neutral side profile; ankle rotation belongs
+      // to the gait rather than being baked into the rear shoe painting.
+      // Art faces left: a small rightward offset puts the shoe behind the ankle.
+      ctx.translate(pivot[0]+8,pivot[1]);ctx.scale(1,1.2);ctx.translate(-218,-676);
     }
     const points=foot?[[181,660],[233,660],[244,670],[244,693],[211,695],[168,695],[156,687],[159,675],[178,672]]:regions[part.bone];
     if(!points)return part;
-    if(part.bone.endsWith('Shin')) {
-      // Painted lower-leg stocking, attached to the actual shin bone. Render
-      // clipping below keeps it behind the skirt, never outside its side edges.
+    if(part.bone.endsWith('Shin')||part.bone.endsWith('Leg')) {
+      // Solid, overlapping thigh/calf skins span the complete joint chain.
+      // A fully opaque base keeps the legs substantial in both gait phases.
       ctx.translate(...pivot);
-      ctx.fillStyle='#eee3d4';ctx.strokeStyle='#aa9f91';ctx.lineWidth=1;
-      ctx.beginPath();ctx.moveTo(-13,-8);ctx.quadraticCurveTo(-16,30,-11,76);
-      ctx.lineTo(12,76);ctx.quadraticCurveTo(17,30,13,-8);ctx.closePath();ctx.fill();ctx.stroke();
+      const thigh=part.bone.endsWith('Leg'),length=thigh?105:100;
+      const near=part.bone.startsWith('near');
+      const shade=ctx.createLinearGradient(-16,0,16,0);
+      shade.addColorStop(0,near?'#d8c8bc':'#d1c0b4');
+      shade.addColorStop(.45,near?'#f5e8dc':'#f0e1d3');
+      shade.addColorStop(1,near?'#e9d9cc':'#e1cfc1');
+      ctx.fillStyle=shade;ctx.strokeStyle='#b5a092';ctx.lineWidth=1.1;
+      const width=thigh?18:15;
+      ctx.beginPath();ctx.moveTo(-width,-10);
+      ctx.quadraticCurveTo(-width-3,length*.4,-11,length+9);
+      ctx.quadraticCurveTo(0,length+13,12,length+9);
+      ctx.quadraticCurveTo(width+3,length*.4,width,-10);
+      ctx.quadraticCurveTo(0,-16,-width,-10);ctx.closePath();ctx.fill();ctx.stroke();
       return {...part,pivot,image:canvas,skirtLeg:true};
     }
     // Carry the painted sleeve across the shared elbow before applying either
@@ -85,7 +97,7 @@ export function repairMaoParts(parts,image){
       // Shorten only the skirt below the waist, retaining the painted hem.
       ctx.drawImage(image,0,0,520,420,0,0,520,420);
       // Stop above the painted shoes: those are drawn only by foot bones.
-      ctx.drawImage(image,0,420,520,218,0,420,520,215);
+      ctx.drawImage(image,0,420,520,218,0,420,520,218);
     }else ctx.drawImage(image,0,0);
     if(part.bone==='body'){
       // The open foreground hand is painted over the robe; restore cloth here.

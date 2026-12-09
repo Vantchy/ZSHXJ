@@ -26,3 +26,7 @@ test.sqlite3-wal
 /tools/*-before.png
 /tools/deploy_*.py
 /tools/archive_jump.py
+
+/tmp/
+/output/
+/work/

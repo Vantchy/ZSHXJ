@@ -33,9 +33,15 @@ export function createHaiSkeleton(role='hai') {
         const legs={farLeg:[217,486],nearLeg:[217,486],farShin:[217,588],nearShin:[217,588],farFoot:[217,654],nearFoot:[217,654]};
         if(legs[name])return legs[name];
       }
-      // Retarget the painted wide frontal stance onto two adjacent side-view
-      // tracks. Each entire chain shifts together; skin pivots stay in art space.
-      if(role==='chou' && /^(near|far)(Leg|Shin|Foot)$/.test(name))return [p[0]+(name.startsWith('far')?47:-47),p[1]];
+      if(role==='mao') {
+        const x=name.startsWith('far')?238:248;
+        const y=name.endsWith('Leg')?480:name.endsWith('Shin')?585:685;
+        if(/^(near|far)(Leg|Shin|Foot)$/.test(name))return [x,y];
+      }
+      // Retain some of the painted idle stance at the hips: a 36px gap avoids
+      // snapping both thighs onto one track when movement begins. Shift whole
+      // chains together so the knees and shoes keep their existing alignment.
+      if(role==='chou' && /^(near|far)(Leg|Shin|Foot)$/.test(name))return [p[0]+(name.startsWith('far')?32:-32),p[1]];
       return p;
     };
     const mapped=point(item[0]);
@@ -74,15 +80,48 @@ export function createHaiSkeleton(role='hai') {
     for(const name of Object.keys(angles)) angles[name]+=(running.angles[name]-angles[name])*blend;
     if(jump) Object.assign(angles,jump.angles);
     if(role==='mao' && !jump) {
-      // The rear sleeve stays close to the dress instead of cutting through it.
-      angles.farArm*=.6;
-      // A floor-length skirt hides the legs: keep slippers close to its hem,
-      // rather than exposing long shin-to-ankle chains during running.
-      const stride=.2+.08*blend;
-      angles.farLeg=wave*stride;angles.nearLeg=-wave*stride;
-      angles.farShin=0;angles.nearShin=0;
+      // The IK foot path below advances with cos(phase). Match that cadence
+      // with opposite-side arm swing; the generic sine swing lags by 1/4 cycle.
+      // Positive shoulder rotation moves a hanging hand left, opposite the
+      // near foot's positive x reach. Keep the rear sleeve's arc restrained.
+      const walkingArms={nearArm:.36*Math.cos(phase),farArm:-.28*Math.cos(phase),
+        nearForearm:-.10+.045*Math.sin(phase),farForearm:-.10-.045*Math.sin(phase)};
+      for(const [name,angle] of Object.entries(walkingArms))
+        angles[name]=angle+(running.angles[name]-angle)*blend;
+      // Solve each hip/knee chain from an alternating foot path. Stance stays
+      // on the floor; recovery lifts the foot and bends the knee backwards.
+      for(const [side,offset] of [['near',0],['far',Math.PI]]) {
+        const cycle=phase+offset, swing=Math.max(0,Math.sin(cycle));
+        const runHip=running.angles[`${side}Leg`],runKnee=running.angles[`${side}Shin`];
+        // The skin faces left: positive x is the rearward stride. Allow the
+        // rear shoe to reach the hem (with a small margin), while keeping the
+        // forward toe inside the narrower front of the skirt.
+        const authoredX=-105*Math.sin(runHip)-100*Math.sin(runHip+runKnee);
+        // Leave room for the rotating heel as well as the ankle's reach.
+        const runX=authoredX*(authoredX>0?.55:.14);
+        // Lift just enough for the longer reach to remain within the leg's
+        // physical length; otherwise IK would clamp and flatten the stride.
+        const runY=Math.min(196-(205-105*Math.cos(runHip)-100*Math.cos(runHip+runKnee))*.12,
+          Math.sqrt(204*204-runX*runX));
+        const walkX=36*Math.cos(cycle);
+        const dx=walkX+(runX-walkX)*blend;
+        // A low, rounded recovery arc avoids lifting high and dropping sharply.
+        const walkY=196-7*swing*swing;
+        const dy=walkY+(runY-walkY)*blend;
+        const length=Math.hypot(dx,dy),thigh=105,shin=100;
+        const knee=-Math.acos(Math.max(-1,Math.min(1,(length*length-thigh*thigh-shin*shin)/(2*thigh*shin))));
+        const hip=Math.atan2(-dx,dy)+Math.acos(Math.max(-1,Math.min(1,(thigh*thigh+length*length-shin*shin)/(2*thigh*length))));
+        angles[`${side}Leg`]=hip;angles[`${side}Shin`]=knee;
+        // Contact/compression keeps the sole flat. Release the ankle correction
+        // smoothly during recovery, then level the shoe again before landing.
+        const runCycle=((cycle/(2*Math.PI))%1+1)%1;
+        const release=runCycle<=.25?0:Math.sin((runCycle-.25)/.75*Math.PI)**2;
+        const walkingAnkle=-(hip+knee)*(1-.35*swing)+.025*swing;
+        const runningAnkle=-(hip+knee)*(1-release);
+        angles[`${side}Foot`]=walkingAnkle+(runningAnkle-walkingAnkle)*blend;
+      }
     }
-    if((role==='yin'||role==='mao') && !jump) {
+    if(role==='yin' && !jump) {
       // Follow the shin in walking, with only a small ankle roll. Blend in a
       // restrained run correction to prevent the front toe snapping backwards.
       for(const side of ['near','far']) {
