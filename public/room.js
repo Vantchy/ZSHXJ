@@ -15,8 +15,8 @@ import {normalizeFlowProgress, syncFlowOfficialPass} from './quest-flow.js';
 import {sceneConfig, sceneProgress, activeSceneStep,
         sceneHint, sceneCheckpoint, sceneDialogueContext, sceneEndActions,
         sceneLevelStep, sceneReviewTarget} from './quest-scene.js';
-import {currentMain} from './zshxj-mainline-hud.js?v=1';
-import {sidebarGuideModel, renderSidebarGuide} from './sidebar-guide.js';
+import {currentMain, isOptional} from './zshxj-mainline-hud.js?v=1';
+import {sidebarGuideModel, renderSidebarGuide, sidebarSideGuides} from './sidebar-guide.js';
 import {resolveQuestDestination} from './quest-navigation.js';
 import {visibleTaskEntries, selectVisibleTaskKey} from './story-task-presentation.js';
 import {questBookPlainTitle,questBookDisplayTitle,questBookDescription,questBookCurrentKey,renderQuestBookGroups} from './quest-book-display.js?v=chapter-ui-7';
@@ -1099,13 +1099,13 @@ function openBagPanel() {
 
   function sidebarEntry(entries) {
     return currentMain({chapter, state, entries}, location.id) ||
-      entries.find(item => item.progress?.status === 'accepted') || null;
+      entries.find(item => !isOptional(item) && item.progress?.status === 'accepted') || null;
   }
 
   function navigateSidebar(questId) {
     if (sidebarBusy()) return;
     const entries = visibleTaskEntries(chapter, state);
-    const entry = entries.find(item => item.quest.id === questId);
+    const entry = questId ? entries.find(item => item.quest.id === questId) : sidebarEntry(entries);
     const route = sidebarGuideModel(chapter, state, entry)?.route;
     if (!route?.target) return;
     questNavigationBusy = true;
@@ -1114,19 +1114,19 @@ function openBagPanel() {
       const {target, locationId, stepId} = route;
       if (target.type === 'level') {
         clearTimeout(saveTimer);
-        await onGoToLevel(target.id, {questId, stepId, locationId, instant:true});
+        await onGoToLevel(target.id, {questId:route.questId, stepId, locationId, instant:true});
         return;
       }
       if (locationId !== location.id) {
         clearTimeout(saveTimer);
-        await travelDirect?.(locationId, {questId, mode:'dialogue', sidebar:true});
+        await travelDirect?.(locationId, {questId:route.questId, mode:'dialogue', sidebar:true});
         return;
       }
-      const owner = actorForQuest(actors, questId);
-      if (!owner) return;
-      setActiveActor(owner.id, {focusTask:false});
-      const isScene = sceneHere && sceneQuest.id === questId;
-      const context = {entryId:target.id, kind:'quest-target', questId, stepId};
+      const owner = actorForQuest(actors, route.questId) ||
+        (soloNarration && sceneQuest?.id === route.questId ? activeActor : null);
+      if (!owner || !setActiveActor(owner.id, {focusTask:false})) return;
+      const isScene = sceneHere && sceneQuest.id === route.questId;
+      const context = {entryId:target.id, kind:'quest-target', questId:route.questId, stepId};
       if (near(owner)) {
         if (isScene) await startSceneConversation();
         else openDialogue(false, context);
@@ -1139,18 +1139,22 @@ function openBagPanel() {
   }
 
   let renderedSidebarEntry;
-  function refreshTaskbar(entries = visibleTaskEntries(chapter, state)) {
+  let renderedSidebarSides;
+  function refreshTaskbar(entries = visibleTaskEntries(chapter, state),
+                          sides = sidebarSideGuides(chapter, state, entries)) {
     // The taskbar is a persistent progress readout: what it shows depends
     // only on the player's overall progress, never on the current room.
     const current = sidebarEntry(entries);
     renderedSidebarEntry = current;
+    renderedSidebarSides = JSON.stringify(sides);
     headingLabel.textContent = current ? '当前任务' : '任务';
     taskbar.hidden = Boolean(recallPanel);
     taskText.textContent = current ? questBookPlainTitle(current.quest) : '暂无进行中的任务';
     taskHint.textContent = current ? sceneHint(chapter,current.quest,current.progress) : '';
     renderSidebarGuide(taskRows, sidebarGuideModel(chapter, state, current), {
       busy:sidebarBusy,
-      navigate:() => navigateSidebar(sidebarEntry(visibleTaskEntries(chapter, state))?.quest.id),
+      navigate:navigateSidebar,
+      sides,
       map:() => {
         questNavigationBusy = true;
         clearTimeout(saveTimer);
@@ -1160,9 +1164,11 @@ function openBagPanel() {
     });
   }
   taskbar.sidebarRefresh = context => {
-    if (context.chapter === chapter && context.state === state &&
-        sidebarEntry(context.entries) !== renderedSidebarEntry) {
-      refreshTaskbar(context.entries);
+    if (context.chapter !== chapter || context.state !== state) return;
+    const sides = sidebarSideGuides(chapter, state, context.entries);
+    if (sidebarEntry(context.entries) !== renderedSidebarEntry ||
+        JSON.stringify(sides) !== renderedSidebarSides) {
+      refreshTaskbar(context.entries, sides);
     }
   };
   function draw(delta = .016) {

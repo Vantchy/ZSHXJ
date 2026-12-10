@@ -784,3 +784,7 @@
   max-width: 100%;
   font-size: clamp(.69rem, 1vw, .75rem);
 }
+
+@media (max-width: 500px) {
+  #app.page--map .room-map-taskbar .sidebar-guide-side-list { max-height: 12vh; }
+}
