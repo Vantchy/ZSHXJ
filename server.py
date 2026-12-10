@@ -340,6 +340,21 @@ def make_handler(db_path):
                     db.award_level_reward(db_path,user["id"],level_id.split("_")[0],level_id)
                 return self.reply_json(201 if graded["created"] else 200,graded)
 
+            if method == "GET" and path == "/api/shop":
+                self.student(user)
+                return self.reply_json(200, db.shop_state(db_path, user["id"]))
+
+            if method == "POST" and path == "/api/shop/purchase":
+                self.student(user)
+                item_id = self.json_input().get("itemId")
+                try:
+                    purchase = db.purchase_shop_item(db_path, user["id"], item_id)
+                except db.ShopItemNotFound as error:
+                    raise ApiError(404, "SHOP_ITEM_NOT_FOUND", str(error)) from error
+                except db.InsufficientShopBalance as error:
+                    raise ApiError(400, "INSUFFICIENT_BALANCE", str(error)) from error
+                return self.reply_json(200, purchase)
+
             if method == "GET" and path == "/api/game/profile":
                 self.student(user)
                 return self.reply_json(200, db.game_profile(db_path, user["id"]))
