@@ -2,6 +2,8 @@ import {firstIncompleteFlowStep} from './quest-flow.js';
 import {currentTestStep, normalizeQuestProgress, questPrerequisitesSatisfied} from './task-model.js';
 import {resolveQuestDestination} from './quest-navigation.js';
 import {CHAPTER_ONE_REGIONS} from './chapter-one-region-maps.js';
+import {isOptional} from './zshxj-mainline-hud.js?v=1';
+const sideFold = new WeakMap();
 
 function regionTitle(region) {
   return region?.title.split('（', 1)[0] || '';
@@ -79,9 +81,30 @@ export function sidebarGuideModel(chapter, state, entry) {
   };
 }
 
-export function renderSidebarGuide(host, model, {navigate, busy = () => false, map} = {}) {
+export function sidebarSideGuides(chapter, state, entries) {
+  return entries
+    .filter(entry => entry.category === 'story' && isOptional(entry) &&
+      entry.progress?.status !== 'submitted' &&
+      questPrerequisitesSatisfied(chapter, state, entry.quest))
+    .map(entry => {
+      const model = sidebarGuideModel(chapter, state, entry);
+      return {
+        questId:entry.quest.id,
+        title:entry.quest.title,
+        place:chapter.locations?.find(location => location.id === entry.quest.locationId)?.name ||
+          model.meta.place,
+        status:entry.progress && entry.progress.status !== 'not-accepted'
+          ? `${model.count}/${model.total} 步` : '可接取',
+        route:model.route,
+      };
+    });
+}
+
+export function renderSidebarGuide(host, model, {navigate, busy = () => false, map, sides = []} = {}) {
   const document = host.ownerDocument;
-  const wasOpen = host.querySelector('details')?.open ?? true;
+  const wasOpen = host.querySelector('details.sidebar-guide')?.open ?? true;
+  const previousSides = host.querySelector('details.sidebar-guide-sides');
+  if (previousSides) sideFold.set(host, previousSides.open);
   const details = document.createElement('details');
   details.className = 'sidebar-guide';
   details.open = wasOpen;
@@ -139,5 +162,33 @@ export function renderSidebarGuide(host, model, {navigate, busy = () => false, m
     details.append(button);
   }
   host.replaceChildren(details);
+  if (sides.length) {
+    const sideDetails = document.createElement('details');
+    sideDetails.className = 'sidebar-guide-sides';
+    sideDetails.open = sideFold.get(host) ?? true;
+    const heading = document.createElement('summary');
+    heading.textContent = `支线任务 (${sides.length})`;
+    sideDetails.append(heading);
+    const list = document.createElement('ul');
+    list.className = 'sidebar-guide-side-list';
+    for (const side of sides) {
+      const row = document.createElement('li');
+      const text = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = side.title;
+      const info = document.createElement('small');
+      info.textContent = [side.place, side.status].filter(Boolean).join(' · ');
+      text.append(title, info);
+      row.append(text);
+      const target = side.route?.target;
+      if (target) {
+        row.append(action(target.type === 'level' ? '进入关卡' : '前往剧情',
+          () => navigate(side.questId)));
+      }
+      list.append(row);
+    }
+    sideDetails.append(list);
+    host.append(sideDetails);
+  }
   if (map) host.append(action('地图', map));
 }

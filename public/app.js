@@ -24,8 +24,8 @@ import {sceneConfig,sceneHint,sceneReviewTarget,activeSceneStep} from './quest-s
 import {visibleTaskEntries, selectVisibleTaskKey} from './story-task-presentation.js';
 import {questBookPlainTitle,questBookDisplayTitle,questBookDescription,questBookCurrentKey,renderQuestBookGroups} from './quest-book-display.js?v=chapter-ui-7';
 import {syncFlowOfficialPass} from './quest-flow.js';
-import {currentMain} from './zshxj-mainline-hud.js?v=1';
-import {sidebarGuideModel, renderSidebarGuide} from './sidebar-guide.js';
+import {currentMain, isOptional} from './zshxj-mainline-hud.js?v=1';
+import {sidebarGuideModel, renderSidebarGuide, sidebarSideGuides} from './sidebar-guide.js';
 import {resolveQuestDestination} from './quest-navigation.js';
 import {reviewScenesAtSpot} from './story-spot-review.js';
 import {makeQuestReturnContext, readQuestReturnContext,
@@ -995,16 +995,19 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   mapGuide.dataset.sidebarGuide = '';
   let guideBusy = false;
   let renderedEntry;
+  let renderedSides;
   let taskLocationId;
   let updateTaskLocator = () => {};
   function mapGuideEntry(state, entries) {
     return currentMain({chapter:hudChapter, state, entries}) ||
-      entries.find(entry => entry.progress?.status === 'accepted') || null;
+      entries.find(entry => !isOptional(entry) && entry.progress?.status === 'accepted') || null;
   }
-  async function navigateMapGuide() {
+  async function navigateMapGuide(questId) {
     if (guideBusy) return;
     const state = chapterState(hudChapter.id);
-    const entry = mapGuideEntry(state, visibleTaskEntries(hudChapter, state));
+    const entries = visibleTaskEntries(hudChapter, state);
+    const entry = questId ? entries.find(item => item.quest.id === questId)
+      : mapGuideEntry(state, entries);
     const route = sidebarGuideModel(hudChapter, state, entry)?.route;
     if (!route?.target) return;
     guideBusy = true;
@@ -1032,13 +1035,16 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   }
   function refreshMapGuide(state, entries) {
     const current = mapGuideEntry(state, entries);
-    if (current === renderedEntry) return;
+    const sides = sidebarSideGuides(hudChapter, state, entries);
+    const sideKey = JSON.stringify(sides);
+    if (current === renderedEntry && sideKey === renderedSides) return;
     renderedEntry = current;
+    renderedSides = sideKey;
     mapTaskTitle.textContent = current ? questBookPlainTitle(current.quest) : '暂无进行中的任务';
     mapTaskHint.textContent = current ? sceneHint(hudChapter,current.quest,current.progress) : '';
     const model = sidebarGuideModel(hudChapter, state, current);
     renderSidebarGuide(mapGuide, model, {
-      navigate:navigateMapGuide, busy:() => guideBusy,
+      navigate:navigateMapGuide, busy:() => guideBusy, sides,
     });
     taskLocationId = model?.route?.locationId || current?.quest.locationId;
     updateTaskLocator();
