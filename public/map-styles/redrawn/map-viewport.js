@@ -169,7 +169,9 @@ export function createPannableMap({host, imageUrl, width, height,
   }
   function keepFocusedMarkerVisible(event) {
     const marker = event.target.closest?.('.scene-gate');
-    if (!marker || !layoutInfo) return;
+    // Never pan the camera mid-pointerpress: shifting a marker away on mousedown
+    // causes the browser to miss the click event on the first tap.
+    if (!marker || !layoutInfo || dragging) return;
     const frame = viewport.getBoundingClientRect();
     const rect = marker.getBoundingClientRect();
     const dx = clamp(0, frame.left + 10 - rect.left, frame.right - 10 - rect.right);

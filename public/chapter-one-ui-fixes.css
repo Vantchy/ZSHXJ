@@ -777,10 +777,14 @@
   max-width: 100%;
 }
 #app.page--map .sidebar-guide ol {
-  max-height: 16vh;
+  max-height: min(14vh, 7.2rem);
 }
 
 #app.page--map .room-map-taskbar .sidebar-guide-meta {
   max-width: 100%;
   font-size: clamp(.69rem, 1vw, .75rem);
+}
+
+@media (max-width: 500px) {
+  #app.page--map .room-map-taskbar .sidebar-guide-side-list { max-height: 12vh; }
 }

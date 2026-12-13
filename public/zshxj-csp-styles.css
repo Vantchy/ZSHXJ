@@ -1,0 +1,76 @@
+/*
+ * ZSHXJ · Static styles migrated from runtime <style> injections to satisfy
+ * server.py CSP `style-src 'self'` with zero inline-style console errors.
+ * Sources:
+ *   1. circuit-palette-drag-fix.js
+ *   2. npc-dialogue-characters.js
+ *   3. zshxj-interface-polish.js
+ */
+
+/* 1. Circuit palette SVG drag reliability */
+#app.circuit-level-page.circuit-editor-host .ce-palette-item .ce-palette-symbol,
+#app.circuit-level-page.circuit-editor-host .ce-palette-item .ce-palette-symbol * {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#app.circuit-level-page.circuit-editor-host .ce-palette-item {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 2. Suppress default rectangular focus/selection boxes around NPC artwork */
+#app .room-world .room-actor--npc,
+#app .room-world .room-actor--npc:is(
+  :hover, :focus, :focus-visible, .room-actor--selected,
+  [aria-current="true"]) {
+  outline: 0 !important;
+  outline-offset: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#app .room-world .room-actor--npc > .room-actor-body,
+#app .room-world--multi .room-actor--npc.room-actor--selected > .room-actor-body,
+#app .room-world .room-actor--npc[aria-current="true"] > .room-actor-body,
+#app .room-world .room-actor--npc:focus-visible > .room-actor-body {
+  outline: 0 !important;
+  outline-offset: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#app .room-world .room-actor--npc::before,
+#app .room-world .room-actor--npc::after,
+#app .room-world .room-actor--npc > .room-actor-body::before,
+#app .room-world .room-actor--npc > .room-actor-body::after {
+  outline: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* 3. Jade cursor single-pointer map drag + Results/Leaderboard duplicate back cleanup */
+html:has(#jade-game-pointer:not([hidden]))
+  #app.page--map .map-viewport,
+html:has(#jade-game-pointer:not([hidden]))
+  #app.page--map .map-viewport *,
+html.zshxj-jade-map-dragging #app.page--map .map-viewport,
+html.zshxj-jade-map-dragging #app.page--map .map-viewport * {
+  cursor: none !important;
+}
+html.zshxj-jade-map-dragging #app.page--map .map-camera-scene,
+html.zshxj-jade-map-dragging #app.page--map .map-camera-image {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-user-drag: none !important;
+}
+#app:is(.page--scores,.page--leaderboard)
+  .results-header-actions > button.results-header-button:first-child:not(:last-child) {
+  display: none !important;
+}
+@media(pointer:coarse),(hover:none) {
+  html:has(#jade-game-pointer:not([hidden]))
+    #app.page--map .map-viewport,
+  html:has(#jade-game-pointer:not([hidden]))
+    #app.page--map .map-viewport * {
+    cursor: auto !important;
+  }
+}

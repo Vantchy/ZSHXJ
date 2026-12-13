@@ -29,7 +29,7 @@ let frame=0;
 let observer=null;
 let watchedApp=null;
 
-function isOptional(entry) {
+export function isOptional(entry) {
   const quest=entry?.quest;
   return quest?.displayRoute==='side'||OPTIONAL_IDS.has(quest?.id);
 }

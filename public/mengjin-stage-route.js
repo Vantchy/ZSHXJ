@@ -121,7 +121,9 @@ export function resolveMengjinDefaultLocation(state) {
   const side = state?.tasks?.side || {};
   if (finished(side['yin-final-death']?.status)) return activeMaoStage(state).locationId;
   if (finished(side['yangcheng-army-xnor']?.status)) return activeYinStage(state).locationId;
-  if (finished(side[TAOSI_NAND_QUEST]?.status)) return activeYangchengStage(state).locationId;
+  const startedYangcheng = YANGCHENG_ARMY_STAGES.some(stage =>
+    ['accepted', 'completed', 'submitted'].includes(side[stage.quest]?.status));
+  if (finished(side[TAOSI_NAND_QUEST]?.status) || startedYangcheng) return activeYangchengStage(state).locationId;
 
   if (finished(side[TAOSI_RETURN_QUEST]?.status)) return TAOSI_NAND_LOCATION;
   if (finished(side[YANWEI_NIGHT_QUEST]?.status)) return TAOSI_RETURN_LOCATION;

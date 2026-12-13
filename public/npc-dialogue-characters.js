@@ -107,45 +107,7 @@
   const EDGE_STYLE_ID = "zshxj-npc-no-rectangles-v2";
 
   function installNoRectangleStyles() {
-    if (document.getElementById(EDGE_STYLE_ID)) return;
-    const style = document.createElement("style");
-    style.id = EDGE_STYLE_ID;
-    style.textContent = `
-      /* Default NPC button, hover, focus and author-selected states. */
-      #app .room-world .room-actor--npc,
-      #app .room-world .room-actor--npc:is(
-        :hover, :focus, :focus-visible, .room-actor--selected,
-        [aria-current="true"]) {
-        outline: 0 !important;
-        outline-offset: 0 !important;
-        border: 0 !important;
-        box-shadow: none !important;
-      }
-
-      /* The actual ~280–314px portrait hit rectangle, including the
-         .room-world--multi selected NPC in room-visual.css. */
-      #app .room-world .room-actor--npc > .room-actor-body,
-      #app .room-world--multi .room-actor--npc.room-actor--selected > .room-actor-body,
-      #app .room-world .room-actor--npc[aria-current="true"] > .room-actor-body,
-      #app .room-world .room-actor--npc:focus-visible > .room-actor-body {
-        outline: 0 !important;
-        outline-offset: 0 !important;
-        border: 0 !important;
-        box-shadow: none !important;
-      }
-
-      /* Defensive: only remove rectangular edge decoration from pseudo
-         layers; DO NOT hide the original image, shadow or nameplate. */
-      #app .room-world .room-actor--npc::before,
-      #app .room-world .room-actor--npc::after,
-      #app .room-world .room-actor--npc > .room-actor-body::before,
-      #app .room-world .room-actor--npc > .room-actor-body::after {
-        outline: 0 !important;
-        border: 0 !important;
-        box-shadow: none !important;
-      }
-    `;
-    (document.head || document.documentElement).append(style);
+    // Static CSS rules live in /zshxj-csp-styles.css to comply with CSP style-src 'self'.
   }
 
   function quietInlineEdge(element) {

@@ -149,7 +149,8 @@ export function mountWorkshop({
   coin.src='/assets/room/bronze-coin.webp';coin.alt='';
   coin.draggable=false;
   coin.addEventListener('error',()=>coin.remove(),{once:true});
-  el('span',purse,'',Number(wallet)||0);
+  const purseValue=el('span',purse,'',Number(wallet)||0);
+  purseValue.setAttribute('data-wallet-balance','plain');
 
   // A camera viewport, NOT a scroll container. Cards and wires pan together.
   const viewport=el('main',host,'wk-viewport');
@@ -319,7 +320,9 @@ export function mountWorkshop({
         || other.visualParents.includes(n.id))
       && depth.get(other.id)===depth.get(n.id));
     const focusX=openingPeer?(x+point(openingPeer)[0])/2:x;
-    const targetY=latestPassed?viewH*.27:viewH*.68;
+    // Place the latest completed card comfortably below the topbar so the
+    // newly unlocked row STEP_Y above it is never clipped by the header.
+    const targetY=latestPassed?Math.max(STEP_Y+CARD_H*.9,viewH*.56):viewH*.68;
     setCamera(viewW/2-focusX,targetY-y);
   }
   function onResize(){

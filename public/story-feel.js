@@ -165,5 +165,10 @@ export function mountStoryFeel(root) {
       sound.enabled(soundEnabled && Boolean(level), false);
       if (soundEnabled && level) sound.start();
     },
+    playUi(which) {
+      if (!soundEnabled) return;
+      sound.start();
+      sound.ui(which);
+    },
   };
 }

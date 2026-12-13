@@ -1,6 +1,9 @@
 /* ZSHXJ QUEST NAVIGATION V2 */
 /* 学生游戏入口：身份认证、章节导航、进度保存与个人成绩。 */
 import { cloudDescend, primeSceneArt, revealWorldMap } from "./transition.js?v=world-reveal-1";
+import {renderGlossaryText, closeGlossaryPopover} from './glossary-annotator.js';
+import { showCircuitResult } from "./circuit-result-overlay.js";
+import { syncVisibleWallets, showCoinDeltaFloat, playCoinFeedbackSound } from "./wallet-feedback.js";
 import { mountStoryFeel } from "./story-feel.js";
 import { getMapStyle, syncMapStylePage } from "./map-style.js?v=redrawn-only-1";
 import {
@@ -24,8 +27,8 @@ import {sceneConfig,sceneHint,sceneReviewTarget,activeSceneStep} from './quest-s
 import {visibleTaskEntries, selectVisibleTaskKey} from './story-task-presentation.js';
 import {questBookPlainTitle,questBookDisplayTitle,questBookDescription,questBookCurrentKey,renderQuestBookGroups} from './quest-book-display.js?v=chapter-ui-7';
 import {syncFlowOfficialPass} from './quest-flow.js';
-import {currentMain} from './zshxj-mainline-hud.js?v=1';
-import {sidebarGuideModel, renderSidebarGuide} from './sidebar-guide.js';
+import {currentMain, isOptional} from './zshxj-mainline-hud.js?v=1';
+import {sidebarGuideModel, renderSidebarGuide, sidebarSideGuides} from './sidebar-guide.js';
 import {resolveQuestDestination} from './quest-navigation.js';
 import {reviewScenesAtSpot} from './story-spot-review.js';
 import {makeQuestReturnContext, readQuestReturnContext,
@@ -38,8 +41,18 @@ const root = document.getElementById("app");
 const storyFeel = mountStoryFeel(root);
 // Shared UI requests keep the existing app router and callbacks.
 window.addEventListener("zshxj:ui-home-request", () => showHome());
-window.addEventListener("zshxj:ui-settings-request", () => showSettings());
-// 关卡页顶栏的成绩与排行榜：打开对应页面，返回时重新进入当前关卡。
+window.addEventListener("zshxj:ui-settings-request", () => {
+  if (root.classList.contains('page--auth') || root.classList.contains('page--home')) {
+    showSettings();
+  } else {
+    openQuickSettingsModal();
+  }
+});
+// 关卡页顶栏的成绩、排行榜与设置：保留当前进度与画布。
+window.addEventListener("zshxj:circuit:settings-request", (event) => {
+  event.preventDefault();
+  openQuickSettingsModal();
+});
 window.addEventListener("zshxj:circuit:scores-request", (event) => {
   if (!currentLevelRoute) return;
   event.preventDefault();
@@ -54,6 +67,74 @@ window.addEventListener("zshxj:circuit:leaderboard-request", (event) => {
   showLeaderboard(() => showLevel(chapterId, levelId, routeOptions));
 });
 
+function mountSettingsControls(container) {
+  for (const [label, read, update] of [
+    ["玉锋光标", storyFeel.cursorEnabled, storyFeel.setCursor],
+    ["环境声与互动音效", storyFeel.soundEnabled, storyFeel.setSound],
+  ]) {
+    const option = button(label, container, () => {
+      update(!read());
+      option.setAttribute("aria-pressed", String(read()));
+    });
+    option.setAttribute("aria-pressed", String(read()));
+  }
+  const volumeRow = el("label", undefined, container);
+  volumeRow.className = "story-feel-volume";
+  el("span", "背景音乐音量", volumeRow);
+  const volumeRange = el("input", undefined, volumeRow);
+  volumeRange.type = "range";
+  volumeRange.min = "0";
+  volumeRange.max = "100";
+  volumeRange.step = "5";
+  volumeRange.className = "story-feel-volume-range";
+  volumeRange.value = String(Math.round((storyFeel.musicVolume?.() ?? 0.3) * 100));
+  const volumeOut = el("span", `${volumeRange.value}%`, volumeRow);
+  volumeOut.className = "story-feel-volume-out";
+  volumeRange.addEventListener?.("input", () => {
+    volumeOut.textContent = `${volumeRange.value}%`;
+    storyFeel.setMusicVolume?.(Number(volumeRange.value) / 100);
+  });
+}
+
+function openQuickSettingsModal() {
+  const existing = document.querySelector("dialog.quick-settings-modal");
+  if (existing) return;
+  const dialog = document.createElement("dialog");
+  dialog.className = "quick-settings-modal";
+  dialog.setAttribute("aria-label", "快捷设置");
+  const card = el("div", undefined, dialog);
+  card.className = "quick-settings-card";
+  const head = el("header", undefined, card);
+  head.className = "quick-settings-header";
+  el("h2", "设置", head);
+  const close = () => {
+    if (dialog.open) dialog.close();
+    dialog.remove();
+  };
+  const closeBtn = button("关闭", head, close);
+  closeBtn.className = "quick-settings-close";
+  const panel = el("section", undefined, card);
+  panel.className = "story-feel-settings";
+  mountSettingsControls(panel);
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) close();
+  });
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    close();
+  });
+  dialog.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+    }
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+  closeBtn.focus();
+}
+
 let me = null;
 let currentLevelRoute = null;
 let chapters = [];
@@ -63,6 +144,18 @@ let mapDispose = null;
 let activePlugin = null;
 const saved = new Map();
 let gameProfile = { balance: 0, inventory: {} };
+function applyGameProfile(nextProfile, { showDelta = false } = {}) {
+  if (!nextProfile || typeof nextProfile !== "object") return;
+  const previousBalance = Number(gameProfile?.balance || 0);
+  gameProfile = { ...gameProfile, ...nextProfile };
+  const nextBalance = Number(gameProfile.balance || 0);
+  syncVisibleWallets(nextBalance);
+  const delta = nextBalance - previousBalance;
+  if (showDelta && delta !== 0) {
+    showCoinDeltaFloat(delta);
+    if (delta > 0) playCoinFeedbackSound(storyFeel, "gain");
+  }
+}
 // Every page replacement invalidates asynchronous work started by older pages.
 let viewGeneration = 0;
 // A pending route request must not invalidate the page currently on screen.
@@ -132,6 +225,7 @@ function textField(parent, title, type = "text", required = true) {
   return field;
 }
 function page(title, skin = "general") {
+  closeGlossaryPopover();
   viewGeneration += 1;
   navigationGeneration += 1; // invalidate pending routes when page truly changes
   cleanupPlugin();
@@ -227,7 +321,10 @@ async function loadGame() {
   ].map(item => [item.id, item]));
   // A score or quest save made while the GET was pending may also update
   // profile/rewards. Do not overwrite newer profile data with an older GET.
-  if (savedWriteGeneration === writtenBeforeRead) gameProfile = profileReply;
+  if (savedWriteGeneration === writtenBeforeRead) {
+    if (typeof applyGameProfile === "function") applyGameProfile(profileReply);
+    else gameProfile = profileReply;
+  }
   mergeRevisionedProgress(saved, progressReply.progress);
 }
 function defaultState(chapterId) {
@@ -443,7 +540,8 @@ function showHome() {
     const summary = el("div", undefined, root); summary.className = "home-game-summary";
     const releasedLevels = chapters.find(ch => ch.id === "ch1")?.levels?.length ?? 0;
     el("span", `第一章 · 正式关卡已完成 ${completedLevels}/${releasedLevels}`, summary);
-    el("strong", `铜钱 ${gameProfile.balance || 0}`, summary);
+    const homeWallet = el("strong", `铜钱 ${gameProfile.balance || 0}`, summary);
+    homeWallet.setAttribute("data-wallet-balance", "prefixed");
     el("small", `已收集器物 ${progressCount}`, summary);
     button("开始", root, () => revealWorldMap(() => {
         showMap();
@@ -467,13 +565,26 @@ function showHome() {
  * 功能入口（成就、成绩、排行榜、行囊、商店）在铜钱左侧、竖线分隔，
  * 右端为返回（回到来源页）与设置。顶栏下方是居中标题。
  */
-async function openGameBag(returnTo) {
+async function openGameShop(returnTo = showHome) {
+  const session = getAuthSnapshot();
+  const view = viewGeneration;
+  const {showShop} = await import("./shop.js");
+  if (!stillOnView(view, session)) return;
+  const host = el("section", undefined, page("商店", "shop"));
+  return showShop(host, returnTo, profile => {
+    applyGameProfile(profile);
+  }, { sound: storyFeel });
+}
+
+async function openGameBag(returnTo = showHome) {
   const session = getAuthSnapshot();
   const view = viewGeneration;
   const {showBag} = await import("./bag.js");
   if (!stillOnView(view, session)) return;
   const host = el("section", undefined, page("行囊", "placeholder"));
-  return showBag(host, returnTo, chapters, profile => { gameProfile = profile; });
+  return showBag(host, returnTo, chapters, profile => {
+    applyGameProfile(profile);
+  }, { onOpenShop: () => openGameShop(() => openGameBag(returnTo)) });
 }
 
 function renderResultsHeader(label, returnTo = showHome) {
@@ -492,16 +603,7 @@ function renderResultsHeader(label, returnTo = showHome) {
     ["成就", () => showPlaceholder("成就", reopenSelf)],
     ["排行榜", () => showLeaderboard(returnTo)],
     ["行囊", () => openGameBag(reopenSelf)],
-    ["商店", async () => {
-      const session = getAuthSnapshot();
-      const view = viewGeneration;
-      const {showShop} = await import("./shop.js");
-      if (!stillOnView(view, session)) return;
-      const host = el("section", undefined, page("商店", "shop"));
-      return showShop(host, reopenSelf, profile => {
-        gameProfile = {...gameProfile, ...profile};
-      });
-    }],
+    ["商店", () => openGameShop(reopenSelf)],
   ];
   for (const [name, go] of entryDefs) {
     if (name === currentName) {
@@ -520,7 +622,8 @@ function renderResultsHeader(label, returnTo = showHome) {
   coin.alt = "";
   coin.setAttribute("aria-hidden", "true");
   el("span", "铜钱", wallet).className = "room-wallet-sr";
-  el("span", String(gameProfile.balance || 0), wallet);
+  const resultsWalletValue = el("span", String(gameProfile.balance || 0), wallet);
+  resultsWalletValue.setAttribute("data-wallet-balance", "plain");
   button("返回", topbar, returnTo).className = "results-top-action";
   const header = el("header", undefined, root);
   header.className = "results-header";
@@ -887,20 +990,19 @@ function showSettings() {
   // 背景音乐音量：独立于音效开关，写入 localStorage，重开浏览器仍保留。
   const volumeRow = el("label", undefined, panel);
   volumeRow.className = "story-feel-volume";
-  volumeRow.style.cssText = "display:flex;align-items:center;gap:10px;text-align:left;";
   el("span", "背景音乐音量", volumeRow);
   const volumeRange = el("input", undefined, volumeRow);
   volumeRange.type = "range";
   volumeRange.min = "0";
   volumeRange.max = "100";
   volumeRange.step = "5";
-  volumeRange.value = String(Math.round(storyFeel.musicVolume() * 100));
-  volumeRange.style.cssText = "flex:1;accent-color:#c9a227;";
+  volumeRange.className = "story-feel-volume-range";
+  volumeRange.value = String(Math.round((storyFeel.musicVolume?.() ?? 0.3) * 100));
   const volumeOut = el("span", `${volumeRange.value}%`, volumeRow);
-  volumeOut.style.cssText = "min-width:3.4em;text-align:right;opacity:.8;";
-  volumeRange.addEventListener("input", () => {
+  volumeOut.className = "story-feel-volume-out";
+  volumeRange.addEventListener?.("input", () => {
     volumeOut.textContent = `${volumeRange.value}%`;
-    storyFeel.setMusicVolume(Number(volumeRange.value) / 100);
+    storyFeel.setMusicVolume?.(Number(volumeRange.value) / 100);
   });
   button('返回', root, returnTo).className = 'settings-page-back';
 }
@@ -935,16 +1037,7 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   button('成就', mapEntries, () => showPlaceholder('成就', reopen || showHome)).className = 'topbar-entry';
   button('排行', mapEntries, () => showLeaderboard(reopen || showHome)).className = 'topbar-entry';
   button('行囊', mapEntries, () => openGameBag(reopen || showHome)).className = 'topbar-entry';
-  button('商店', mapEntries, async () => {
-    const session = getAuthSnapshot();
-    const view = viewGeneration;
-    const {showShop} = await import("./shop.js");
-    if (!stillOnView(view, session)) return;
-    const host = el("section", undefined, page("商店", "shop"));
-    return showShop(host, reopen || showHome, profile => {
-      gameProfile = {...gameProfile, ...profile};
-    });
-  }).className = 'topbar-entry';
+  button('商店', mapEntries, () => openGameShop(reopen || showHome)).className = 'topbar-entry';
   const wallet = el('strong', undefined, topbar);
   wallet.className = 'room-wallet';
   const coin = el('img', undefined, wallet);
@@ -953,7 +1046,8 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   coin.alt = '';
   coin.setAttribute('aria-hidden', 'true');
   el('span', '铜钱', wallet).className = 'room-wallet-sr';
-  el('span', String(gameProfile.balance || 0), wallet);
+  const mapWalletValue = el('span', String(gameProfile.balance || 0), wallet);
+  mapWalletValue.setAttribute('data-wallet-balance', 'plain');
   // Transitional access to the already playable workshop sample: NOT a
   // hypothetical story hotspot, and NOT a position on the new Mengjin art.
   if (temporarySample) {
@@ -995,16 +1089,19 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   mapGuide.dataset.sidebarGuide = '';
   let guideBusy = false;
   let renderedEntry;
+  let renderedSides;
   let taskLocationId;
   let updateTaskLocator = () => {};
   function mapGuideEntry(state, entries) {
     return currentMain({chapter:hudChapter, state, entries}) ||
-      entries.find(entry => entry.progress?.status === 'accepted') || null;
+      entries.find(entry => !isOptional(entry) && entry.progress?.status === 'accepted') || null;
   }
-  async function navigateMapGuide() {
+  async function navigateMapGuide(questId) {
     if (guideBusy) return;
     const state = chapterState(hudChapter.id);
-    const entry = mapGuideEntry(state, visibleTaskEntries(hudChapter, state));
+    const entries = visibleTaskEntries(hudChapter, state);
+    const entry = questId ? entries.find(item => item.quest.id === questId)
+      : mapGuideEntry(state, entries);
     const route = sidebarGuideModel(hudChapter, state, entry)?.route;
     if (!route?.target) return;
     guideBusy = true;
@@ -1032,16 +1129,19 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   }
   function refreshMapGuide(state, entries) {
     const current = mapGuideEntry(state, entries);
-    if (current === renderedEntry) return;
+    const sides = sidebarSideGuides(hudChapter, state, entries);
+    const sideKey = JSON.stringify(sides);
+    if (type !== 'world' && current === renderedEntry && sideKey === renderedSides) return;
     renderedEntry = current;
+    renderedSides = sideKey;
     mapTaskTitle.textContent = current ? questBookPlainTitle(current.quest) : '暂无进行中的任务';
     mapTaskHint.textContent = current ? sceneHint(hudChapter,current.quest,current.progress) : '';
     const model = sidebarGuideModel(hudChapter, state, current);
     renderSidebarGuide(mapGuide, model, {
-      navigate:navigateMapGuide, busy:() => guideBusy,
+      navigate:navigateMapGuide, busy:() => guideBusy, sides,
     });
     taskLocationId = model?.route?.locationId || current?.quest.locationId;
-    updateTaskLocator();
+    updateTaskLocator(state);
   }
   mapTaskbar.sidebarRefresh = context => {
     if (context.chapter === hudChapter) refreshMapGuide(context.state, context.entries);
@@ -1329,12 +1429,13 @@ function showMap() {
       },
     };
   });
+  const activeSite = mapStyle.sites.find(site => site.id === currentRegion);
   mountMapScene({
     type: 'world', source: mapStyle.worldArtwork,
     width: WORLD_MAP_IMAGE_SIZE.width, height: WORLD_MAP_IMAGE_SIZE.height,
     contentBounds: WORLD_MAP_DRAG_BOUNDS,
     markers: worldMarkers,
-    focus: WORLD_MAP_INITIAL_FOCUS,
+    focus: activeSite ? {x: activeSite.x, y: activeSite.y} : WORLD_MAP_INITIAL_FOCUS,
     back: showHome, backLabel: '返回主界面', reopen: () => showMap(),
   });
 }
@@ -1445,10 +1546,12 @@ function showChapterMap(chapterId, regionId = 'mengjin') {
       onActivate: (trigger) => openStorySpot(spot, trigger).catch(showError),
     };
   });
+  const activeMarker = markers.find(item => item.currentLocator);
   mountMapScene({
     type: 'chapter', source:getMapStyle().chapterArtwork(region),
     width:region.width, height:region.height,
-    markers, focus:{x:.5,y:.5}, regionName:region.title, chapterId,
+    markers, focus:activeMarker ? {x:activeMarker.x, y:activeMarker.y} : {x:.5,y:.5},
+    regionName:region.title, chapterId,
     mapRegionId:region.id,
     back: () => cloudDescend(showMap, {
       enter: {el: () => document.querySelector('.map-camera-scene')},
@@ -1518,8 +1621,8 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
         state.flags.completedLocations.push(location.id);
       }
     }
-    captureRoomLocationPosition(state, location.id);
     const navigate = async () => {
+      captureRoomLocationPosition(state, location.id);
       await saveChapter(chapterId, state, "exit_room", roomSession);
       if (!stillOnView(roomView, roomSession)) return;
       await loadGame();
@@ -1552,8 +1655,8 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
         state.flags.completedLocations.push(location.id);
       }
     }
-    captureRoomLocationPosition(state, location.id);
     const navigate = async () => {
+      captureRoomLocationPosition(state, location.id);
       await saveChapter(chapterId, state, "exit_room", roomSession);
       if (!stillOnView(roomView, roomSession)) return;
       await loadGame();
@@ -1587,12 +1690,18 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
         const profile = await api("GET", "/api/game/profile", undefined,
           {authToken:roomSession.token}).catch(() => null);
         if (!stillOnView(roomView, roomSession)) throw new StaleOperationError();
-        if (profile) gameProfile = profile;
+        if (profile) {
+          if (typeof applyGameProfile === "function") applyGameProfile(profile);
+          else gameProfile = profile;
+        }
       }
       return { result, profile: gameProfile };
     },
     onProfileChange: (profile) => {
-      if (stillOnView(roomView, roomSession)) gameProfile = profile;
+      if (stillOnView(roomView, roomSession)) {
+        if (typeof applyGameProfile === "function") applyGameProfile(profile);
+        else gameProfile = profile;
+      }
     },
     onGetLevelResults: async () => {
       if (!stillOnView(roomView, roomSession)) throw new StaleOperationError();
@@ -1602,6 +1711,7 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       return reply.results || [];
     },
     onHome: showHome,
+    onSettings: () => (typeof openQuickSettingsModal === "function" ? openQuickSettingsModal() : undefined),
     onOpenWorkshop: () => showWorkshop(() => showRoom(chapterId, location.id)),
     onRevisitCircuit: async levelId => {
       if (!stillOnView(roomView, roomSession)) return;
@@ -1625,16 +1735,7 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       }, {durationMs:480});
     },
     onAchievements: () => showPlaceholder("成就", () => showRoom(chapterId, location.id)),
-    onShop: async () => {
-      const session = getAuthSnapshot();
-      const view = viewGeneration;
-      const {showShop} = await import("./shop.js");
-      if (!stillOnView(view, session)) return;
-      const host = el("section", undefined, page("商店", "shop"));
-      return showShop(host, () => showRoom(chapterId, location.id), profile => {
-        gameProfile = {...gameProfile, ...profile};
-      });
-    },
+    onShop: () => openGameShop(() => showRoom(chapterId, location.id)),
     onLeaderboard: async () => {
       // The room already saved checkpoint room_open_ranking behind its quest
       // transaction barrier. A second unsynchronized whole-chapter PUT here
@@ -1936,7 +2037,41 @@ async function showLevel(chapterId, selectedLevelId, {
     signal: lifetime.controller.signal,
     api: (method, path, body, options = {}) => {
       if (!stillOnView(levelView, levelSession)) throw new StaleOperationError();
-      return api(method, path, body, {...options, authToken:levelSession.token});
+      const request = api(method, path, body, {...options, authToken:levelSession.token});
+      if (method !== "POST" || path !== `/api/levels/${encodeURIComponent(selectedLevelId)}/submit`) {
+        return request;
+      }
+      return request.then(data => {
+        if (!stillOnView(levelView, levelSession) || lifetime.controller.signal.aborted) return data;
+        if (data.coinReward?.awarded || data.submission?.completed || data.completed) {
+          api("GET", "/api/game/profile", undefined, {authToken:levelSession.token})
+            .then(profile => {
+              if (isAuthSnapshotCurrent(levelSession)) {
+                applyGameProfile(profile, {showDelta: true});
+              }
+            })
+            .catch(error => console.warn("铜钱余额暂未刷新", error));
+        }
+        // Keep the editor's native renderResult and submission cleanup intact.
+        try {
+          showCircuitResult({
+            data, title:selectedLevel?.title || spec.title, signal:lifetime.controller.signal,
+            returnLabel:fromWorkshop ? '返回机关工坊' : '返回房间',
+            onDismiss:() => {
+              const result = host.querySelector('.ce-result');
+              if (result) result.hidden = true;
+            },
+            onReturn:async () => {
+              if (lifetime.canLeave && !lifetime.canLeave()) return;
+              try { await ctx.exit(); }
+              catch (error) { window.alert(error.message || '返回失败，请重试'); }
+            },
+          });
+        } catch (error) {
+          console.warn("全屏结算不可用，保留原评测面板", error);
+        }
+        return data;
+      });
     },
     saveProgress: async (state, checkpoint) => {
       if (!stillOnView(levelView, levelSession)) throw new StaleOperationError();
@@ -1996,6 +2131,8 @@ async function showLevel(chapterId, selectedLevelId, {
       return;
     }
     lifetime.dispose = disposer;
+    const objective = host.querySelector('.ce-objective');
+    if (objective) renderGlossaryText(objective, objective.textContent);
     if (returned && typeof returned.canLeave === "function") {
       lifetime.canLeave = returned.canLeave;
     }
