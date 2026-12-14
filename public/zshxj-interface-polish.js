@@ -17,48 +17,7 @@ function cursorEnabled(){
   catch{return true;}
 }
 function injectStyle(){
-  if(document.getElementById(STYLE_ID))return;
-  const style=document.createElement('style');
-  style.id=STYLE_ID;
-  style.textContent=`
-    /*
-     * The game's visual cursor itself is fixed outside #app. Hide the native
-     * arrow/grabbing pointer on the full map surface whenever Jade is shown
-     * or while a valid Jade mouse drag is ongoing.
-     *
-     * Explicit descendants are required: the browser may change the native
-     * target from .map-viewport to .scene-gate during pointer capture.
-     */
-    html:has(#jade-game-pointer:not([hidden]))
-      #app.page--map .map-viewport,
-    html:has(#jade-game-pointer:not([hidden]))
-      #app.page--map .map-viewport *,
-    html.${DRAG_CLASS} #app.page--map .map-viewport,
-    html.${DRAG_CLASS} #app.page--map .map-viewport * {
-      cursor: none !important;
-    }
-    html.${DRAG_CLASS} #app.page--map .map-camera-scene,
-    html.${DRAG_CLASS} #app.page--map .map-camera-image {
-      user-select: none !important;
-      -webkit-user-select: none !important;
-      -webkit-user-drag: none !important;
-    }
-    /* Remove the redundant Results/Leaderboard back control before the DOM
-       cleanup observer runs. This selector is restricted to those two pages. */
-    #app:is(.page--scores,.page--leaderboard)
-      .results-header-actions > button.results-header-button:first-child:not(:last-child) {
-      display: none !important;
-    }
-    @media(pointer:coarse),(hover:none) {
-      html:has(#jade-game-pointer:not([hidden]))
-        #app.page--map .map-viewport,
-      html:has(#jade-game-pointer:not([hidden]))
-        #app.page--map .map-viewport * {
-        cursor: auto !important;
-      }
-    }
-  `;
-  (document.head||document.documentElement).append(style);
+  // Static CSS rules live in /zshxj-csp-styles.css to comply with CSP style-src 'self'.
 }
 
 let dragging=false;

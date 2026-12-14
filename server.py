@@ -336,8 +336,12 @@ def make_handler(db_path):
                     return self.reply_json(201,circuits.start_attempt(
                         db_path,user["id"],level_id,body.get("levelVersion")))
                 graded=circuits.submit(db_path,user["id"],level_id,body)
-                if graded.get("completed"):
-                    db.award_level_reward(db_path,user["id"],level_id.split("_")[0],level_id)
+                # Top-level completed describes the best record, not this attempt.
+                graded["coinReward"] = None
+                if graded["submission"]["completed"]:
+                    awarded = db.award_level_reward(
+                        db_path, user["id"], level_id.split("_")[0], level_id)
+                    graded["coinReward"] = {"amount": 30, "awarded": bool(awarded)}
                 return self.reply_json(201 if graded["created"] else 200,graded)
 
             if method == "GET" and path == "/api/shop":

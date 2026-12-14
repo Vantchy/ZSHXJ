@@ -212,10 +212,11 @@ body:has(#app.ce-desktop-v2.circuit-level-page) { overflow: hidden; }
   flex:0 0 auto;
   color:#91734e;
   margin:0 1px!important;
-  font-size:11px;
-  line-height:1.25;
+  font-size:10.5px;
+  line-height:1.15;
   writing-mode:vertical-rl;
-  max-height:92px;
+  max-height:114px;
+  white-space:nowrap;
   font-weight:normal;
 }
 #app.ce-desktop-v2 .ce-v2-palette-track .ce-palette-list {

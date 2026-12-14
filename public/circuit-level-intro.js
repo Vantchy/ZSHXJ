@@ -45,6 +45,7 @@
     const placeholder = create('p', `${CLASS}__placeholder`,
       description || '【关卡介绍内容占位】\n此处将填写关卡背景、学习目标与操作说明。');
     placeholder.id = 'zshxj-level-intro-placeholder';
+    globalThis.window?.ZSHXJGlossary?.renderGlossaryText(placeholder, placeholder.textContent);
 
     const action = create('button', `${CLASS}__action`, '返回电路');
     action.type = 'button';
@@ -57,6 +58,7 @@
 
     let lifecycleObserver;
     dialog.addEventListener('close', () => {
+      globalThis.window?.ZSHXJGlossary?.closeGlossaryPopover();
       lifecycleObserver?.disconnect();
       dialog.remove();
       if (priorFocus?.isConnected && typeof priorFocus.focus === 'function') priorFocus.focus();

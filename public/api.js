@@ -1,6 +1,6 @@
 /* 唯一前后端网络层；章节插件不可直接请求后端。 */
 const KEY = "huaxia_v2_token";
-let token = localStorage.getItem(KEY) || localStorage.getItem("huaxia_architecture_token") || "";
+let token = globalThis.localStorage?.getItem(KEY) || globalThis.localStorage?.getItem("huaxia_architecture_token") || "";
 // Increment on every login/logout, including switching back to the same account.
 let tokenGeneration = 0;
 export function getAuthSnapshot() {
@@ -15,14 +15,14 @@ export function hasToken() { return Boolean(token); }
 export function setToken(value) {
   tokenGeneration++;
   token = value;
-  localStorage.setItem(KEY, value);
-  localStorage.removeItem("huaxia_architecture_token");
+  globalThis.localStorage?.setItem(KEY, value);
+  globalThis.localStorage?.removeItem("huaxia_architecture_token");
 }
 export function clearToken() {
   tokenGeneration++;
   token = "";
-  localStorage.removeItem(KEY);
-  localStorage.removeItem("huaxia_architecture_token");
+  globalThis.localStorage?.removeItem(KEY);
+  globalThis.localStorage?.removeItem("huaxia_architecture_token");
 }
 
 export class ApiError extends Error {
