@@ -114,17 +114,6 @@
   }, true);
   document.addEventListener('pointercancel', () => { pointer = null; }, true);
   window.addEventListener('blur', () => { pointer = null; session = null; });
-
-  const style = document.createElement('style');
-  style.id = 'zshxj-palette-drag-fix-v91';
-  style.textContent = `
-    ${ROOT} .ce-palette-item .ce-palette-symbol,
-    ${ROOT} .ce-palette-item .ce-palette-symbol * {
-      pointer-events: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    ${ROOT} .ce-palette-item { -webkit-user-select: none; user-select: none; }
-  `;
-  document.head.append(style);
+  // Palette pointer-events / user-select rules live in /zshxj-csp-styles.css
+  // to stay compliant with CSP style-src 'self'.
 })();

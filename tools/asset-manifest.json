@@ -64,12 +64,6 @@
       "size": 226980
     },
     {
-      "from": "C-033 玉锋光标工房 / mineral-atlas.png",
-      "to": "/assets/ui/cursor-mineral-atlas.webp",
-      "sha256": "80f1c9dad836578404f95e22f41be11292faf9c24d5c805d0f0a00912e32ff3d",
-      "size": 92230
-    },
-    {
       "from": "本次选择性移植包 / 铸算华夏纪 V2.14",
       "to": "/assets/leaderboard/dragon-background.webp",
       "sha256": "8eb2495767f32af870666b53fc04df0a73ecc0ed5faca060323aa95736cee893",

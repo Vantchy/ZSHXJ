@@ -278,7 +278,7 @@
 }
 #app.page--room .room-taskbar-rows {
   display:flex;flex-direction:column;gap:4px;min-width:0;
-  max-height:min(32vh,320px);overflow-y:auto;scrollbar-width:thin;
+  max-height:min(54vh,460px);overflow-y:auto;scrollbar-width:thin;
   scrollbar-color:rgba(187,148,90,.5) transparent;
 }
 #app.page--room .room-taskbar-row {
@@ -406,7 +406,7 @@
   transform:scale(.7);transform-origin:top left;
 }
 #app.page--room .npc-dialogue-body {
-  position:absolute;top:14.6%;right:5.7%;bottom:13.2%;left:29.6%;
+  position:absolute;top:14.6%;right:5.7%;bottom:13.2%;left:max(31.2%,calc(19.6% + 66px));
   display:flex;flex-direction:column;justify-content:space-between;gap:8px;
   min-width:0;min-height:0;margin:0;padding:0;
 }
@@ -649,7 +649,7 @@
   #app.page--room .npc-dialogue-speaker {
     left:19%;top:-4%;height:76%;padding:9px 3px;font-size:clamp(15px,3.9vw,21px);font-weight:700;
   }
-  #app.page--room .npc-dialogue-body {left:30%;right:4%;top:12%;bottom:11%;gap:4px;}
+  #app.page--room .npc-dialogue-body {left:max(31.5%,calc(19% + 54px));right:4%;top:12%;bottom:11%;gap:4px;}
   #app.page--room .room-dialogue .npc-dialogue-line,#app.page--room .room-dialogue p.npc-dialogue-line:first-child {
     font-size:var(--room-dialogue-type-size);line-height:1.5;max-height:45%;
   }
@@ -1641,7 +1641,7 @@
   transform: translateX(-50%);
 }
 #app.page--room .room-dialogue--story .npc-dialogue-body {
-  top: 15%; bottom: 15%; left: 29.6%; right: 6%; gap: 8px;
+  top: 15%; bottom: 15%; left: max(31.2%, calc(19.6% + 68px)); right: 6%; gap: 8px;
 }
 #app.page--room .room-dialogue.room-dialogue--story p.npc-dialogue-line:first-child {
   flex: 1 1 auto; max-height: none; min-height: 0;
@@ -1678,7 +1678,7 @@
     --npc-panel-height: clamp(275px, 41vh, 340px);
   }
   #app.page--room .room-dialogue--story .npc-dialogue-body {
-    top: 12%; bottom: 13%; left: 27%; right: 5%;
+    top: 12%; bottom: 13%; left: max(31%, calc(19% + 50px)); right: 5%;
   }
   #app.page--room .room-dialogue.room-dialogue--story p.npc-dialogue-line:first-child {font-size: 15px; line-height: 1.7;}
   #app.page--room .room-dialogue.room-dialogue--story .npc-dialogue-options > .npc-dialogue-option {font-size: 15px; min-height: 40px;}
@@ -2005,3 +2005,130 @@
   box-shadow:0 0 0 1px rgba(255,236,190,.85),0 0 22px rgba(255,206,120,.55)!important;
 }
 #app.page--room .room-actor--npc.room-actor--glow .room-actor-nametag{filter:brightness(1.12);}
+
+[data-sidebar-guide] {
+  color: #e7d3b2;
+  font-size: .8rem;
+  line-height: 1.4;
+}
+.sidebar-guide summary {
+  cursor: pointer;
+}
+.sidebar-guide ol {
+  margin: .3rem 0;
+  padding-inline-start: 1.4rem;
+  max-height: min(14vh, 7.2rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(212 175 112 / 48%) transparent;
+}
+.sidebar-guide ol::-webkit-scrollbar,
+.sidebar-guide-side-list::-webkit-scrollbar {
+  width: 5px;
+}
+.sidebar-guide ol::-webkit-scrollbar-track,
+.sidebar-guide-side-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-guide ol::-webkit-scrollbar-thumb,
+.sidebar-guide-side-list::-webkit-scrollbar-thumb {
+  background: rgb(212 175 112 / 48%);
+  border-radius: 999px;
+}
+.sidebar-guide .is-current {
+  color: #ffdf9e;
+  font-weight: 700;
+}
+.sidebar-guide .is-done {
+  color: #cbd3aa;
+}
+.sidebar-guide p {
+  margin: .2rem 0;
+}
+[data-sidebar-guide] button {
+  margin: .2rem 0;
+  padding: .15rem .5rem;
+  color: #fff0d0;
+  background: #493221;
+  border: 1px solid #a47c4b;
+  border-radius: .25rem;
+  cursor: pointer;
+}
+
+.sidebar-guide-meta {
+  margin: .25rem 0;
+  min-width: 0;
+  font-size: .75rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.sidebar-guide-meta p { margin: 0; }
+.sidebar-guide-meta p:first-child {
+  color: #ffdf9e;
+  font-weight: 600;
+}
+
+#app.page--room .room-bag-panel > .room-game-bag {
+  box-sizing: border-box;
+  width: min(100%, 790px);
+  max-height: calc(100dvh - 2rem);
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.room-game-bag h2 {
+  margin: 0;
+  color: #603727;
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 3vw, 1.7rem);
+}
+.room-game-bag .game-bag-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 96px), 116px));
+  justify-content: center;
+}
+@media (max-width: 500px) {
+  .room-game-bag .game-bag-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 82px), 1fr));
+  }
+}
+
+.sidebar-guide-sides {
+  min-width: 0;
+  margin-block: .2rem;
+  border-top: 1px solid #a47c4b80;
+}
+.sidebar-guide-sides summary {
+  cursor: pointer;
+  padding-block: .15rem;
+}
+.sidebar-guide-side-list {
+  display: grid;
+  gap: .3rem;
+  max-height: min(16vh, 8rem);
+  margin: 0;
+  padding: 0 .2rem .2rem 0;
+  overflow: auto;
+  list-style: none;
+}
+.sidebar-guide-side-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: .25rem;
+  overflow-wrap: anywhere;
+}
+.sidebar-guide-side-list strong {
+  display: block;
+  color: #ffdf9e;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgb(24 14 7 / 78%);
+}
+.sidebar-guide-side-list small {
+  display: block;
+  color: #e6d3b3;
+  text-shadow: 0 1px 2px rgb(30 18 9 / 70%);
+}
+.sidebar-guide-side-list button {
+  max-width: 100%;
+  white-space: normal;
+}

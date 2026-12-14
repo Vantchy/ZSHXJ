@@ -1,6 +1,9 @@
 import {npcArtForLocation, dialogueArtForSpeaker, protagonistId} from './npc-art.js';
 import {createDuoStage} from './dialogue-duo.js?v=duo-20261211-2';
 import {createDialogueStage} from './dialogue-stage.js?v=20261210-1';
+import {renderGlossaryText, closeGlossaryPopover} from './glossary-annotator.js';
+import {showCoinDeltaFloat, syncVisibleWallets} from './wallet-feedback.js';
+import {createDialogueHint, mainlineFinished, showCompletionCard} from './room-completion-card.js';
 import {splitDialogueText,countReachableDialogueLines} from './dialogue-lines.js?v=dialogue-20261129';
 /* ZSHXJ QUEST NAVIGATION V2 */
 /* 房间交互、任务与对话状态由页面协调；镜头及调查物分别由独立模块负责。 */
@@ -18,6 +21,8 @@ import {normalizeFlowProgress, syncFlowOfficialPass} from './quest-flow.js';
 import {sceneConfig, sceneProgress, activeSceneStep,
         sceneHint, sceneCheckpoint, sceneDialogueContext, sceneEndActions,
         sceneLevelStep, sceneReviewTarget} from './quest-scene.js';
+import {currentMain, isOptional} from './zshxj-mainline-hud.js?v=1';
+import {sidebarGuideModel, renderSidebarGuide, sidebarSideGuides} from './sidebar-guide.js';
 import {resolveQuestDestination} from './quest-navigation.js';
 import {visibleTaskEntries, selectVisibleTaskKey} from './story-task-presentation.js';
 import {questBookPlainTitle,questBookDisplayTitle,questBookDescription,questBookCurrentKey,renderQuestBookGroups} from './quest-book-display.js?v=chapter-ui-7';
@@ -96,8 +101,8 @@ export function createRoom({
   // An unbound supporting actor may speak in the same authored event, but may
   // never register a second task owner on the server.
   const armyDialogue = /^yangcheng-(valley|camp|watch)-/.test(location.id) ||
-    location.id === 'yangcheng-watch-night' || location.id.startsWith('yin-') ||
-    location.id.startsWith('mao-');
+    location.id === 'yangcheng-watch-night' || location.id?.startsWith('yin-') ||
+    location.id?.startsWith('mao-');
   const sceneQuests = sceneQuestsAtLocation(chapter, location.id);
   // For solo recollections, use virtual owners for the *existing* quest flow,
   // but never place an NPC on the canvas. The player is the speaking character.
@@ -135,7 +140,7 @@ export function createRoom({
     if (destination === 'world') return perform(onWorldMap);
     if (destination === 'chapter') return perform(onExit);
     return undefined;
-  }, {chapterLabel: /^(孟津|陶寺|嫣沩|景亳|西麓山居)[·（\s]/.exec(location.name||'')?.[1] || (chapter.id==='ch1'?'孟津':'小地图')});
+  }, {chapterLabel: /^(孟津|陶寺|嫣沩|妫汭|阳城|钟村|斟鄩|景亳|西麓山居)[·（\s]/.exec(location.name||'')?.[1] || (chapter.id==='ch1'?'孟津':'小地图')});
   // 顶栏文字入口：成就、排行、行囊、商店，位于铜钱左侧；处理与原底部快捷入口相同。
   const topbarEntries = node('nav', undefined, topbar);
   topbarEntries.className = 'topbar-entries';
@@ -172,6 +177,7 @@ export function createRoom({
   walletCoin.setAttribute('aria-hidden', 'true');
   node('span', '铜钱', walletNode).className = 'room-wallet-sr';
   const walletValue = node('span', String(wallet), walletNode);
+  walletValue.setAttribute('data-wallet-balance', 'plain');
   control('小地图', topbar, () => perform(onExit)).className = 'room-top-action room-mini-map';
   control('设置', topbar, () => perform(async () => {
     clearTimeout(saveTimer);
@@ -205,14 +211,15 @@ export function createRoom({
   canvas.setAttribute('aria-label', '点击地面寻路，WASD 或方向键移动，E 与人物交谈');
   const roomPlayerName = location.soloPlayerName ||
     (location.id === 'taosi-old-academy-return' ? '丑' : '亥');
-  const scene = createRoomWorld({
+  const scene = !stage.style ? {
+    update(){}, setActiveNpc(){}, dispose(){}, metrics:() => ({viewportWidth:WIDTH}),
+    screenX:x => x, toWorld:x => x,
+  } : createRoomWorld({
     stage, background: location.background, npcName: location.npc || chapter.npc,
-    playerName: roomPlayerName,
+    playerName: canvas.getContext ? roomPlayerName : null,
     npcPlacements:actors.map(actor=>({...actor,fullArt:npcArtForLocation(location.id, actor, characters)?.full})), getPlayerX: () => state.position.x,
     onNpcClick: actorId => {
       if (dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
-      // Near clicks stop and talk at once; far clicks walk to interaction
-      // range, stop there, and then talk (approachActor handles both).
       return approachActor(actors.find(item => item.id === actorId));
     },
   });
@@ -252,13 +259,11 @@ export function createRoom({
     node('button','翻阅案上算稿',stage.querySelector('.room-world')) : null;
   if (soloDeskButton) {
     soloDeskButton.type='button';soloDeskButton.className='taosi-desk-hotspot';
-    soloDeskButton.setAttribute('aria-label','走近书案并翻阅算稿，听子自述');
+    soloDeskButton.setAttribute('aria-label','翻阅案上算稿，听子自述');
     soloDeskButton.addEventListener('click',event=>{
       event.stopPropagation();
       if (dialogOpen || sceneBusy || actionBusy || questMutationPending) return;
-      if (near()) perform(startSceneConversation);
-      else {tapTarget=soloDeskX;tapInteract={type:'npc',actorId:activeActor.id};
-        notify('正走向书案，准备整理算稿。');}
+      return approachActor(activeActor);
     });
   }
   const itemInspector = createItemInspector(stage);
@@ -299,6 +304,7 @@ export function createRoom({
   taskHint.className = 'room-taskbar-hint';
   const taskRows = node('div', undefined, taskContent);
   taskRows.className = 'room-taskbar-rows';
+  taskRows.setAttribute('data-sidebar-guide', '');
   // A full-viewport modal belongs to the room root, not the clipped world stage.
   // This puts one flat dark backdrop behind the central parchment book, never on it.
   const taskPanel = node('section', undefined, host);
@@ -327,84 +333,45 @@ inventoryBar.setAttribute('aria-label', '行囊');
 inventoryBar.setAttribute('aria-modal', 'true');
 
 const bagShell = node('div', undefined, inventoryBar);
-bagShell.className = 'room-bag-shell';
-
-const bagClose = control('', bagShell, () => {
+bagShell.className = 'game-bag room-game-bag';
+const bagHeader = node('header', undefined, bagShell);
+bagHeader.className = 'game-bag-header';
+const bagHeaderLeft = node('div', undefined, bagHeader);
+bagHeaderLeft.className = 'game-bag-header-left';
+const bagClose = control('关闭行囊', bagHeaderLeft, () => {
   closeBagPanel();
   itemInspector.close();
 });
-bagClose.className = 'room-bag-close';
+bagClose.className = 'game-bag-close';
 const bagCloseIcon = node('img', undefined, bagClose);
 bagCloseIcon.src = '/assets/quests/close-icon.webp';
-bagCloseIcon.alt = '关闭行囊';
-bagCloseIcon.className = 'room-bag-close-icon';
-
-const bagContent = node('div', undefined, bagShell);
-bagContent.className = 'room-bag-content';
-
-// Tabs live beside (not inside) the inset panel so their lower edges can
-// touch its upper border without clipping or covering the first item row.
-const bagTabs = node('div', undefined, bagShell);
-bagTabs.className = 'room-bag-tabs';
-bagTabs.setAttribute('role', 'tablist');
-bagTabs.setAttribute('aria-label', '物品分类');
-let selectedBagTab = 0;
-const bagTabButtons = [];
-const bagCategories = ['分类栏', '分类栏', '分类栏', '分类栏'];
-bagCategories.forEach((label, tabIndex) => {
-  const tab = control(label, bagTabs, () => {
-    selectedBagTab = tabIndex;
-    renderBagTabs();
-  });
-  tab.className = 'room-bag-tab';
-  tab.setAttribute('role', 'tab');
-  bagTabButtons.push(tab);
+bagCloseIcon.alt = '';
+node('h2', '行囊', bagHeaderLeft).className = 'game-bag-title';
+const bagHeaderRight = node('div', undefined, bagHeader);
+bagHeaderRight.className = 'game-bag-header-right';
+const bagWallet = node('strong', undefined, bagHeaderRight);
+bagWallet.className = 'game-bag-wallet';
+const bagWalletCoin = node('img', undefined, bagWallet);
+bagWalletCoin.src = ROOM_ART + 'bronze-coin.webp';
+bagWalletCoin.alt = '';
+const bagWalletValue = node('span', `铜钱 ${wallet}`, bagWallet);
+bagWalletValue.setAttribute('data-wallet-balance', 'prefixed');
+const bagShopLink = control('前往商店', bagHeaderRight, async () => {
+  closeBagPanel();
+  itemInspector.close();
+  clearTimeout(saveTimer);
+  closeDialogue();
+  await onSave('room_open_shop');
+  await onShop();
 });
-
-const bagGrid = node('div', undefined, bagContent);
-bagGrid.className = 'room-bag-grid';
-
-const inventorySlots = [];
-let selectedBagSlot = -1;
-const bagDescription = node('p', undefined, bagContent);
-bagDescription.className = 'room-bag-description';
-bagDescription.hidden = true;
-bagDescription.setAttribute('aria-live', 'polite');
-function addBagSlot(index) {
-  const slot = control('', bagGrid, () => {
-    const item = inventory[index];
-    if (!item) return;
-    selectedBagSlot = index;
-    bagDescription.textContent = `${item.name} · ${item.note || '暂无说明'}`;
-    bagDescription.hidden = false;
-    renderBagSlots();
-  });
-  inventorySlots.push(slot);
-}
-function renderBagSlots() {
-  // Reserve twelve slots as a visual baseline, but never hide new inventory.
-  while (inventorySlots.length < Math.max(12, inventory.length)) {
-    addBagSlot(inventorySlots.length);
-  }
-  inventorySlots.forEach((slot, index) => {
-    const item = inventory[index];
-    slot.textContent = item?.name || '空位';
-    slot.className = 'room-bag-slot' + (item ? ' has-item' : ' is-empty') +
-      (item && selectedBagSlot === index ? ' is-selected' : '');
-    slot.title = item?.note || (item?.name || '空位');
-    slot.disabled = !item;
-    slot.setAttribute('aria-pressed', String(Boolean(item && selectedBagSlot === index)));
+bagShopLink.className = 'game-bag-shop-link';
+const bagContents = node('div', undefined, bagShell);
+function renderRoomBag() {
+  perform(async () => {
+    const {renderBagContents} = await import('./bag.js');
+    if (running && !inventoryBar.hidden) renderBagContents(bagContents, {[chapter.id]: inventory}, [chapter]);
   });
 }
-function renderBagTabs() {
-  bagTabButtons.forEach((button, idx) => {
-    const selected = idx === selectedBagTab;
-    button.className = 'room-bag-tab' + (selected ? ' is-selected' : ' is-unselected');
-    button.setAttribute('aria-selected', String(selected));
-  });
-}
-renderBagSlots();
-renderBagTabs();
 
 function closeBagPanel() {
   if (inventoryBar.hidden) return;
@@ -421,10 +388,7 @@ function openBagPanel() {
   inventoryBar.hidden = false;
   stage.inert = true;
   topbar.inert = false; // The fixed header stays clickable above either overlay.
-  bagDescription.hidden = true;
-  selectedBagSlot = -1;
-  renderBagSlots();
-  renderBagTabs();
+  renderRoomBag();
   bagClose.focus?.();
 }
 
@@ -453,7 +417,7 @@ function openBagPanel() {
   let haiFacing = 'front', facingVersion = 0;
   const lastTapByKey = new Map();
   function resetMotion() { runningFast = sprinting = false; jumpElapsed = JUMP_DURATION; lastTapByKey.clear(); }
-  function movementAllowed() { return !dialogOpen && taskPanel.hidden && inventoryBar.hidden && !sceneBusy && !actionBusy && !questMutationPending && !questNavigationBusy && !itemInspector.isOpen(); }
+  function movementAllowed() { return !closeCompletion && !dialogOpen && taskPanel.hidden && inventoryBar.hidden && !sceneBusy && !actionBusy && !questMutationPending && !questNavigationBusy && !itemInspector.isOpen(); }
   let frameHandle = 0;
   let typingTimer = null;
   let dialogueGeneration = 0;
@@ -472,7 +436,6 @@ function openBagPanel() {
   // BEFORE their own save queue snapshots are captured.
   let questMutationPending = null;
   let questNavigationBusy = false;
-  let pendingDialogueTarget = null;
   let storyPlayer = null;
   let embedNode = null;
   let embedImg = null;
@@ -551,7 +514,7 @@ function openBagPanel() {
   }
   function returnToRoom() {
     clearTimeout(saveTimer);
-    pendingDialogueTarget=null;tapTarget=null;tapInteract=null;keys.clear();resetMotion();
+    tapTarget=null;tapInteract=null;keys.clear();resetMotion();
     closeDialogue();closeTaskPanel();renderTaskPanel();refreshTaskbar();scene.update(state.position.x,false);
   }
   function legacyNext() {
@@ -559,6 +522,7 @@ function openBagPanel() {
     if(legacyIndex>=legacyLines.length-1){finishLegacyText();return;}
     legacyIndex++;cancelDialogueTimers();dialogueGeneration++;
     lineCharacters=Array.from(legacyLines[legacyIndex]);lineIndex=0;lineComplete=false;
+    closeGlossaryPopover();
     lineNode.textContent='';renderDialogueOptions();startTyping();
   }
 
@@ -613,19 +577,22 @@ function openBagPanel() {
     refreshTaskbar();
     const profile = reply?.profile;
     if (profile) {
-      walletValue.textContent = String(profile.balance || 0);
-      if ((profile.balance || 0) > previousBalance) {
+      const nextBalance = Number(profile.balance) || 0;
+      const delta = nextBalance - previousBalance;
+      walletValue.textContent = String(nextBalance);
+      bagWalletValue.textContent = `铜钱 ${nextBalance}`;
+      syncVisibleWallets(nextBalance);
+      if (delta !== 0) {
         walletNode.className = "room-wallet wallet-bump";
         clearTimeout(walletTimer);
         walletTimer = setTimeout(() => { walletNode.className = "room-wallet"; }, 420);
-        notify(`获得铜钱 +${(profile.balance || 0) - previousBalance}`);
+        showCoinDeltaFloat(delta);
+        if (delta > 0) notify(`获得铜钱 +${delta}`);
       }
       onProfileChange(profile);
       const items = profile.inventory?.[chapter.id] || [];
       inventory = items;
-      selectedBagSlot = -1;
-      bagDescription.hidden = true;
-      renderBagSlots();
+      if (!inventoryBar.hidden) renderRoomBag();
       renderTaskPanel();
       refreshBagBadge();
     }
@@ -717,15 +684,15 @@ function openBagPanel() {
   function closeTaskPanel() {
     if (taskPanel.hidden) return;
     taskPanel.hidden = true;
-    delete taskPanel.dataset.requestedOpen;
+    taskPanel.removeAttribute?.('data-requested-open');
     stage.inert = false;
     topbar.inert = false;
     taskToggle.setAttribute('aria-expanded', 'false');
     keys.clear();
     taskToggle.focus();
+    syncHint();
   }
   function openTaskPanel({requested = false} = {}) {
-    pendingDialogueTarget = null;
     closeDialogue();
     itemInspector.close();
     closeBagPanel();
@@ -735,8 +702,9 @@ function openBagPanel() {
     renderTaskPanel();
     // The interaction guard dismisses book opens the player did not ask
     // for; a post-completion open is deliberate, so mark it before showing.
-    if (requested) taskPanel.dataset.requestedOpen = '1';
+    if (requested) taskPanel.setAttribute('data-requested-open', '1');
     taskPanel.hidden = false;
+    syncHint();
     stage.inert = true;
     topbar.inert = false; // Task book never disables the independent header.
     taskToggle.setAttribute('aria-expanded', 'true');
@@ -805,10 +773,10 @@ function openBagPanel() {
   // Dissolve filter for the newly unlocked quest entry: fractal noise plus
   // a left-to-right gradient, thresholded so the entry materializes with
   // an irregular edge (burning-paper shape in reverse, without the fire).
-  const dissolveSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const dissolveSvg = document.createElementNS?.('http://www.w3.org/2000/svg', 'svg') || document.createElement('span');
   dissolveSvg.setAttribute('width', '0');
   dissolveSvg.setAttribute('height', '0');
-  dissolveSvg.style.position = 'absolute';
+  if (dissolveSvg.style) dissolveSvg.style.position = 'absolute';
   dissolveSvg.setAttribute('aria-hidden', 'true');
   const gradientSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">' +
     '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="0">' +
@@ -827,8 +795,8 @@ function openBagPanel() {
     '<feComposite operator="in" in="SourceGraphic" in2="mask"/>' +
     '</filter></defs>';
   stage.append(dissolveSvg);
-  const dissolveThreshold = dissolveSvg.querySelector('feFuncA');
-  const dissolveTurb = dissolveSvg.querySelector('feTurbulence');
+  const dissolveThreshold = dissolveSvg.querySelector?.('feFuncA');
+  const dissolveTurb = dissolveSvg.querySelector?.('feTurbulence');
 
   function runQuestCelebration() {
     const celebration = questCelebration;
@@ -897,6 +865,7 @@ function openBagPanel() {
   }
 
   function renderTaskPanel() {
+    if (!taskPanel.querySelector) return;
     // Narrative quests remain stored in tasks.side for historical compatibility,
     // but are displayed as the chapter's genuine story mainline. Old placeholder
     // tasks exist in saved data but never clutter this task book.
@@ -958,12 +927,20 @@ function openBagPanel() {
     sections.className = 'room-quest-sections' + (chapterExpanded ? '' : ' is-collapsed');
     sections.setAttribute('aria-hidden', String(!chapterExpanded));
     sections.inert = !chapterExpanded;
-    renderQuestBookGroups({container:sections,tasks,selectedKey:selectedQuestKey,
-      currentKey,expandedBranches:expandedQuestBranches,onSelect:entry=>{
-        selectedQuestKey=entry.key;selectedSpotReviewQuestId=null;
-        renderTaskPanel();
-        taskPanel.querySelector('.room-quest-task.is-selected')?.focus({preventScroll:true});
-      }});
+    const selectEntry = entry => {
+      selectedQuestKey = entry.key;
+      selectedSpotReviewQuestId = null;
+      renderTaskPanel();
+      taskPanel.querySelector('.room-quest-task.is-selected')?.focus({preventScroll:true});
+    };
+    if (sections.dataset) {
+      renderQuestBookGroups({container:sections,tasks,selectedKey:selectedQuestKey,
+        currentKey,expandedBranches:expandedQuestBranches,onSelect:selectEntry});
+    } else {
+      for (const entry of tasks) {
+        control(entry.quest.title, sections, () => selectEntry(entry)).className = 'room-quest-task';
+      }
+    }
     sections.scrollTop=oldScroll;
     // The newly unlocked quest stays hidden until its dissolve-in runs,
     // so it does not flash fully formed when the book first opens.
@@ -1136,10 +1113,7 @@ function openBagPanel() {
           if (destination.target.type === 'level') await beginSceneExercise();
           else {
             closeTaskPanel();
-            if (near(owner || activeActor)) await startSceneConversation();
-            else { tapTarget = (owner || activeActor).x;
-              tapInteract = {type:'npc',actorId:(owner || activeActor).id};
-              notify('正前往任务人物处。'); }
+            await walkToActor(owner || activeActor, startSceneConversation);
           }
           return;
         }
@@ -1154,19 +1128,9 @@ function openBagPanel() {
           closeTaskPanel();
           const owner = actorForQuest(actors, current.quest.id) || activeActor;
           setActiveActor(owner.id, {focusTask:false});
-          if (near(owner)) {
-            openDialogue(false, {entryId:destination.target.id, kind:'quest-target',
-              questId:current.quest.id, stepId:destination.stepId});
-          } else {
-            pendingDialogueTarget = {
-              entryId:destination.target.id, kind:'quest-target',
-              questId:current.quest.id, stepId:destination.stepId,
-              actorId:owner.id,
-            };
-            tapTarget = owner.x;
-            tapInteract = {type:'npc', actorId:owner.id};
-            notify('正前往任务人物处。');
-          }
+          const context = {entryId:destination.target.id, kind:'quest-target',
+            questId:current.quest.id, stepId:destination.stepId};
+          await walkToActor(owner, () => interact(owner.id, context));
           return;
         }
         clearTimeout(saveTimer);
@@ -1183,23 +1147,125 @@ function openBagPanel() {
     go.disabled = (!replayThisScene && Boolean(destination.reason) && !travelable) ||
       Boolean(questMutationPending) || questNavigationBusy;
   }
-  function refreshTaskbar() {
+  function sidebarBusy() {
+    return !running || dialogOpen || sceneBusy || actionBusy ||
+      questMutationPending || questNavigationBusy;
+  }
+
+  function sidebarEntry(entries) {
+    return currentMain({chapter, state, entries}, location.id) ||
+      entries.find(item => !isOptional(item) && item.progress?.status === 'accepted') || null;
+  }
+
+  function navigateSidebar(questId) {
+    if (sidebarBusy()) return;
+    const entries = visibleTaskEntries(chapter, state);
+    const entry = questId ? entries.find(item => item.quest.id === questId) : sidebarEntry(entries);
+    const route = sidebarGuideModel(chapter, state, entry)?.route;
+    if (!route?.target) return;
+    questNavigationBusy = true;
+    return perform(async () => {
+      closeTaskPanel();
+      stopForInteraction();
+      const {target, locationId, stepId} = route;
+      if (target.type === 'level') {
+        clearTimeout(saveTimer);
+        await onGoToLevel(target.id, {questId:route.questId, stepId, locationId, instant:true});
+        return;
+      }
+      if (locationId !== location.id) {
+        clearTimeout(saveTimer);
+        await travelDirect?.(locationId, {questId:route.questId, mode:'dialogue', sidebar:true});
+        return;
+      }
+      const owner = actorForQuest(actors, route.questId) ||
+        (soloNarration && sceneQuest?.id === route.questId ? activeActor : null);
+      if (!owner || !setActiveActor(owner.id, {focusTask:false})) return;
+      const isScene = sceneHere && sceneQuest.id === route.questId;
+      const context = {entryId:target.id, kind:'quest-target', questId:route.questId, stepId};
+      await walkToActor(owner, isScene ? startSceneConversation : () => openDialogue(false, context));
+    }).finally(() => { questNavigationBusy = false; });
+  }
+
+  let closeCompletion = null;
+  const dialogueHint = createDialogueHint(stage, navigateSidebar);
+  let hintTarget = null;
+  function syncHint() {
+    dialogueHint.update(hintTarget, !running || sidebarBusy() || !taskPanel.hidden ||
+      !inventoryBar.hidden || Boolean(closeCompletion) || itemInspector.isOpen());
+  }
+  function presentCompletion(quest) {
+    if (!running) return;
+    closeDialogue();
+    closeTaskPanel();
+    stopForInteraction();
+    closeCompletion?.();
+    if (sceneConfig(chapter, quest)) setupQuestCelebration(quest);
+    const entries = visibleTaskEntries(chapter, state);
+    refreshTaskbar(entries);
+    renderTaskPanel();
+    const current = sidebarEntry(entries);
+    const next = [current, ...entries.filter(e => !isOptional(e)), ...entries.filter(isOptional)]
+      .find(e => e && e.quest.id !== quest.id && sidebarGuideModel(chapter, state, e)?.route?.target);
+    closeCompletion = showCompletionCard(host, {
+      title:questBookPlainTitle(quest),
+      chapterDone:mainlineFinished(chapter, state, quest),
+      onNext:next ? () => navigateSidebar(next.quest.id) : null,
+      onWorld:() => perform(onWorldMap),
+      onClose:() => { closeCompletion = null; syncHint(); },
+    });
+    syncHint();
+  }
+
+  let renderedSidebarEntry;
+  let renderedSidebarSides;
+  function refreshTaskbar(entries = visibleTaskEntries(chapter, state),
+                          sides = sidebarSideGuides(chapter, state, entries)) {
     // The taskbar is a persistent progress readout: what it shows depends
     // only on the player's overall progress, never on the current room.
-    const entries = visibleTaskEntries(chapter,state);
-    const current = entries.find(item => item.progress && item.progress.status !== 'submitted')
-      || entries.find(item => questPrerequisitesSatisfied(chapter,state,item.quest))
-      || entries[0] || null;
+    const current = sidebarEntry(entries);
+    renderedSidebarEntry = current;
+    renderedSidebarSides = JSON.stringify(sides);
     headingLabel.textContent = current ? '当前任务' : '任务';
     taskbar.hidden = !current || dialogOpen || Boolean(recallPanel);
     taskText.textContent = current ? questBookPlainTitle(current.quest) : '';
     taskHint.textContent = current ? sceneHint(chapter,current.quest,current.progress) : '';
-    taskRows.replaceChildren();
-    // The task book contains the complete history. The HUD only shows the
-    // current step rather than every unrelated accepted quest from the chapter.
+    const model = sidebarGuideModel(chapter, state, current);
+    hintTarget = null;
+    for (const entry of [current, ...entries]) {
+      if (entry?.progress?.status !== 'accepted') continue;
+      const route = (entry === current ? model : sidebarGuideModel(chapter, state, entry))?.route;
+      if (route?.target?.type !== 'dialogue' || route.locationId !== location.id) continue;
+      const owner = actorForQuest(actors, entry.quest.id);
+      if (owner && !soloNarration) {
+        hintTarget = {name:owner.name, questId:entry.quest.id};
+        break;
+      }
+    }
+    syncHint();
+    if (taskRows.querySelector) renderSidebarGuide(taskRows, model, {
+      busy:sidebarBusy,
+      navigate:navigateSidebar,
+      sides,
+      map:() => {
+        questNavigationBusy = true;
+        clearTimeout(saveTimer);
+        return perform(() => worldDirect?.({instant:true}))
+          .finally(() => { questNavigationBusy = false; });
+      },
+    });
   }
+  taskbar.sidebarRefresh = context => {
+    if (context.chapter !== chapter || context.state !== state) return;
+    const sides = sidebarSideGuides(chapter, state, context.entries);
+    if (sidebarEntry(context.entries) !== renderedSidebarEntry ||
+        JSON.stringify(sides) !== renderedSidebarSides) {
+      refreshTaskbar(context.entries, sides);
+    }
+  };
   function draw(delta = .016) {
     if (!running) return;
+    syncHint();
     if (!movementAllowed()) resetMotion();
     else jumpElapsed = Math.min(JUMP_DURATION, jumpElapsed + Math.max(0, delta) * 1000);
     const progress = jumpElapsed / JUMP_DURATION;
@@ -1211,37 +1277,64 @@ function openBagPanel() {
       facing: ['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) ? haiFacing : undefined,
       height: jumpArc(flightProgress),
     });
+    const metrics = scene.metrics();
+    const taskbarRight = !taskbar.hidden && typeof taskbar.getBoundingClientRect === 'function'
+      ? Math.max(0, taskbar.getBoundingClientRect().right) : 0;
+    const deskScreenX = soloDeskButton ? scene.screenX(soloDeskX) : 0;
+    const deskOccluded = Boolean(soloDeskButton) && (
+      deskScreenX < Math.max(36, taskbarRight + 32) || deskScreenX > metrics.viewportWidth - 36
+    );
     if (soloDeskButton) {
-      soloDeskButton.hidden = !sceneHere;
-      soloDeskButton.style.left = `${soloDeskX * scene.metrics().units}px`;
+      soloDeskButton.hidden = !sceneHere || deskOccluded;
+      soloDeskButton.style.left = `${soloDeskX * metrics.units}px`;
     }
     const hint = soloNarration && near() ? '按 E 翻阅算稿，听子自述'
       : near() || nearObject() ? '按 E 交谈 / 调查'
       : 'A/D 或 ←/→ 移动，双击方向键奔跑，S/↓ 正面站立，E 交谈；点击地面行走';
     if (line.textContent !== hint) line.textContent = hint;
-    const metrics = scene.metrics();
     const actorScreenX = activeActor ? scene.screenX(activeActor.x) : 0;
-    const offscreen = actorScreenX < 16 || actorScreenX > metrics.viewportWidth - 16;
-    approachButton.hidden = !sceneHere || soloNarration || !activeActor || !offscreen ||
-      near(activeActor) || tapTarget != null || dialogOpen || !taskPanel.hidden;
-    if (!approachButton.hidden) approachButton.textContent = `走近${activeActor.name}`;
+    const leftSafe = Math.max(16, taskbarRight ? taskbarRight + 12 : 16);
+    const offscreen = actorScreenX < leftSafe || actorScreenX > metrics.viewportWidth - 24;
+    const showApproach = sceneHere && activeActor && !near(activeActor) && tapTarget == null &&
+      !dialogOpen && taskPanel.hidden && (soloNarration ? deskOccluded : offscreen);
+    approachButton.hidden = !showApproach;
+    if (!approachButton.hidden) {
+      approachButton.textContent = soloNarration ? '前往案前翻阅算稿' : `与${activeActor.name}交谈`;
+    }
+  }
+  const standSpacing = Math.min(DISTANCE * .65, 84);
+  function standPositionInFrontOf(actor) {
+    const side = Math.sign(state.position.x - actor.x) || (actor.x > WIDTH * .5 ? -1 : 1);
+    const x = actor.x + side * standSpacing;
+    // At a wall, use the other side if clamping would leave the player too close.
+    const clamped = Math.min(WIDTH - 35, Math.max(35, x));
+    return Math.abs(clamped - actor.x) >= standSpacing * .6
+      ? clamped : Math.min(WIDTH - 35, Math.max(35, actor.x - side * standSpacing));
+  }
+  function walkToActor(actor, interactOnArrival, directClick = false) {
+    stopForInteraction();
+    function arrive() {
+      haiFacing = state.position.x < actor.x ? 'right' : 'left';
+      facingVersion++;
+      draw(0);
+      return interactOnArrival();
+    }
+    if (near(actor) && (directClick || Math.abs(state.position.x - actor.x) >= standSpacing * .6)) {
+      return arrive();
+    }
+    tapTarget = standPositionInFrontOf(actor);
+    tapInteract = arrive;
   }
   function approachActor(actor) {
     if (!actor || dialogOpen || !taskPanel.hidden ||
         sceneBusy || actionBusy || questMutationPending) return;
-    if (near(actor)) {
-      // Talking stops any walk in progress immediately.
-      tapTarget = null;
-      tapInteract = null;
-      return interact(actor.id);
-    }
-    setActiveActor(actor.id);
-    // Same authored actor anchor and interaction range, with room to stand
-    // beside the actor when arriving from either direction.
-    const side = Math.sign(state.position.x - actor.x);
-    const spacing = Math.min(DISTANCE * .65, 84);
-    tapTarget = Math.min(WIDTH - 35, Math.max(35, actor.x + side * spacing));
-    tapInteract = {type:'npc', actorId:actor.id};
+    return walkToActor(actor, () => interact(actor.id), true);
+  }
+  function stopForInteraction() {
+    keys.clear();
+    resetMotion();
+    tapTarget = null;
+    tapInteract = null;
   }
   function move(delta, redraw = true) {
     if (!running || dialogOpen) return;
@@ -1432,6 +1525,7 @@ function openBagPanel() {
     }else if(!inside){event.preventDefault();event.stopImmediatePropagation();}
   }
   function closeDialogue() {
+    closeGlossaryPopover();
     if (!dialogOpen) return;
     clearDialogueGold(lineNode);
     closeRecall(false);recallButton=null;
@@ -1470,6 +1564,7 @@ function openBagPanel() {
     if (dialogue.style) dialogue.style.left = '';
     window.NPCDialogueDisplay?.clearSpeaker();
     scene.update(state.position.x, false);
+    syncHint();
   }
 
   function dialogueAction(label, handler, {duringTyping = false, disabled = false} = {}) {
@@ -1579,9 +1674,7 @@ function openBagPanel() {
     if (!step) {
       closeTaskPanel();
       closeDialogue();
-      if (near()) showSceneConversation();
-      else { tapTarget = activeActor.x; tapInteract = {type:'npc', actorId:activeActor.id};
-        notify('已核对通关记录，请向任务人物回报。'); }
+      await walkToActor(activeActor, showSceneConversation);
       return;
     }
     if (replay && !sceneConfig(chapter, sceneQuest)?.allowReplay) return;
@@ -1615,9 +1708,8 @@ function openBagPanel() {
           sceneConfig(chapter, sceneQuest)?.autoSubmit) {
         await persistQuestStatus(progress, 'submitted',
           sceneCheckpoint(chapter, sceneQuest, 'submit'));
-        // Same completion celebration as the dialogue submit path; the
-        // book open below plays it.
-        setupQuestCelebration(sceneQuest);
+        presentCompletion(sceneQuest);
+        return;
       }
       if (running) {
         if (!activeSceneStep(sceneQuest,currentSceneProgress())) {
@@ -1681,48 +1773,14 @@ function openBagPanel() {
           progress.status === 'completed' && sceneConfig(chapter, sceneQuest)?.autoSubmit) {
         await persistQuestStatus(progress, 'submitted',
           sceneCheckpoint(chapter, sceneQuest, 'submit'));
+        presentCompletion(sceneQuest);
+        return;
       }
-      // Arm the celebration before the early return below: if the player
-      // escaped the dialogue while the save was in flight, the animation
-      // stays pending and plays on the next book open.
-      if (action === 'complete-and-submit') setupQuestCelebration(sceneQuest);
       if (!running || !dialogOpen || generation !== dialogueGeneration) return;
       closeDialogue();
       renderTaskPanel();
       if (action === 'complete-and-submit') {
-        const nextQuest = sceneQuests.find(q => q.id !== sceneQuest.id &&
-          questPrerequisitesSatisfied(chapter,state,q) &&
-          sceneProgress(state,chapter,q)?.status !== 'submitted');
-        const nextActor = actorForQuest(actors,nextQuest?.id);
-        // This is the sole post-submit NPC switch; dialogueAction still holds
-        // actionBusy until this async handler completes, so explicitly permit it.
-        if (nextActor) setActiveActor(nextActor.id, {allowSubmittedTransition:true});
         refreshTaskbar();
-        // Continue the next authored quest only inside this room and only
-        // when it starts with dialogue. Never auto-enter a level or replay a
-        // completed conversation. The old dialogue save has already succeeded.
-        if (nextActor && nextQuest &&
-            sceneConfig(chapter, nextQuest, location.id)?.autoAccept &&
-            activeSceneStep(nextQuest, currentSceneProgress())?.condition?.type ===
-              'dialogue-finished' &&
-            sceneDialogueContext(chapter, nextQuest, currentSceneProgress())) {
-          await acceptSceneQuest();
-          // Accept is asynchronous: leaving the room or cancelling must not
-          // bring the dialogue back after that save finishes.
-          if (running && !dialogOpen && taskPanel.hidden &&
-              dialogueGeneration === generation + 1) {
-            showSceneConversation({playback});
-          }
-          return;
-        }
-        // Let the dialogue box disappear first; the book follows after a
-        // short beat instead of replacing it in the same instant. If the
-        // player opens the book first, openTaskPanel plays the pending
-        // celebration there instead.
-        await new Promise(resolve => setTimeout(resolve, 450));
-        if (running && !dialogOpen && taskPanel.hidden) {
-          openTaskPanel({requested:true});
-        }
       } else if (action === 'complete-and-level') {
         // The current dialogue's save and score checks are finished. Navigate
         // using the next authored step, never a fixed workshop level ID.
@@ -1812,7 +1870,7 @@ function openBagPanel() {
     } else if (object.status === "completed") {
       dialogueAction("交付" + quest.title, async () => {
         await persistQuestStatus(object, "submitted", `quest_${quest.id}_submitted`);
-        renderDialogueOptions(); renderTaskPanel(); notify(`任务交付：${quest.title}`);
+        presentCompletion(quest);
       });
       if (main) {
         dialogueAction("进入电路关卡", openFormalLevels);
@@ -1835,6 +1893,15 @@ function openBagPanel() {
   function renderDialogueOptions() {
     if(!running||!dialogOpen||!optionsHost)return;
     optionsHost.replaceChildren();optionButtons=[];
+    if (!location.id) {
+      // Legacy single-room chapters expose their task menu alongside the line.
+      legacyMenu = true;
+      questOption(chapter.quests?.main, state.tasks.main, true);
+      for (const q of chapter.quests?.side || []) questOption(q, state.tasks.side[q.id], false);
+      dialogueAction('结束对话', closeDialogue);
+      optionButtons[0]?.focus();
+      return;
+    }
     dialogueAction('继续',legacyNext,{duringTyping:true});
     optionsHost.className='npc-dialogue-options npc-dialogue-options--ready';
     mountPlayback(legacySnapshot());
@@ -1846,7 +1913,7 @@ function openBagPanel() {
     clearTimeout(typingTimer);
     typingTimer = null;
     lineIndex = lineCharacters.length;
-    if (lineNode) lineNode.textContent = lineCharacters.join("");
+    if (lineNode) renderGlossaryText(lineNode, lineCharacters.join(""));
     lineComplete = true;
     if (optionsHost) optionsHost.className += " npc-dialogue-options--ready";
     planLegacyAuto();
@@ -1906,11 +1973,13 @@ function openBagPanel() {
     playbackControls(snapshot);
     lineComplete = snapshot.phase !== 'typing';
     const oldText = lineNode.textContent;
-    // Gold effect is retained in its standalone modules but disabled in the game.
-    lineNode.textContent = snapshot.text;
-    // 旁白走全屏书写显影（canvas 叠层），正式对话完全不受影响。
+    if (!lineComplete) {
+      closeGlossaryPopover();
+      lineNode.textContent = snapshot.text;
+    } else if (oldText !== snapshot.text || !lineNode.querySelector?.('.glossary-term')) {
+      renderGlossaryText(lineNode, snapshot.text);
+    }
     syncNarration(snapshot);
-    // 双人立绘：谁说话谁亮。
     duoStage?.show(snapshot.speaker);
     // Keep new lines visible; do not fight a reader scrolling an already complete line.
     if (oldText !== snapshot.text && !lineComplete) lineNode.scrollTop = lineNode.scrollHeight;
@@ -1923,7 +1992,7 @@ function openBagPanel() {
       if (showing && embedImg.getAttribute('src') !== media.path) embedImg.src = media.path;
       embedNode.hidden = !showing;
       if (embedDim) embedDim.hidden = !showing;
-      dialogue.classList.toggle('room-dialogue--showcase', showing);
+      dialogue.classList.toggle?.('room-dialogue--showcase', showing);
     }
     const renderKey = `${snapshot.paragraphId}:${snapshot.lineIndex}:${snapshot.phase}:${snapshot.canGoBack}:${snapshot.canGoForward}`;
     if (renderKey === storyRenderKey) return;
@@ -1942,7 +2011,10 @@ function openBagPanel() {
     skipButton=null;
     focusIndex = 0;
     optionsHost.className = 'npc-dialogue-options npc-dialogue-options--ready';
-    if (snapshot.phase === 'choices') {
+    if (snapshot.phase === 'end' && storyContext?.kind === 'scene-flow' &&
+        sceneEndActions(chapter, sceneQuest, currentSceneProgress(), storyContext).length > 1) {
+      sceneEndOptions();
+    } else if (snapshot.phase === 'choices') {
       snapshot.options.forEach((option,index)=>dialogueAction(option.text,()=>storyPlayer?.choose(index)));
     } else {
       dialogueAction('继续',()=>snapshot.phase==='end'?finishStoryText():storyPlayer?.advance(),{duringTyping:true});
@@ -2040,6 +2112,7 @@ function openBagPanel() {
     taskToggle.setAttribute('aria-expanded', 'false');
     dialogOpen = true;
     taskbar.hidden = true;
+    syncHint();
     dialogueGeneration += 1;
     cancelDialogueTimers();
     keys.clear();
@@ -2079,7 +2152,7 @@ function openBagPanel() {
       dialogue.setAttribute('data-npc-art','true');
       window.NPCDialogueDisplay?.setSpeaker({name:activeActor?.name || location.npc,portrait:image.src,hidePortrait:false});
     } else {
-      dialogue.removeAttribute('data-npc-art');
+      dialogue.removeAttribute?.('data-npc-art');
       window.NPCDialogueDisplay?.setSpeaker(dialogueArtForSpeaker(location.id, activeActor || {name:location.npc}, characters));
     }
     const speaker = node('span', activeActor?.name || chapter.npc, layout);
@@ -2169,7 +2242,7 @@ function openBagPanel() {
     }
   }
 
-  function interact(actorId = null) {
+  function interact(actorId = null, context = null) {
     if (!running || sceneBusy || actionBusy || questMutationPending) return;
     if (dialogOpen) {
       if (storyPlayer) {
@@ -2186,20 +2259,14 @@ function openBagPanel() {
     }
     const actor = actorId ? actors.find(item => item.id === actorId)
       : soloNarration ? activeActor : closestActor(actors, state.position.x, DISTANCE);
-    if (!actor || !near(actor)) {
+    if (!actor || (!actorId && !near(actor))) {
       dialogue.className = "room-dialogue room-dialogue--notice";
       dialogue.replaceChildren();
       node("p", soloNarration ? "请靠近书案，再翻阅算稿。" : "请靠近 NPC 再交互。", dialogue);
       return;
     }
     setActiveActor(actor.id);
-    if (pendingDialogueTarget && pendingDialogueTarget.actorId &&
-        pendingDialogueTarget.actorId !== actor.id) {
-      pendingDialogueTarget = null; // Never show another NPC's task dialogue.
-    }
-    if (pendingDialogueTarget) {
-      const context = pendingDialogueTarget;
-      pendingDialogueTarget = null;
+    if (context) {
       const quest = [chapter.quests?.main, ...(chapter.quests?.side || [])]
         .find(item => item?.id === context.questId);
       const progress = quest === chapter.quests?.main
@@ -2253,21 +2320,18 @@ function openBagPanel() {
       Math.abs(cssX - scene.screenX(actor.x)) < 42 &&
       cssY > bounds.height * .45 && cssY < bounds.height * .85);
     if (clickedActor) {
-      // Same as clicking the figure: near stops and talks, far walks to
-      // interaction range, stops, and talks.
       approachActor(clickedActor);
       return;
     }
     if (soloNarration &&
         Math.abs(cssX - scene.screenX(soloDeskX)) < 76 &&
         cssY > bounds.height*.44 && cssY < bounds.height*.82) {
-      if (near(activeActor)) interact(activeActor.id);
-      else {tapTarget=soloDeskX;tapInteract={type:'npc',actorId:activeActor.id};}
+      approachActor(activeActor);
       return;
     }
     if (roomObject && Math.abs(cssX - scene.screenX(roomObject.x)) < 34 && cssY > bounds.height * .45) {
-      if (nearObject()) interact();
-      else { tapTarget = roomObject.x; tapInteract = 'object'; }
+      stopForInteraction();
+      perform(inspectRoomObject);
       return;
     }
     // Pointer coordinates are mapped through the very same camera as the scene and NPC.
@@ -2278,7 +2342,7 @@ function openBagPanel() {
   }
   function onKeyDown(event) {
     const isInput = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
-    if (!running || (!dialogOpen && isInput)) return;
+    if (!running || closeCompletion || (!dialogOpen && isInput)) return;
     const code = event.code;
     if(dialogOpen && code!=='Escape' && document.activeElement?.closest?.('.npc-dialogue-auto,.npc-dialogue-back-arrow'))return;
     if (movementAllowed() && ['ArrowLeft','KeyA','ArrowRight','KeyD'].includes(code) && !event.repeat) {
@@ -2292,7 +2356,15 @@ function openBagPanel() {
       return;
     }
     if (!inventoryBar.hidden) {
-      if (code === 'Escape') { event.preventDefault(); closeBagPanel(); return; }
+      if (code === 'Escape') {
+        event.preventDefault();
+        if (bagContents.querySelector?.('.bag-inspect-overlay')) {
+          bagContents.querySelector('.bag-inspect-close')?.click();
+          return;
+        }
+        closeBagPanel();
+        return;
+      }
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyA','KeyD','KeyE','Space'].includes(code)) {
         event.preventDefault();
       }
@@ -2402,20 +2474,19 @@ function openBagPanel() {
     sprinting = Boolean(dir && runningFast && allowed);
     if (!allowed) { keys.clear(); resetMotion(); }
     if (dir && allowed) move(dir * movementSpeed(sprinting) * dt, false);
+    let onArrival;
     if (!dir && tapTarget != null && allowed) {
       const distance = tapTarget - state.position.x;
       if (Math.abs(distance) <= Math.max(1, MOVE_SPEED * dt)) {
         state.position.x = tapTarget;
         tapTarget = null;
-        const action = tapInteract;
+        onArrival = tapInteract;
         tapInteract = null;
-        if (action?.type === 'npc') {
-          const npc = actors.find(item => item.id === action.actorId);
-          if (near(npc)) interact(npc.id);
-        } else if (action === 'object' && nearObject()) interact();
       } else move(Math.sign(distance) * MOVE_SPEED * dt, false);
     }
     draw(dt);
+    // Apply idle facing after the last walking displacement, before dialogue.
+    if (onArrival) perform(onArrival);
     frameHandle = requestAnimationFrame(frame);
   }
 
@@ -2451,6 +2522,8 @@ function openBagPanel() {
   function dispose() {
     running = false;
     dialogueStage.dispose();
+    closeCompletion?.();
+    dialogueHint.dispose();
     stage.inert = false;
     topbar.inert = false;
     closeDialogue();
@@ -2480,6 +2553,7 @@ function openBagPanel() {
   // 地图任务书与房间内跨地点重温的落点：进入房间后由 app.js 调用，
   // 把玩家刚才点的「重温对白 / 重温本场」接着打开，
   // 行为与直接在本房间里点这两个入口相同。
+  dispose.openSidebarQuest = navigateSidebar;
   dispose.openQuestReview = (questId, mode) => {
     if (!running) return;
     if (mode === 'dialogue') {

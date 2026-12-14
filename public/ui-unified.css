@@ -305,7 +305,8 @@ body, body :where(*) {
    keep the existing real back/settings listeners. Only equalize geometry. */
 #app.ce-desktop-v2.circuit-level-page > .page-title {
   display: grid !important;
-  grid-template-columns: minmax(100px,1fr) minmax(0,1.6fr) minmax(105px,1fr) !important;
+  grid-template-columns: minmax(120px,auto) minmax(0,1fr) auto !important;
+  column-gap: 12px !important;
   align-items: center !important;
   flex: 0 0 var(--ui-header-height) !important;
   /* Center on the viewport, not on the editor's inner content padding. */
@@ -350,7 +351,7 @@ body, body :where(*) {
 }
 #app.ce-desktop-v2 .ce-v2-level-trigger {
   min-width: 0 !important;
-  max-width: min(42vw,650px) !important;
+  max-width: 100% !important;
   font-size: clamp(13px,1.25vw,19px) !important;
 }
 
@@ -371,7 +372,7 @@ body, body :where(*) {
   }
   #app.ce-desktop-v2 .ce-v2-level-trigger {
     font-size: 13px !important;
-    max-width: 31vw !important;
+    max-width: 100% !important;
     padding: 2px 3px !important;
   }
 }

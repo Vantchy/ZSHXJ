@@ -100,7 +100,8 @@
       activeResult = result;
       focusBeforeResult = null;
     }
-    const isVisible = visible(result);
+    // The full-screen dialog owns focus and dismissal during formal submissions.
+    const isVisible = visible(result) && !document.querySelector('dialog.circuit-settlement[open]');
     if (veil.hidden !== !isVisible) {
       if (isVisible) {
         const focus = document.activeElement;
