@@ -11,7 +11,7 @@ class LeaderboardArtworkTests(unittest.TestCase):
     def test_art_and_manifest_hashes(self):
         manifest=json.loads((ROOT/"tools/asset-manifest.json").read_text(encoding="utf-8"))
         assets={item["to"]:item for item in manifest["active_assets"]}
-        for file in ("dragon-background.png","phoenix-frame.png"):
+        for file in ("dragon-background.webp","phoenix-frame.webp"):
             url="/assets/leaderboard/"+file
             self.assertIn(url,assets)
             target=PUBLIC/url.lstrip("/")
@@ -23,12 +23,12 @@ class LeaderboardArtworkTests(unittest.TestCase):
         self.assertIn("#app.page--leaderboard .leaderboard-table th {",css)
         self.assertIn("#app.page--leaderboard .leaderboard-table thead,",css)
         self.assertIn("background:transparent;",css)
-        self.assertIn("/assets/leaderboard/phoenix-frame.png",css)
-        self.assertIn("/assets/leaderboard/dragon-background.png",css)
+        self.assertIn("/assets/leaderboard/phoenix-frame.webp",css)
+        self.assertIn("/assets/leaderboard/dragon-background.webp",css)
         self.assertNotIn("/assets/results/",css)
         self.assertNotIn(".paper-demo",css)
         app=(PUBLIC/"app.js").read_text(encoding="utf-8")
-        self.assertIn('el("table", undefined, content)',app)
+        self.assertIn('leaderboard-table', app)
         self.assertIn('el("tbody", undefined, table)',app)
         self.assertNotIn('el("span", "暂无排行数据",',app)
 
@@ -36,11 +36,11 @@ class LeaderboardArtworkTests(unittest.TestCase):
         script=(PUBLIC/"app.js").read_text(encoding="utf-8")
         score=(PUBLIC/"results-visual.css").read_text(encoding="utf-8")
         self.assertIn('api("GET", "/api/circuit/results/mine")',script)
-        self.assertIn("/assets/results/phoenix-background.png",score)
+        self.assertIn("/assets/results/phoenix-background.webp",score)
         self.assertNotIn("/assets/results/parchment-panel.png",score)
         self.assertNotIn("scores-paper-sheet", score)
         self.assertIn(".scores-content", score)
         self.assertNotIn("/assets/results/landscape-background.png", score)
         ranking_css=(PUBLIC/"leaderboard-visual.css").read_text(encoding="utf-8")
-        self.assertIn("/assets/leaderboard/phoenix-frame.png", ranking_css)
+        self.assertIn("/assets/leaderboard/phoenix-frame.webp", ranking_css)
         self.assertNotIn("/assets/leaderboard/phoenix-background.png", ranking_css)

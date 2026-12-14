@@ -208,7 +208,6 @@ def _install_story_package_policy() -> None:
 def validate_chapter_definitions(chapters: tuple[dict, ...]) -> None:
     """Fail fast on contradictory content rather than fabricating missing data."""
     for chapter in chapters:
-        _apply_optional_story_routes(chapter)
         container = chapter.get('quests') or {}
         quests = ([container['main']] if container.get('main') else []) + list(container.get('side') or [])
         seen = set()

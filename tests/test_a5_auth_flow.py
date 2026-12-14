@@ -57,12 +57,12 @@ class A5AuthFlowTest(unittest.TestCase):
                                      else raw)
 
     def test_a5_static_resource_is_served(self):
-        status, raw = self.request("GET", "/assets/scenes/login-paper.png")
+        status, raw = self.request("GET", "/assets/scenes/login-paper.webp")
         self.assertEqual(status, 200)
-        self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"))
-        status, raw = self.request("GET", "/assets/scenes/landing-landscape.png")
+        self.assertTrue(raw.startswith(b'RIFF') and raw[8:12] == b'WEBP')
+        status, raw = self.request("GET", "/assets/scenes/landing-landscape.webp")
         self.assertEqual(status, 200)
-        self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertTrue(raw.startswith(b'RIFF') and raw[8:12] == b'WEBP')
 
     def test_self_registration_login_logout(self):
         status, reply = self.request("POST", "/api/auth/register", {

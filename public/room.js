@@ -1755,6 +1755,7 @@ function openBagPanel() {
       }
       // All newly finished scene steps use the SAME evidence-producing path
       // as a newly authored quest; only a failed second PUT retries submission.
+      if(action==='complete-and-submit')context.pendingSubmitAction=action;
       if (event) {
         await persistQuestProgress(event.progress, event.updated,
           sceneCheckpoint(chapter, sceneQuest, 'step', event.stepId));
@@ -1773,7 +1774,23 @@ function openBagPanel() {
           progress.status === 'completed' && sceneConfig(chapter, sceneQuest)?.autoSubmit) {
         await persistQuestStatus(progress, 'submitted',
           sceneCheckpoint(chapter, sceneQuest, 'submit'));
-        presentCompletion(sceneQuest);
+        const finishedQuest = sceneQuest;
+        const nextQuest = sceneQuests.find(q => q.id !== finishedQuest.id &&
+          questPrerequisitesSatisfied(chapter, state, q) &&
+          sceneProgress(state, chapter, q)?.status === 'not-accepted' &&
+          q.steps.some(step => step.condition?.type === 'level-completed'));
+        const nextActor = actorForQuest(actors, nextQuest?.id);
+        if (nextActor && sceneConfig(chapter, nextQuest, location.id)?.autoAccept) {
+          closeDialogue();
+          if (setActiveActor(nextActor.id, {allowSubmittedTransition:true})) {
+            await acceptSceneQuest();
+            if (running && !dialogOpen && taskPanel.hidden && dialogueGeneration === generation + 1) {
+              showSceneConversation({playback});
+            }
+            return;
+          }
+        }
+        presentCompletion(finishedQuest);
         return;
       }
       if (!running || !dialogOpen || generation !== dialogueGeneration) return;
@@ -2012,7 +2029,7 @@ function openBagPanel() {
     focusIndex = 0;
     optionsHost.className = 'npc-dialogue-options npc-dialogue-options--ready';
     if (snapshot.phase === 'end' && storyContext?.kind === 'scene-flow' &&
-        sceneEndActions(chapter, sceneQuest, currentSceneProgress(), storyContext).length > 1) {
+        sceneEndActions(chapter, sceneQuest, currentSceneProgress(), storyContext).filter(a => !/\u7a0d\u540e/.test(a.label || '')).length > 1) {
       sceneEndOptions();
     } else if (snapshot.phase === 'choices') {
       snapshot.options.forEach((option,index)=>dialogueAction(option.text,()=>storyPlayer?.choose(index)));
@@ -2039,6 +2056,9 @@ function openBagPanel() {
     }
     if(storyContext?.kind==='catalog-review'){returnToRoom();return;}
     if(storyContext?.kind==='scene-flow'){
+      if(storyContext.pendingSubmitAction && currentSceneProgress()?.status==='completed'){
+        await finishSceneDialogue(storyContext.pendingSubmitAction);return;
+      }
       const actions=sceneEndActions(chapter,sceneQuest,currentSceneProgress(),storyContext).filter(a=>!/稍后/.test(a.label||''));
       const required=actions.filter(a=>['complete','complete-and-level','complete-and-submit'].includes(a.action));
       if(required.length===1){await finishSceneDialogue(required[0].action);return;}

@@ -1,3 +1,4 @@
+import {roomTestElement} from './room-dom-helper.mjs';
 import {enterRoomLocation,captureRoomLocationPosition} from '../public/room-location-position.js';
 /** Real room + real player + sample JSON; DOM only is stubbed. */
 import assert from 'node:assert/strict';
@@ -51,7 +52,7 @@ class Element {
 const listeners = {};
 const speakers = [];
 let clock=1000; Date.now=()=>clock;
-globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => roomTestElement(new Element(tag))};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},
@@ -185,6 +186,7 @@ assert.equal(sent[0].state.tasks.main.status,'not-accepted');
 
 // NPC acceptance while old ranking's profile GET is pending.
 await click('与 NPC 交互');
+for(let i=0;i<30&&!find('接取任务');i++)await click('继续');
 const accepting=click('接取任务');
 for(let i=0;i<8 && sent.length<2;i++)await tick2();
 assert.equal(sent[1].checkpoint,'quest_main_accepted');

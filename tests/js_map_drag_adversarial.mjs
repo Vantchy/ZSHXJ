@@ -135,7 +135,7 @@ function emitClick({keyboard=false}={}){
 let entries=0;
 const host=new Emitter('main');
 const map=createPannableMap({
-  host,imageUrl:'/assets/scenes/world-map-grand.png',
+  host,imageUrl:'/assets/scenes/world-map-grand.webp',
   width:2048,height:1152,focus:{x:.68,y:.54},
   markers:[{label:'进入地图',x:.806,y:.568,onActivate(){entries++;}}],
 });

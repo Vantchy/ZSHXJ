@@ -19,8 +19,9 @@ function between(start,end) {
 }
 const roomBody=between('async function showRoom(', 'async function syncFirstCircuitQuestCompletion(');
 let levelBody=between('async function showLevel(', 'function renderTable(');
-assert.equal(levelBody.includes('await import("./circuit-editor.js")'),true);
-levelBody=levelBody.replace('await import("./circuit-editor.js")','await __editorModule()');
+const editorImport=/await import\("\.\/circuit-editor\.js(?:\?[^"\n]*)?"\)/;
+assert.match(levelBody,editorImport);
+levelBody=levelBody.replace(editorImport,'await __editorModule()');
 const scoresBody=between('async function showMyScores()', 'async function boot()');
 
 const deferred=()=>{let resolve,reject;const promise=new Promise((ok,bad)=>{resolve=ok;reject=bad;});return {promise,resolve,reject};};
@@ -54,7 +55,7 @@ const ctx={
   page:(title,kind)=>{
     ctx.viewGeneration+=1;
     ctx.navigationGeneration+=1;
-    const view={title,kind};
+    const view={title,kind,querySelector:()=>null};
     views.push(view);
     return view;
   },
@@ -271,7 +272,7 @@ const pageContext={
   viewGeneration:0,navigationGeneration:0,
   root:{replaceChildren(){},className:''},
   cleanupPlugin:()=>{},roomDispose:null,mapDispose:null,
-  syncMapStylePage:()=>{},
+  syncMapStylePage:()=>{},closeGlossaryPopover:()=>{},
 };
 vm.runInNewContext(realPageBody+'\nglobalThis.realPage=page;',pageContext);
 pageContext.realPage('成绩','scores');

@@ -20,6 +20,7 @@ skin='auth';context.showSettings();root.children.at(-1).click();assert.equal(ret
 skin='map';context.showSettings();assert.equal(skin,'map');
 assert(!code.includes('showModal'));
 const room=fs.readFileSync(new URL('../public/room.js',import.meta.url),'utf8');
-assert(!room.includes("control('设置', topbar"));
+assert(room.includes("control('设置', topbar"));
+assert(room.includes("onSave('room_open_settings')"));
 assert(!source.includes("button('设置', topbar"));
-console.log('Standalone settings page: home/auth only, returns to source, no map/room entry PASS');
+console.log('Standalone settings page: returns to source and room settings saves before navigation PASS');

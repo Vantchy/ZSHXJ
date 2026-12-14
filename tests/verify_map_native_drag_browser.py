@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = (ROOT / "public/map-viewport.js").read_bytes()
 CSS = (ROOT / "public/style.css").read_text(encoding="utf-8")
-IMAGE = (ROOT / "public/assets/scenes/world-map-grand.png").read_bytes()
+IMAGE = (ROOT / "public/assets/scenes/world-map-grand.webp").read_bytes()
 MODULE_URL = "data:text/javascript;base64," + base64.b64encode(SCRIPT).decode("ascii")
 IMAGE_URL = "data:image/png;base64," + base64.b64encode(IMAGE).decode("ascii")
 

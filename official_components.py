@@ -254,6 +254,8 @@ def activate():
     import sys
     import level_content as content
 
+    if not hasattr(content, 'owned'):
+        return  # level_content completes activation after its circular import.
     if not getattr(content, '_official_components_active', False):
         historical_owned = content.owned
         historical_public_spec = content.public_spec

@@ -1,3 +1,4 @@
+import {roomTestElement} from './room-dom-helper.mjs';
 import assert from 'node:assert/strict';
 import {createRoom} from '../public/room.js';
 import {showCompletionCard, mainlineFinished} from '../public/room-completion-card.js';
@@ -39,13 +40,14 @@ class Element {
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
 }
-globalThis.document = {createElement:tag => new Element(tag), getElementById:() => null};
+globalThis.document = {createElement:tag => roomTestElement(new Element(tag)), getElementById:() => null};
 globalThis.window = new Element('window');
 window.matchMedia = () => ({matches:true});
 window.innerWidth = 1280;
-let nextFrame, time = 0;
-globalThis.requestAnimationFrame = fn => { nextFrame = fn; return 1; };
-globalThis.cancelAnimationFrame = () => { nextFrame = null; };
+let time=0, rafId=0;const rafs=new Map();
+function nextFrame(t){const pending=[...rafs.values()];rafs.clear();for(const fn of pending)fn(t);}
+globalThis.requestAnimationFrame=fn=>{rafs.set(++rafId,fn);return rafId;};
+globalThis.cancelAnimationFrame=id=>rafs.delete(id);
 const host = new Element('div');
 const find = text => host.querySelectorAll('button').find(n => n.textContent === text);
 const card = () => host.querySelector('.room-completion-card');
@@ -102,7 +104,7 @@ async function walkUntilDialogue(standX, npcX) {
     if (distance) steps++;
     if (state.position.x !== standX) assert.equal(talk(), null);
   }
-  assert.ok(steps > 1 && start !== standX);
+  assert.ok(steps > 1 && start !== standX,JSON.stringify({steps,start,now:state.position.x,standX,buttons:host.querySelectorAll('button').map(b=>b.textContent)}));
   assert.equal(state.position.x, standX);
   assert.equal(Math.abs(state.position.x - npcX), 84);
   assert.ok(talk(), 'dialogue starts automatically on arrival');

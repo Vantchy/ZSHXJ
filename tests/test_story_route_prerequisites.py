@@ -70,7 +70,7 @@ class AuthoredRouteValidation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'前置条件'):
             validate_chapter_definitions((chapter,))
         chapter['quests']['side'][-1]['prerequisites'] = ['binary-decoder']
-        chapter['quests']['side'][-2]['prerequisites'] = ['diviner-study']
+        next(q for q in chapter['quests']['side'] if q['id'] == 'binary-decoder')['prerequisites'] = ['diviner-study']
         with self.assertRaisesRegex(ValueError,'循环'):
             validate_chapter_definitions((chapter,))
 

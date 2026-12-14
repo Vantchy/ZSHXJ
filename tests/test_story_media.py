@@ -44,7 +44,7 @@ class StoryMediaValidationTests(unittest.TestCase):
         validate_story_definitions((self.chapter,), self.registry)
 
     def test_current_legacy_chapters_pass_without_new_fields(self):
-        self.assertEqual(CHARACTERS, {"characters": []})
+        validate_character_registry(CHARACTERS)
         validate_story_definitions(CHAPTERS, CHARACTERS)
         self.assertNotIn("dialogues", CHAPTERS[0])
         location = CHAPTERS[0]["locations"][0]
@@ -417,9 +417,9 @@ CHAPTERS = tuple(_copy.deepcopy(chapter) for chapter in CHAPTERS)
 # the production story JSON also declares a separate Mengjin preview room.
 # Preserve only that registered production room for the startup route check;
 # do not replace example slot indices or weaken the unknown-place validator.
-_preview_room = next(_copy.deepcopy(loc) for loc in CHAPTERS[0]["locations"]
-                     if loc["id"] == "mengjin-jade-courtyard")
-CHAPTERS[0]["locations"] = _fixture["locations"] + [_preview_room]
+_fixture_ids = {loc["id"] for loc in _fixture["locations"]}
+_production_rooms = [_copy.deepcopy(loc) for loc in CHAPTERS[0]["locations"] if loc["id"] not in _fixture_ids]
+CHAPTERS[0]["locations"] = _fixture["locations"] + _production_rooms
 CHAPTERS[0]["dialogues"] = _fixture["dialogues"]
 _modes = {
     "cg": {"opening-cg"},
@@ -476,7 +476,7 @@ if _example_kind == "two-talkers":
             registry_path = folder / "public/story/characters.json"
             registry_path.parent.mkdir(parents=True)
             registry_path.write_text(
-                json.dumps({"characters": EXAMPLE["characters"]}, ensure_ascii=False),
+                json.dumps({"characters": EXAMPLE["characters"] + [c for c in CHARACTERS["characters"] if c["id"] not in {x["id"] for x in EXAMPLE["characters"]}]}, ensure_ascii=False),
                 encoding="utf-8",
             )
             (folder / "example.json").write_text(

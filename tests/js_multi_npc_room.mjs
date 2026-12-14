@@ -1,3 +1,4 @@
+import {roomTestElement} from './room-dom-helper.mjs';
 /** Real room + real player + sample JSON; DOM only is stubbed. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -60,7 +61,7 @@ class Element {
 const listeners = {};
 const speakers = [];
 let clock=1000; Date.now=()=>clock;
-globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag), createElementNS: (ns, tag) => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => roomTestElement(new Element(tag)), createElementNS: (ns, tag) => new Element(tag)};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},
@@ -126,7 +127,7 @@ function dialogues(prefix,name){
 }
 const questA=quest('artisan-task','artisan','ch1_cmos_not','甲匠的逻辑门');
 const questB=quest('weaver-task','weaver','ch1_half_adder','乙织的半加器');
-const location={id:'shared-room',name:'双人作坊',background:'/assets/scenes/workshop-background.png',
+const location={id:'shared-room',name:'双人作坊',background:'/assets/scenes/workshop-background.webp',
   characterPlacements:[
     {characterId:'artisan',x:270,dialogueId:'artisan-intro',questId:'artisan-task'},
     {characterId:'weaver',x:740,dialogueId:'weaver-intro',questId:'weaver-task'},

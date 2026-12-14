@@ -1,3 +1,4 @@
+import {JUMP_ENABLED} from './motion-features.js';
 /**
  * Room camera and actors share 0..1024 world units. Multiple NPCs are
  * independent focusable buttons, not baked into the backdrop or a second map.
@@ -102,7 +103,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   if(playerArt)playerBody.style.display='none';
   const walkLayer = playerArt ? element('span', 'room-calibrated-walk-layer', jumpLayer) : null;
   const sideIdleLayer = playerArt ? element('span', 'room-side-idle-layer', jumpLayer) : null;
-  const haiJumpLayer = playerArt ? element('span', 'room-hai-jump-layer', jumpLayer) : null;
+  const haiJumpLayer = JUMP_ENABLED && playerArt ? element('span', 'room-hai-jump-layer', jumpLayer) : null;
   walkLayer?.setAttribute('aria-hidden', 'true');
   sideIdleLayer?.setAttribute('aria-hidden', 'true');
   haiJumpLayer?.setAttribute('aria-hidden', 'true');

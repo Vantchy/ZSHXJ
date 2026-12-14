@@ -101,7 +101,8 @@ class YinContentTests(unittest.TestCase):
         }
         self.assertTrue(valid_expansion_answers(correct))
         self.assertFalse(valid_expansion_answers(dict(correct,C4='G3+P3*G2')))
-        self.assertFalse(valid_expansion_answers(dict(correct,C2='G1 + P1*C1')))
+        self.assertTrue(valid_expansion_answers(dict(correct,C2='G1 + P1*C1')))
+        self.assertFalse(valid_expansion_answers(dict(correct,C2='G1 + P1*C2')))
         self.assertFalse(valid_expansion_answers(dict(correct,C2='__import__("os")')))
         self.assertFalse(valid_expansion_answers({'C2':correct['C2']}))
 

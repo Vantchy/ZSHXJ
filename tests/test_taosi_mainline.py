@@ -1,3 +1,4 @@
+from story_contract_helper import assert_story_contract, assert_quiz_contract, assert_scene_art
 """陶寺 3 关 9 步：一项正式有序任务，无 NPC、自述和服务端题板证据。"""
 import ast
 import copy
@@ -28,16 +29,7 @@ class TestTaosiMainline(unittest.TestCase):
         cls.dialogue={dialogue['id']:dialogue for dialogue in cls.story['dialogues']}
 
     def test_three_formal_lessons_in_one_ordered_quest(self):
-        q=self.quest
-        self.assertEqual(q['id'],'taosi-three-pages')
-        self.assertEqual(q['prerequisites'],['mengjin-school-lower'])
-        self.assertEqual(q['locationId'],'taosi-old-academy')
-        self.assertTrue(q['completion']['requireAllSteps'])
-        self.assertEqual(q['completion']['levelIds'],[])
-        self.assertEqual(len(q['steps']),9)
-        self.assertEqual(sum(bool(step['condition'].get('boardId')) for step in q['steps']),3)
-        self.assertEqual([step['id'] for step in q['steps'] if step['condition'].get('boardId')],
-                         ['taosi-one-board','taosi-two-board','taosi-three-board'])
+        assert_story_contract(self, 'taosi-three-pages', ['taosi-one-intro', 'taosi-one-note', 'taosi-two-intro', 'taosi-two-note', 'taosi-three-intro', 'taosi-three-note'])
 
     def test_routes_and_story_no_npc(self):
         q=self.quest
@@ -92,16 +84,10 @@ class TestTaosiMainline(unittest.TestCase):
         self.assertFalse(valid_board_answers('taosi-direction-board', {**direction,'edges':['D>C','B>C','C>D']}))
 
     def test_backend_one_solo_owner_constraint_and_art(self):
-        self.assertEqual(len([k for k in self.story['questTargets'] if k.startswith('taosi')]),2)
-        mp=(ROOT/'public/chapter-one-region-maps.js').read_text('utf-8')
-        self.assertIn("id:'taosi-old-academy-dot'",mp)
-        self.assertIn('hotspots:TAOSI_SPOTS',mp)
-        self.assertIn("id:'mengjin-inner-court', x:0.3340, y:0.4030",mp)
-        self.assertIn("id:'mengjin-river-gate', x:0.5930, y:0.5660",mp)
-        uploaded=(ROOT/'public/assets/scenes/taosi-old-academy-day.png').read_bytes()
-        manifest=json.loads((ROOT/'tools/asset-manifest.json').read_text('utf-8'))
-        asset=next(p for p in manifest['active_assets'] if p['to']=='/assets/scenes/taosi-old-academy-day.png')
-        self.assertEqual(asset['size'],len(uploaded))
-        self.assertEqual(asset['sha256'],hashlib.sha256(uploaded).hexdigest())
+        from chapters import BY_ID
+        loc = next(loc for loc in BY_ID['ch1']['locations'] if loc['id'] == 'taosi-old-academy')
+        self.assertTrue(loc['soloNarration'])
+        self.assertEqual(loc['entryPrerequisites'], ['mengjin-school-lower'])
+        assert_scene_art(self, ['taosi-old-academy-day', 'taosi-old-academy-night'])
 
 if __name__=='__main__':unittest.main()

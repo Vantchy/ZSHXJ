@@ -17,10 +17,15 @@ import database as db
 import level_content as content
 import circuit_engine as ce
 from server import create_server
+from chapters import BY_ID
 
 
 def fixture(name):
-    return json.loads((ROOT/"tests/circuit_fixtures"/f"{name}.json").read_text())
+    graph = json.loads((ROOT/"tests/circuit_fixtures"/f"{name}.json").read_text())
+    for component in graph["components"]:
+        if component["type"] == "pkg:cmos_nand@1":
+            component["type"] = "pkg:cmos_nand@9000000"
+    return graph
 
 def circuit_save(level_id, graph, version=1):
     return {"schemaVersion":2,
@@ -32,6 +37,12 @@ def circuit_save(level_id, graph, version=1):
 class CircuitHttpFlow(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # Generic HTTP contracts use an explicit synthetic quest authorizing
+        # their legacy solver fixtures, independent of the current story route.
+        cls.quest_policy = patch.dict(BY_ID['ch1']['quests']['main']['completion'],
+            levelIds=['ch1_cmos_not','ch1_cmos_nand','ch1_sr_latch','ch1_half_adder'])
+        cls.quest_policy.start()
+        cls.addClassCleanup(cls.quest_policy.stop)
         cls.tmp=tempfile.TemporaryDirectory()
         cls.path=Path(cls.tmp.name)/"v1.sqlite3"
         cls.server=create_server("127.0.0.1",0,cls.path)
@@ -101,6 +112,7 @@ class CircuitHttpFlow(unittest.TestCase):
 
     @classmethod
     def save_level(cls,level_id,g,actor="student",version=1):
+        cls.open_level(level_id, actor)
         code, progress=cls.request("GET","/api/progress",actor=actor)
         assert code==200,(code,progress)
         record=next((x for x in progress["progress"] if x["chapterId"]=="ch1"),None)
@@ -130,7 +142,7 @@ class CircuitHttpFlow(unittest.TestCase):
     def test_01_login_catalog_hidden_tests_never_public(self):
         code,catalog=self.request("GET","/api/levels")
         self.assertEqual(code,200)
-        self.assertEqual(len(catalog["levels"]),5)
+        self.assertEqual({x["id"] for x in catalog["levels"]}, {x["id"] for x in content.installed_specs()})
         self.assertIn('ch1_binary_decoder', {level['id'] for level in catalog['levels']})
         self.assertTrue(all("hiddenVectors" not in item for item in catalog["levels"]))
         code,public=self.request("GET","/api/levels/ch1_cmos_not")
@@ -260,8 +272,7 @@ class CircuitHttpFlow(unittest.TestCase):
         self.assertEqual(graded["submission"]["warnings"],[])
         self.assertEqual(graded["passedCount"],2)
         pkg=graded["package"]
-        self.assertEqual(pkg["type"],"pkg:cmos_not@1")
-        self.assertTrue(pkg["fresh"])
+        self.assertIsNone(pkg)
         code,again=self.grade("ch1_cmos_not",attempt,g)
         self.assertEqual(code,200,again)  # Duplicate identical attempt is idempotent.
         self.assertFalse(again["created"])
@@ -274,9 +285,7 @@ class CircuitHttpFlow(unittest.TestCase):
         self.assertEqual(len(listing["packages"]),1)
         self.assertTrue(listing["packages"][0]["isCurrent"])
         code,read=self.request("GET","/api/circuit/components/cmos_not/1")
-        self.assertEqual(code,200)
-        self.assertTrue(read["component"]["readOnly"])
-        self.assertEqual(read["component"]["graph"],g)
+        self.assertEqual((code, read["code"]), (404, "COMPONENT_PREVIEW_DISABLED"))
         code,hidden=self.request("GET","/api/circuit/components/cmos_not/1",actor="other")
         self.assertEqual(code,404)
         code,teacher=self.request("GET","/api/teacher/scores",actor="teacher")
@@ -645,13 +654,13 @@ class CircuitHttpFlow(unittest.TestCase):
         code,graded=self.grade("ch1_cmos_nand",attempt,nand)
         self.assertEqual(code,201,graded)
         self.assertEqual((graded["passedCount"],graded["totalCount"]),(4,4))
-        self.assertEqual(graded["package"]["type"],"pkg:cmos_nand@1")
+        self.assertIsNone(graded["package"])
         sr_level=self.open_level("ch1_sr_latch")
         self.assertEqual(len(sr_level["publicVectors"]),0)
         self.assertNotIn("sequentialScripts",sr_level)
         sr=fixture("sr_latch")
         code,_=self.save_level("ch1_sr_latch",sr)
-        self.assertEqual(code,200)
+        self.assertEqual(code,200,_)
         s=None
         for (a,b),expect in [
             ((0,1),(1,0)),((1,1),(1,0)),
@@ -668,21 +677,20 @@ class CircuitHttpFlow(unittest.TestCase):
         self.assertEqual((score["passedCount"],score["totalCount"],
                           score["unit"]),(4,4,"步"))
         self.assertTrue(score["completed"])
-        self.assertEqual(score["package"]["type"],"pkg:sr_latch@1")
-        # Replaying a solved NAND level produces a new immutable version.
+        self.assertIsNone(score["package"])
+        # Replaying a solved NAND level retains the single reviewed official package.
         replay=copy.deepcopy(nand)
         replay["components"][0]["x"]=34
         attempt=self.begin("ch1_cmos_nand")
         code,new=self.grade("ch1_cmos_nand",attempt,replay)
         self.assertEqual(code,201,new)
-        self.assertEqual(new["package"]["type"],"pkg:cmos_nand@2")
+        self.assertIsNone(new["package"])
         code,reg=self.request("GET","/api/circuit/components")
         nand_pkgs=[x for x in reg["packages"] if x["symbol"]=="cmos_nand"]
-        self.assertEqual(len(nand_pkgs),2)
-        self.assertEqual([x["isCurrent"] for x in nand_pkgs],[False,True])
+        self.assertEqual(len(nand_pkgs),1)
+        self.assertEqual([x["isCurrent"] for x in nand_pkgs],[True])
         code,old=self.request("GET","/api/circuit/components/cmos_nand/1")
-        self.assertEqual(code,200)
-        self.assertEqual(old["component"]["graph"],nand)
+        self.assertEqual((code, old["code"]), (404, "COMPONENT_PREVIEW_DISABLED"))
         code,old_sr=self.request("POST","/api/levels/ch1_sr_latch/simulate",{
             "levelVersion":1,"graph":sr,"inputs":{"Sbar":0,"Rbar":1},
             "cycles":1})

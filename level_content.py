@@ -349,3 +349,7 @@ def validate_circuit_save(con,user_id,chapter_id,state):
             interface=spec["interface"])
         simstate=data.get("simulationState",{})
         engine._read_state(simstate)
+
+# Also support callers that import level_content before chapters/database.
+from official_components import activate as _activate_official_components
+_activate_official_components()

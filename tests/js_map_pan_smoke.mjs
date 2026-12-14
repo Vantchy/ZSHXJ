@@ -37,7 +37,7 @@ globalThis.window={innerWidth:1440,innerHeight:900,
 };
 const root=new Element('main');
 let pressed=0;
-const camera=createPannableMap({host:root,imageUrl:'/assets/scenes/world-map-grand.png',
+const camera=createPannableMap({host:root,imageUrl:'/assets/scenes/world-map-grand.webp',
   width:2048,height:1152,focus:{x:.68,y:.54},markers:[{
     label:'进入地图',className:'scene-gate--world-entry',x:.806,y:.568,
     onActivate(){pressed++;},

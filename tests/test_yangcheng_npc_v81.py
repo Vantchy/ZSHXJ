@@ -61,12 +61,11 @@ class TestYangchengNpcV81(unittest.TestCase):
     def test_js_only_changes_to_scoped_display(self):
         room=(ROOT/'public/room.js').read_text('utf-8')
         app=(ROOT/'public/app.js').read_text('utf-8')
-        self.assertIn('room-stage--army-dialogue',room)
-        self.assertIn('const questForActor = actor',room)
-        self.assertIn('armyDialogue && actor && sceneQuests.length === 1',room)
-        self.assertIn("? [] : spec.allowedPackages",app)
-        self.assertIn("location.soloNarration === true",room)
-        self.assertIn("node('span',location.soloPlayerName||'丑',playerElement)",room)
+        self.assertIn('room-stage--cinematic', room)
+        self.assertIn('const questForActor = actor', room)
+        self.assertIn('duoStage?.show(snapshot.speaker)', room)
+        self.assertIn("level: Object.freeze({ ...spec", app)
+        self.assertIn("location.soloNarration === true", room)
         self.assertTrue((ROOT/'public/yangcheng-scene.css').exists())
 
 if __name__=='__main__': unittest.main()

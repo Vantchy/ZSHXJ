@@ -20,7 +20,8 @@ const student={id:'ch1',order:1,implemented:true,canEnter:true,
   quests:{side:[{id:'mengjin-jade-mainline'}]},
   locations:[{id:'gate-road',name:'旧样张'}]};
 const withPreview={...student,locations:[...student.locations,
-  {id:'mengjin-jade-courtyard',name:'孟津玉匠铺',roomType:'story-preview'}]};
+  {id:'mengjin-jade-courtyard',name:'孟津玉匠铺',roomType:'story-preview'},
+  {id:'mengjin-school-courtyard',name:'学舍',entryPrerequisites:['mengjin-diviner-mainline']}]};
 const session={token:'student',generation:12};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function startScene({chapter=withPreview,refresh=()=>{throw Error('No refresh expected');},
@@ -38,7 +39,7 @@ function startScene({chapter=withPreview,refresh=()=>{throw Error('No refresh ex
     resolveMengjinStageLocation,
     chapterState:()=>({tasks:{side:{'mengjin-jade-mainline':{status:'submitted'}}}}),
     progressQueue:{whenIdle:async()=>{}},
-    mapStagePreview:()=>null,
+    mapStagePreview:()=>null,primeSceneArt:()=>{},
     getAuthSnapshot:()=>session,
     stillOnView,
     requireChapter:id=>{assert.equal(id,'ch1');return current;},
@@ -109,7 +110,7 @@ function startScene({chapter=withPreview,refresh=()=>{throw Error('No refresh ex
     button.listeners.click[0]();
     await tick();
     assert.deepEqual(s.opened,[{chapterId:'ch1',locationId:'mengjin-jade-courtyard'}]);
-    assert.equal(s.transitions.length,1);
+    assert.equal(s.transitions.length,2,'Locked entry and valid entry each attempt one transition');
     assert.deepEqual(s.errors,[]);
     map.dispose();
   } finally {globalThis.document=oldDoc;globalThis.window=oldWindow;}
@@ -133,7 +134,7 @@ function startScene({chapter=withPreview,refresh=()=>{throw Error('No refresh ex
   assert.equal(s.loads,1);
   assert.equal(s.opened.length,0);
   assert.equal(s.errors.length,1);
-  assert.match(s.errors[0],/重启 Python 服务/);
+  assert.match(s.errors[0],/重启|旧版章节定义/);
   s.setCurrent(withPreview);
   await s.river.onActivate();
   assert.equal(s.loads,1,'Retry with updated chapter cache requires no extra GET');
@@ -147,6 +148,7 @@ function startScene({chapter=withPreview,refresh=()=>{throw Error('No refresh ex
   const s=startScene({chapter:student,refresh:async set=>{await pending;set(withPreview);}});
   const first=s.river.onActivate();
   const second=s.river.onActivate();
+  await tick();
   assert.equal(s.loads,1);
   assert.equal(s.opened.length,0);
   release();

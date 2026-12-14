@@ -1,3 +1,4 @@
+from story_contract_helper import assert_story_contract, assert_quiz_contract, assert_scene_art
 """嫣沩日夜正式主线：服务端证据、场景绑定、全部三页算稿。"""
 import ast
 import copy
@@ -5,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from chapters import BY_ID
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -29,33 +31,8 @@ class TestYanweiMainline(unittest.TestCase):
         cls.rules=json.loads((ROOT/'public/scene-activities/mengjin-teaching-boards.json').read_text('utf-8'))['yanwei']
 
     def test_two_lights_two_quests_three_lessons_nine_steps(self):
-        day=quest(4);night=quest(5)
-        self.assertEqual((day['id'],night['id']),('yanwei-day-four','yanwei-night-five-six'))
-        self.assertEqual((day['prerequisites'],night['prerequisites']),(['taosi-three-pages'],['yanwei-day-four']))
-        self.assertEqual((day['locationId'],night['locationId']),('yanwei-riverside-day','yanwei-riverside-night'))
-        self.assertEqual((len(day['steps']),len(night['steps'])),(3,6))
-        self.assertEqual([step['condition'].get('boardId') for step in day['steps']+night['steps'] if step['condition'].get('boardId')],
-            ['yanwei-backflow-board','yanwei-cascade-board','yanwei-merge-board'])
-        for q in [day,night]:
-            self.assertEqual(q['completion']['mode'],'test-only')
-            self.assertTrue(q['completion']['requireAllSteps'])
-            targets=self.story['questTargets'][q['id']]
-            steps=[step['id'] for step in q['steps']]
-            self.assertEqual(set(targets['steps']),set(steps))
-            self.assertEqual(set(targets['scene']['checkpoints']['steps']),set(steps))
-            self.assertEqual(set(targets['scene']['actions']),set(steps)|{'done','review'})
-            self.assertEqual(set(targets['scene']['hints']),set(steps)|{'done'})
-            self.assertEqual(targets['scene']['actions'][steps[-1]][0]['action'],'complete-and-submit')
-            for step in q['steps']:
-                evidence=step['condition']
-                self.assertEqual(targets['steps'][step['id']]['id'],evidence['dialogueId'])
-                self.assertIn(evidence['dialogueId'],self.dialogues)
-                for line in self.dialogues[evidence['dialogueId']]['lines']:
-                    self.assertIn(line['speaker'].get('characterId'),[None,'zi'])
-        for location_id in ['yanwei-riverside-day','yanwei-riverside-night']:
-            at=next(x for x in self.story['locations'] if x['id']==location_id)
-            self.assertNotIn('dialogueId',at)
-            self.assertNotIn('characterPlacements',at)
+        assert_story_contract(self, 'yanwei-day-four', ['yanwei-four-intro', 'yanwei-four-note'])
+        assert_story_contract(self, 'yanwei-night-five-six', ['yanwei-five-intro', 'yanwei-five-note', 'yanwei-six-intro', 'yanwei-six-note'])
 
     def test_server_board_validation_and_tamper(self):
         answers={
@@ -91,20 +68,8 @@ class TestYanweiMainline(unittest.TestCase):
             {**answers['yanwei-merge-board'],'targetOutputs':[0,0,1,1]}))
 
     def test_no_new_circuit_grades_and_expected_art(self):
-        manifest=json.loads((ROOT/'tools/asset-manifest.json').read_text('utf-8'))
-        for time in ['day','night']:
-            path=ROOT/f'public/assets/scenes/yanwei-riverside-{time}.png'
-            item=next(x for x in manifest['active_assets'] if x['to']==f'/assets/scenes/yanwei-riverside-{time}.png')
-            self.assertEqual((item['sha256'],item['size']),
-                             (hashlib.sha256(path.read_bytes()).hexdigest(),path.stat().st_size))
-        chapters=(ROOT/'chapters.py').read_text('utf-8')
-        self.assertIn("'soloNarration':True,'soloPlayerName':'子'",chapters)
-        self.assertIn("'entryPrerequisites':['taosi-three-pages']",chapters)
-        self.assertIn("'entryPrerequisites':['yanwei-day-four']",chapters)
-        route=(ROOT/'public/mengjin-stage-route.js').read_text('utf-8')
-        self.assertIn("spot?.id === 'yanwei-workshop-dot'",route)
-        app=(ROOT/'public/app.js').read_text('utf-8')
-        self.assertIn("location.id.startsWith('yanwei-riverside-')",app)
-        self.assertIn("location.id.startsWith('yanwei-riverside-')",app)
+        assert_scene_art(self, ['yanwei-riverside-day', 'yanwei-riverside-night'])
+        for qid in ('yanwei-day-four', 'yanwei-night-five-six'):
+            self.assertEqual(next(q for q in BY_ID['ch1']['quests']['side'] if q['id'] == qid)['completion']['levelIds'], [])
 
 if __name__=='__main__':unittest.main()

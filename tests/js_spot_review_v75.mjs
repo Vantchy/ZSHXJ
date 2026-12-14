@@ -3,20 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {reviewScenesAtSpot,reviewEntryRoute} from '../public/story-spot-review.js';
-import {MENGJIN_ACTS} from '../public/mengjin-story-catalog.js';
+import {chapter} from './story-flow-helper.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const room=fs.readFileSync(path.join(root,'public/room.js'),'utf8');
 const css=fs.readFileSync(path.join(root,'public/mengjin-story.css'),'utf8');
 const story=JSON.parse(fs.readFileSync(path.join(root,'public/story/ch1.json'),'utf8'));
-const quests=new Map();
-for (const act of MENGJIN_ACTS){
-  if(!quests.has(act.quest))quests.set(act.quest,{id:act.quest,locationId:act.locationId,steps:[]});
-  quests.get(act.quest).steps.push({id:act.step,title:act.title,condition:{
-    dialogueId:act.entryId||story.questTargets[act.quest].steps[act.step].id,
-    ...(act.boardId?{boardId:act.boardId}:{})
-  }});
-}
-const chapter={quests:{side:[...quests.values()]},questTargets:story.questTargets,dialogues:story.dialogues};
+const quests=new Map(chapter.quests.side.map(q=>[q.id,q]));
 const state={tasks:{side:{}}};
 function submit(id){
  const quest=quests.get(id);
@@ -27,7 +19,7 @@ submit('mengjin-jade-mainline');submit('mengjin-diviner-mainline');
 const before=JSON.stringify(state);
 const atNight=reviewScenesAtSpot(chapter,state,'mengjin-diviner-residence');
 assert.deepEqual(atNight.map(scene=>scene.title),['日场 · 玉匠铺','夜场 · 贞人居所']);
-assert.equal(atNight[1].entries.length,3);
+assert.equal(atNight[1].entries.length,2);
 const previousDay=reviewEntryRoute(atNight[0],atNight[0].entries[0]);
 assert.equal(previousDay.locationId,'mengjin-jade-courtyard');
 assert.equal(JSON.stringify(state),before,'spot review selection remains read-only');

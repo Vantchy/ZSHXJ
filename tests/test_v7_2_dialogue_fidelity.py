@@ -21,12 +21,10 @@ class TestDialogueFidelity(unittest.TestCase):
             '（摇头）……不必。',
             '（沉默良久，点头）……他留的。',
         ])
-        self.assertTrue(any(x['speaker']=={'name':'算稿'} and
-             x['text']=='（子的字迹）与非一门，万门之母。得此一门者，六门皆出。'
-             for x in BY['taosi-chou-board-done']['lines']))
+        self.assertNotIn('taosi-chou-board-done', BY)
 
     def test_craft_success_line_is_not_premature(self):
-        text=''.join(x['text'] for dialogue in ('taosi-chou-intro','taosi-chou-board-done','taosi-chou-report')
+        text=''.join(x['text'] for dialogue in ('taosi-chou-intro','taosi-chou-report')
                      for x in BY[dialogue]['lines'])
         self.assertNotIn('师兄。理，我替你凿出来了。',text)
         self.assertNotIn('案上的灰我日日替你们拂',text)
@@ -45,7 +43,7 @@ class TestDialogueFidelity(unittest.TestCase):
         self.assertEqual(set(D['questTargets']) & {'taosi-chou-handoff','yanwei-night-five-six','taosi-three-pages'},
                          {'taosi-chou-handoff','yanwei-night-five-six','taosi-three-pages'})
         self.assertIn('taosi-chou-intro',BY)
-        self.assertIn('taosi-chou-board-done',BY)
+        self.assertNotIn('taosi-chou-board-done',BY)
         self.assertIn('taosi-chou-report',BY)
         self.assertEqual(len(D['dialogues']),len(BY))
 

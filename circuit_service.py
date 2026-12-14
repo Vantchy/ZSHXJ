@@ -564,3 +564,7 @@ def submit(path,user_id,level_id,body):
         stored=con.execute(
             "SELECT * FROM scores WHERE id=?",(cursor.lastrowid,)).fetchone()
         return _submission_payload(con,user_id,spec,stored,True)
+
+# Finish official component wiring when this module is the import entry point.
+from official_components import activate as _activate_official_components
+_activate_official_components()

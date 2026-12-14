@@ -1239,7 +1239,7 @@ class ManagementIntegrationTest(unittest.TestCase):
         status, entry, headers=self.call("GET","/",as_user=None,binary=True)
         self.assertEqual(status,200)
         self.assertIn(b'<link rel="stylesheet" href="/style.css">',entry)
-        self.assertNotIn(b'<style',entry)
+        self.assertNotRegex(__import__('re').sub(rb'<!--.*?-->', b'', entry, flags=__import__('re').S), rb'<style(?:\s|>)')
         status, css, css_headers=self.call("GET","/style.css",as_user=None,binary=True)
         self.assertEqual(status,200)
         self.assertIn("text/css",css_headers["Content-Type"])

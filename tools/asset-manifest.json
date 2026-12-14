@@ -232,40 +232,10 @@
       "size": 61942
     },
     {
-      "from": "/ui-room-v9/shortcut-achievement-symbol.png",
-      "to": "/assets/room/shortcut-achievements.webp",
-      "sha256": "cba2efbad24ba167ee5a9592a20331127fd3160de5ab1a6cddb2dfa59f65244e",
-      "size": 310110
-    },
-    {
       "from": "/ui-room-v9/shortcut-frame.png",
       "to": "/assets/room/shortcut-frame.webp",
       "sha256": "1bd4621a070cd139553f5358237b9e950bd7379adf0eec89eab862b86c1f2419",
       "size": 713636
-    },
-    {
-      "from": "/ui-room-v9/shortcut-bag-symbol.png",
-      "to": "/assets/room/shortcut-inventory.webp",
-      "sha256": "8e651a4ba493a27413ef8775f03c29d87f50dd5ef1146b31645a7c43b50a2d0f",
-      "size": 236862
-    },
-    {
-      "from": "/ui-room-v9/shortcut-ranking-symbol.png",
-      "to": "/assets/room/shortcut-ranking.webp",
-      "sha256": "50acb7ed819020d629493e7eaa305c72e8e12f51861dc5295bc3d262fd2a155a",
-      "size": 204638
-    },
-    {
-      "from": "/ui-room-v9/shortcut-shop-symbol.png",
-      "to": "/assets/room/shortcut-shop.webp",
-      "sha256": "cb5470eeaf7e88b713f6fb05db6018df2195c1dcd971f0c9d7f0115672788f35",
-      "size": 338416
-    },
-    {
-      "from": "/ui-room-v9/task-separator.png",
-      "to": "/assets/room/task-divider.webp",
-      "sha256": "c705c74a5d71a43f091036cf2295009708a06e7e23bdbde62bd1c7bd44e7f310",
-      "size": 27618
     },
     {
       "from": "/ui-room-v9/reward-rule.png",
@@ -304,64 +274,10 @@
       "size": 1220950
     },
     {
-      "from": "地点复原图.zip/地点复原图/01_孟津.png",
-      "to": "/assets/scenes/chapter1-maps/01-mengjin.webp",
-      "sha256": "5a3a02f8b6a82d85eb1b754d1996448074a8be899a62b7726a796d1dd867c2ca",
-      "size": 2548754
-    },
-    {
-      "from": "地点复原图.zip/地点复原图/02_陶寺.png",
-      "to": "/assets/scenes/chapter1-maps/02-taosi.webp",
-      "sha256": "577ec6da5ba793002cf0306944d13276ee039e0ef9c92b7c5a82b2aa53744797",
-      "size": 2560142
-    },
-    {
-      "from": "地点复原图.zip/地点复原图/03_妫汭.png",
-      "to": "/assets/scenes/chapter1-maps/03-guirui.webp",
-      "sha256": "2244de0712969a6455ce0f2be214f5a6ee8a542e40710dacdbaa87685413d443",
-      "size": 2600786
-    },
-    {
-      "from": "地点复原图.zip/地点复原图/04_阳城.png",
-      "to": "/assets/scenes/chapter1-maps/04-yangcheng.webp",
-      "sha256": "84b91de1c29c8f9282e8f531f1256955021b6a6992ab8d3fea3c3ea5679bea11",
-      "size": 2468656
-    },
-    {
-      "from": "地点复原图.zip/地点复原图/05_甘.png",
-      "to": "/assets/scenes/chapter1-maps/05-gan.webp",
-      "sha256": "a4d4d934f952bf599d7caffebe2be9dc30c02c1e0fe0a9aeafff55f5348125f8",
-      "size": 2615584
-    },
-    {
-      "from": "地点复原图.zip/地点复原图/06_斟鄩.png",
-      "to": "/assets/scenes/chapter1-maps/06-zhenxun.webp",
-      "sha256": "559f0e9a8d8be15db902432beab4dbeb49fb19d0605246f69dc5f9559688fa15",
-      "size": 2544070
-    },
-    {
       "from": "地点复原图.zip/地点复原图/07_钟村.png",
       "to": "/assets/scenes/chapter1-maps/07-zhongcun.webp",
       "sha256": "473e4b903b22ad6515216318d5a0500ecbbfe6bd455c1f019974fe57f4a058df",
       "size": 2534328
-    },
-    {
-      "from": "地点复原图.zip/地点复原图/08_西吴壁.png",
-      "to": "/assets/scenes/chapter1-maps/08-xiwubi.webp",
-      "sha256": "62be9663d540c9a25b50fb284446a5240b6021d408fc80ecce36fa321c327b56",
-      "size": 2518434
-    },
-    {
-      "from": "地点复原图.zip/地点复原图/09_新宫.png",
-      "to": "/assets/scenes/chapter1-maps/09-xingong.webp",
-      "sha256": "7117186db43ae02004998e09d12b20f28efdd3db73078a2b72b4817a10f3353d",
-      "size": 2424006
-    },
-    {
-      "from": "地点复原图.zip/地点复原图/10_景亳.png",
-      "to": "/assets/scenes/chapter1-maps/10-jingbo.webp",
-      "sha256": "46981b7836d5f589902e550a1e65001e2289e65d6b33f7bf6989779107190c55",
-      "size": 2486718
     },
     {
       "from": "用户认可的孟津玉匠铺背景（本轮上传，1916×821）",
@@ -400,5 +316,91 @@
       "sha256": "2423de27b9c80453066a59232077adaf6732affa6c0ceae7bfd39de7e87bdbe8"
     }
   ],
-  "note": "孟津三场正式剧情：外侧河门点根据任务在玉匠铺/贞人夜景间切换，内城点在夜访交付后打开营地学舍；其他原地图光点保持不变。"
+  "note": "孟津三场正式剧情：外侧河门点根据任务在玉匠铺/贞人夜景间切换，内城点在夜访交付后打开营地学舍；其他原地图光点保持不变。",
+  "inactive_assets": [
+    {
+      "from": "/ui-room-v9/shortcut-achievement-symbol.png",
+      "to": "/assets/room/shortcut-achievements.webp",
+      "sha256": "cba2efbad24ba167ee5a9592a20331127fd3160de5ab1a6cddb2dfa59f65244e",
+      "size": 310110
+    },
+    {
+      "from": "/ui-room-v9/shortcut-bag-symbol.png",
+      "to": "/assets/room/shortcut-inventory.webp",
+      "sha256": "8e651a4ba493a27413ef8775f03c29d87f50dd5ef1146b31645a7c43b50a2d0f",
+      "size": 236862
+    },
+    {
+      "from": "/ui-room-v9/shortcut-ranking-symbol.png",
+      "to": "/assets/room/shortcut-ranking.webp",
+      "sha256": "50acb7ed819020d629493e7eaa305c72e8e12f51861dc5295bc3d262fd2a155a",
+      "size": 204638
+    },
+    {
+      "from": "/ui-room-v9/shortcut-shop-symbol.png",
+      "to": "/assets/room/shortcut-shop.webp",
+      "sha256": "cb5470eeaf7e88b713f6fb05db6018df2195c1dcd971f0c9d7f0115672788f35",
+      "size": 338416
+    },
+    {
+      "from": "/ui-room-v9/task-separator.png",
+      "to": "/assets/room/task-divider.webp",
+      "sha256": "c705c74a5d71a43f091036cf2295009708a06e7e23bdbde62bd1c7bd44e7f310",
+      "size": 27618
+    },
+    {
+      "from": "地点复原图.zip/地点复原图/01_孟津.png",
+      "to": "/assets/scenes/chapter1-maps/01-mengjin.webp",
+      "sha256": "5a3a02f8b6a82d85eb1b754d1996448074a8be899a62b7726a796d1dd867c2ca",
+      "size": 2548754
+    },
+    {
+      "from": "地点复原图.zip/地点复原图/02_陶寺.png",
+      "to": "/assets/scenes/chapter1-maps/02-taosi.webp",
+      "sha256": "577ec6da5ba793002cf0306944d13276ee039e0ef9c92b7c5a82b2aa53744797",
+      "size": 2560142
+    },
+    {
+      "from": "地点复原图.zip/地点复原图/03_妫汭.png",
+      "to": "/assets/scenes/chapter1-maps/03-guirui.webp",
+      "sha256": "2244de0712969a6455ce0f2be214f5a6ee8a542e40710dacdbaa87685413d443",
+      "size": 2600786
+    },
+    {
+      "from": "地点复原图.zip/地点复原图/04_阳城.png",
+      "to": "/assets/scenes/chapter1-maps/04-yangcheng.webp",
+      "sha256": "84b91de1c29c8f9282e8f531f1256955021b6a6992ab8d3fea3c3ea5679bea11",
+      "size": 2468656
+    },
+    {
+      "from": "地点复原图.zip/地点复原图/05_甘.png",
+      "to": "/assets/scenes/chapter1-maps/05-gan.webp",
+      "sha256": "a4d4d934f952bf599d7caffebe2be9dc30c02c1e0fe0a9aeafff55f5348125f8",
+      "size": 2615584
+    },
+    {
+      "from": "地点复原图.zip/地点复原图/06_斟鄩.png",
+      "to": "/assets/scenes/chapter1-maps/06-zhenxun.webp",
+      "sha256": "559f0e9a8d8be15db902432beab4dbeb49fb19d0605246f69dc5f9559688fa15",
+      "size": 2544070
+    },
+    {
+      "from": "地点复原图.zip/地点复原图/08_西吴壁.png",
+      "to": "/assets/scenes/chapter1-maps/08-xiwubi.webp",
+      "sha256": "62be9663d540c9a25b50fb284446a5240b6021d408fc80ecce36fa321c327b56",
+      "size": 2518434
+    },
+    {
+      "from": "地点复原图.zip/地点复原图/09_新宫.png",
+      "to": "/assets/scenes/chapter1-maps/09-xingong.webp",
+      "sha256": "7117186db43ae02004998e09d12b20f28efdd3db73078a2b72b4817a10f3353d",
+      "size": 2424006
+    },
+    {
+      "from": "地点复原图.zip/地点复原图/10_景亳.png",
+      "to": "/assets/scenes/chapter1-maps/10-jingbo.webp",
+      "sha256": "46981b7836d5f589902e550a1e65001e2289e65d6b33f7bf6989779107190c55",
+      "size": 2486718
+    }
+  ]
 }

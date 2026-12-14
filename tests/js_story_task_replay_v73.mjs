@@ -40,8 +40,8 @@ const quest={id:jade.id,steps:[
 const progress={status:'submitted',steps:Object.fromEntries(quest.steps.map(s=>[s.id,{status:'done',evidence:{safe:true}}]))};
 const snapshot=JSON.stringify(progress);
 const replay=completedSceneReviewEntries(chapter,quest,progress);
-assert.deepEqual(replay.map(x=>x.kind),['dialogue','board','dialogue','dialogue']);
-assert.deepEqual(replay.map(x=>x.targetId),['mengjin-jade-story-opening','mengjin-jade-sixbit',
+assert.deepEqual(replay.map(x=>x.kind),['dialogue','dialogue','dialogue']);
+assert.deepEqual(replay.map(x=>x.targetId),['mengjin-jade-story-opening',
   'mengjin-jade-story-reflection','mengjin-jade-story-report']);
 assert.equal(JSON.stringify(progress),snapshot, 'replay route must not mutate progress');
 progress.steps['solve-jade-board'].status='current';

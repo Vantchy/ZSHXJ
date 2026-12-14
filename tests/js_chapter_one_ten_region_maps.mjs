@@ -40,8 +40,8 @@ const original=await resolveChapterOneRegionArtwork(getChapterOneRegion('gan'));
 assert.equal(original.id,'gan');
 const optional=getChapterOneRegion('mingtiao');
 assert(optional.imageCandidates.length>0);
-assert(candidateRegionMapPaths(11,'mingtiao','鸣条').includes('/assets/scenes/chapter1-maps/11-mingtiao.webp'));
-const probe=await resolveChapterOneRegionArtwork(optional,async path=>path.endsWith('11-mingtiao.png')
+assert(candidateRegionMapPaths(11,'mingtiao','鸣条').includes('/assets/scenes/map-style-c054/mingtiao-native.webp'));
+const probe=await resolveChapterOneRegionArtwork(optional,async path=>path.endsWith('mingtiao-native.webp')
  ? {url:path,width:2100,height:1180} : null);
 assert.equal(probe.width,2100);
 console.log('PASS：27 城池、10 张已登记高清图、可选素材检查、阳城三光点、甘空图');

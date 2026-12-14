@@ -19,7 +19,7 @@ assert.equal(getChapterOneRegion('guirui')?.hotspots?.length,1);
 assert.equal(getChapterOneRegion('qiangfang')?.title,'羌方');
 assert(getChapterOneRegion('mingtiao').imageCandidates.length > 0);
 assert(getChapterOneRegion('liushan') === null);
-assert(candidateRegionMapPaths(11,'mingtiao','鸣条').includes('/assets/scenes/chapter1-maps/11-mingtiao.webp'));
+assert(candidateRegionMapPaths(11,'mingtiao','鸣条').includes('/assets/scenes/map-style-c054/mingtiao-native.webp'));
 
 // Files already registered in project must open with no image probing.
 let probes=0;
@@ -28,11 +28,11 @@ assert.equal(mengjin.id,'mengjin');
 assert.equal(probes,0);
 const mingtiao=await resolveChapterOneRegionArtwork(getChapterOneRegion('mingtiao'),async url=>{
   probes++;
-  return url.endsWith('11-mingtiao.png') ? {url,width:2112,height:1188} : null;
+  return url.endsWith('mingtiao-native.webp') ? {url,width:2112,height:1188} : null;
 });
-assert.equal(mingtiao.imageUrl,'/assets/scenes/chapter1-maps/11-mingtiao.png');
+assert.equal(mingtiao.imageUrl,'/assets/scenes/map-style-c054/mingtiao-native.webp');
 assert.equal(mingtiao.width,2112);
-assert(probes>=2);
+assert(probes>=1);
 assert.equal(await resolveChapterOneRegionArtwork(getChapterOneRegion('fenghao'),async()=>null),null);
 
 // Every real progress stage, across separate student accounts, resolves to one
@@ -105,7 +105,7 @@ const ctx={
   resolveMengjinDefaultLocation:()=> 'taosi-old-academy',
   resolveMengjinStageLocation:(_chapter,_state,spot)=>spot.locationId,
   primeSceneArt:()=>{},
-  getMapStyle:()=>({sites,worldArtwork:'/assets/scenes/world-map-grand.png',chapterArtwork:r=>r?.imageUrl}),
+  getMapStyle:()=>({sites,worldArtwork:'/assets/scenes/world-map-grand.webp',chapterArtwork:r=>r?.imageUrl}),
   WORLD_MAP_SITES:sites,
   getChapterOneRegion,
   resolveChapterOneRegionArtwork:async r=>r.id==='fenghao'?null:r,

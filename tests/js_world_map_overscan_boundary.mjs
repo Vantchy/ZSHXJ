@@ -92,7 +92,7 @@ globalThis.window={innerWidth:1440,innerHeight:900,
 globalThis.requestAnimationFrame=()=>1;
 globalThis.cancelAnimationFrame=()=>{};
 const host=new MockElement('main');
-const map=createPannableMap({host,imageUrl:'/assets/scenes/world-map-grand.png',
+const map=createPannableMap({host,imageUrl:'/assets/scenes/world-map-grand.webp',
   width:image.width,height:image.height,contentBounds:box,
   focus:WORLD_MAP_INITIAL_FOCUS,markers:WORLD_MAP_SITES.map(s=>({...s,
     visual:'circle-label',onActivate(){}}))});
@@ -150,7 +150,7 @@ let worldOpts=null,requestedChapter=null,transitionOpts=null;
 const message={textContent:''};
 const mockRoot={};
 const appCtx={
-  getMapStyle:()=>({sites:WORLD_MAP_SITES,worldArtwork:'/assets/scenes/world-map-grand.png',chapterArtwork:r=>r?.imageUrl}),
+  getMapStyle:()=>({sites:WORLD_MAP_SITES,worldArtwork:'/assets/scenes/world-map-grand.webp',chapterArtwork:r=>r?.imageUrl}),
   activeChapterOneRegionId:()=> 'mengjin', chapters:[{id:'ch1'}], chapterState:()=>({}),
   resolveMengjinDefaultLocation:()=> 'mengjin-jade-courtyard',
   resolveMengjinStageLocation:()=>null,mapStagePreview:()=>null,primeSceneArt:()=>{},
