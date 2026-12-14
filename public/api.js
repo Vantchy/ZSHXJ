@@ -75,7 +75,7 @@ export async function downloadCsv(path) {
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = objectUrl;
-  anchor.download = path.split("?")[0].endsWith("/students.csv") ? "students.csv" : "scores.csv";
+  anchor.download = path.split("?")[0].split("/").pop() || "export.csv";
   document.body.append(anchor);
   anchor.click();
   anchor.remove();

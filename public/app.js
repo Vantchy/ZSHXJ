@@ -358,7 +358,6 @@ function showLanding() {
 function showAuth(mode = "login") {
   page(mode === "login" ? "登录" : "注册", "auth");
   root.setAttribute("data-auth-mode", mode);
-  button('设置', root, showSettings).className = 'auth-settings-entry';
   const form = el("form", undefined, root);
   const account = textField(form, "账号");
   account.minLength = 3;
@@ -972,6 +971,9 @@ function showSettings() {
   if (!fromAuth && !root.classList.contains('page--home')) return;
   const authMode = root.getAttribute('data-auth-mode') || 'login';
   const returnTo = fromAuth ? () => showAuth(authMode) : showHome;
+  renderSettings(returnTo);
+}
+function renderSettings(returnTo) {
   page('', 'settings');
   root.querySelector('.page-title')?.remove();
   el('h1', '设置', root).className = 'settings-page-title';
@@ -1004,7 +1006,69 @@ function showSettings() {
     volumeOut.textContent = `${volumeRange.value}%`;
     storyFeel.setMusicVolume?.(Number(volumeRange.value) / 100);
   });
+  button('致谢', panel, () => showCredits(returnTo));
+  button('问卷填写', panel, () => showQuestionnaire(returnTo));
   button('返回', root, returnTo).className = 'settings-page-back';
+}
+function showCredits(returnTo) {
+  page('', 'settings');
+  root.querySelector('.page-title')?.remove();
+  el('h1', '致谢', root).className = 'settings-page-title credits-title';
+  const panel = el('section', undefined, root);
+  panel.className = 'credits-panel';
+  for (const [heading, text] of [
+    ['技术组第一组（唐逸川、姜栋元、吴健坤）：',
+     '人物运动动画与行走跑步模型、NPC 半身像与全身像、对话跳过与自动倍速、对话进行中回顾、人物跳跃。'],
+    ['技术组第二组（赵笑扬、叶宇辰）：',
+     '重绘地图、侧边指引栏与支线指引、铜钱商店与行囊、塞壬配乐、关卡与章节结算、剧情名词注释。'],
+    ['技术组第三组（万欣琪、夏羽仪）：',
+     '游戏框架与后端、第一章内容落地、对话与任务系统、电路编辑器、界面统一与地图转场、NPC 立绘接入、合并与部署。'],
+    ['剧情组：',
+     '第一章《春风不度玉门关》剧情文本、人物设定、NPC 立绘素材。'],
+    ['指导老师：', '魏钧宇。'],
+  ]) {
+    const row = el('p', undefined, panel);
+    row.className = 'credits-row';
+    el('strong', heading, row);
+    row.append(document.createTextNode(text));
+  }
+  button('返回', root, () => renderSettings(returnTo)).className = 'settings-page-back';
+}
+function showQuestionnaire(returnTo) {
+  page('', 'settings');
+  root.querySelector('.page-title')?.remove();
+  el('h1', '问卷填写', root).className = 'settings-page-title';
+  const panel = el('section', undefined, root);
+  panel.className = 'questionnaire-panel';
+  el('p', '感谢您对铸算·华夏纪的宝贵意见！请填写您认为游戏需要改进的地方：', panel)
+    .className = 'questionnaire-prompt';
+  const box = el('textarea', undefined, panel);
+  box.className = 'questionnaire-box';
+  box.rows = 8;
+  box.setAttribute('aria-label', '游戏改进意见');
+  const status = el('p', '', panel);
+  status.className = 'questionnaire-status';
+  status.setAttribute('role', 'status');
+  const submit = button('提交', panel, async () => {
+    const content = box.value.trim();
+    if (!content) { status.textContent = '请先填写意见再提交。'; return; }
+    if (!hasToken()) { status.textContent = '请先登录后再提交。'; return; }
+    submit.disabled = true;
+    try {
+      await api('POST', '/api/questionnaire', {content});
+      box.value = '';
+      status.textContent = '已提交，感谢您的意见！';
+    } catch (error) {
+      status.textContent = error.message || '提交失败，请稍后再试。';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  submit.className = 'questionnaire-submit';
+  const actions = el('div', undefined, panel);
+  actions.className = 'questionnaire-actions';
+  actions.append(submit);
+  button('返回', actions, () => renderSettings(returnTo)).className = 'settings-page-back';
 }
 /* Map landmarks are image-relative points. 0..1 coordinates keep city
    buttons attached to the actual artwork at every zoom and viewport size. */
