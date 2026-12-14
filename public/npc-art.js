@@ -105,7 +105,7 @@ export function npcArtForLocation(locationId, actor, characters = {}) {
   const group = (actor && (characterGroups[actor.id] || nameGroups[actor.name]))
     || locationGroups[locationId];
   if (!group) return null;
-  return {full:`/assets/room/actors/npc-${group}-full.webp`,portrait:`/assets/room/actors/npc-${group}-portrait.webp`};
+  return {full:`/assets/room/actors/npc-${group}-full${group === 2 ? ' ' : ''}.webp`,portrait:`/assets/room/actors/npc-${group}-portrait.webp`};
 }
 export function dialogueArtForSpeaker(locationId, speaker = {}, characters = {}) {
   const id = protagonistId(speaker);

@@ -4,6 +4,16 @@
  * ornament / variable task wash / dialog content are all separate layers.
  * The page remains viewport-bound, while world objects share one camera.
  */
+/* Speaking character spotlight; below existing dialogue (z26), above scenery. */
+.dialogue-stage-dim{position:absolute;inset:0;z-index:23;background:rgba(8,10,16,.68);opacity:0;pointer-events:none;transition:opacity 320ms ease;}
+.dialogue-stage-dim.is-active{opacity:1;}
+/* Hide scene sprites, shadows and nameplates only while dialogue art is active. */
+#app.page--room .room-stage--portrait-active .room-world .room-actor{visibility:hidden!important;pointer-events:none!important;}
+.dialogue-stage-figure{position:absolute;inset:0;z-index:24;pointer-events:none;display:flex;align-items:center;justify-content:center;padding:16px 12px 225px;box-sizing:border-box;}
+.dialogue-stage-image{display:block;max-height:100%;max-width:min(64%,520px);width:auto;height:auto;object-fit:contain;opacity:0;transform:translateY(10px);transition:opacity 260ms ease,transform 320ms ease;filter:drop-shadow(0 14px 26px rgba(0,0,0,.4));}
+.dialogue-stage-image.is-visible{opacity:1;transform:translateY(0);}
+@media(max-height:620px){.dialogue-stage-figure{padding-bottom:170px;}}
+@media(prefers-reduced-motion:reduce){.dialogue-stage-dim,.dialogue-stage-image{transition:none;transform:none;}}
 #app.page--room {
   --room-ink: #2b231e;
   --room-gold: #d2a15f;
@@ -1850,3 +1860,148 @@
 #app.page--room .npc-dialogue-embed-dim{position:fixed;left:0;right:0;top:var(--ui-header-height,58px);bottom:0;background:rgba(15,13,10,.5);z-index:190;pointer-events:none}
 #app.page--room .npc-dialogue-embed-dim[hidden]{display:none}
 #app.page--room .room-dialogue.room-dialogue--open.room-dialogue--showcase{z-index:200}
+
+/* Cinematic dialogue: approved centered-character composition. */
+#app.page--room .room-stage--cinematic .dialogue-stage-figure{top:23%;padding:0;align-items:flex-start;}
+#app.page--room .room-stage--cinematic .dialogue-stage-image{height:95%;max-height:95%;max-width:66%;object-fit:contain;object-position:top center;}
+#app.page--room .room-stage--cinematic .dialogue-stage-dim{background:rgba(8,10,14,.46);opacity:1;}
+/* Reset inherited bottom-ornament dimensions/background: otherwise its 47px
+   height becomes a dark strip at the top when inset:0 is applied. */
+#app.page--room .room-stage--cinematic::after{content:'';position:absolute;inset:auto 0 0;z-index:25;width:100%;height:3vh;pointer-events:none;background:#161616;border:0;box-shadow:none;opacity:1;box-sizing:border-box;}
+#app.page--room .room-stage--cinematic>.room-dialogue.room-dialogue--open{position:absolute!important;inset:auto 0 0!important;translate:none!important;transform:none!important;width:100%!important;max-width:none!important;height:32%!important;min-height:190px;max-height:none!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;filter:none!important;z-index:26;background:linear-gradient(to bottom,rgba(20,20,20,0),rgba(20,20,20,.76) 45%,#161616 100%)!important;}
+#app.page--room .room-stage--cinematic .room-dialogue--open .npc-dialogue-layout{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;}
+#app.page--room .room-stage--cinematic .npc-dialogue-portrait,#app.page--room .room-stage--cinematic .npc-dialogue-back-arrow{display:none!important;}
+#app.page--room .room-stage--cinematic .room-dialogue--open .npc-dialogue-speaker{position:absolute!important;left:20%!important;top:16%!important;right:8%!important;bottom:auto!important;width:auto!important;height:auto!important;padding:0 0 10px!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.32)!important;background:none!important;box-shadow:none!important;color:#fff!important;font:700 clamp(20px,1.9vw,30px)/1.3 'Noto Serif SC',SimSun,serif!important;display:block!important;writing-mode:horizontal-tb!important;text-orientation:mixed!important;aspect-ratio:auto!important;min-height:0!important;max-height:none!important;visibility:visible!important;opacity:1!important;letter-spacing:.08em!important;white-space:nowrap!important;text-align:left!important;transform:none!important;}
+#app.page--room .room-stage--cinematic .room-dialogue--open .npc-dialogue-body{position:absolute!important;left:20%!important;right:8%!important;top:43%!important;bottom:12%!important;display:flex!important;flex-direction:column;width:auto!important;height:auto!important;padding:0!important;min-height:0;}
+#app.page--room .room-stage--cinematic .room-dialogue--open p.npc-dialogue-line{position:relative!important;inset:auto!important;display:block!important;flex:1;min-height:0;width:100%!important;max-height:none!important;margin:0!important;padding:0!important;overflow:auto!important;color:#fff!important;background:none!important;font:400 clamp(16px,1.45vw,23px)/1.65 var(--room-font)!important;text-shadow:none!important;}
+#app.page--room .room-stage--cinematic .npc-dialogue-controls-row{max-height:none!important;}
+#app.page--room .room-stage--cinematic .room-dialogue--open .npc-dialogue-options{position:relative!important;display:flex!important;flex-wrap:wrap!important;justify-content:flex-end;gap:6px 18px!important;}
+#app.page--room .room-stage--cinematic .npc-dialogue-option{background:none!important;border:0!important;box-shadow:none!important;color:#fff!important;text-shadow:none!important;font:400 clamp(14px,1.2vw,19px)/1.4 var(--room-font)!important;min-height:32px!important;}
+#app.page--room .npc-dialogue-toolbar [data-story-icon='next']{--story-control-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 12h19M15 6l6 6-6 6' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E");}
+#app.page--room .npc-dialogue-toolbar{position:absolute;z-index:180;left:3%;right:4%;top:8%;display:flex;align-items:center;justify-content:space-between;pointer-events:none;}
+#app.page--room .npc-dialogue-toolbar button{pointer-events:auto;display:inline-flex;align-items:center;gap:12px;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:8px!important;min-height:40px;cursor:pointer;color:#fff!important;text-shadow:none!important;font:400 clamp(14px,1.2vw,19px)/1.4 var(--room-font)!important;}
+#app.page--room .npc-dialogue-toolbar button:disabled{opacity:.4;cursor:default;}
+#app.page--room .npc-dialogue-toolbar button:focus-visible{outline:1px solid #fff!important;outline-offset:4px;}
+#app.page--room .npc-dialogue-playback-top{display:flex;align-items:center;gap:clamp(18px,3vw,54px);}
+#app.page--room .npc-dialogue-playback-top[hidden]{display:none!important;}
+#app.page--room .npc-dialogue-toolbar .npc-dialogue-recall-button{font-size:0!important;width:44px;min-width:44px;}
+#app.page--room .npc-dialogue-toolbar .npc-dialogue-recall-button::before{content:'';flex:none;width:30px;height:30px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='M5 5h23v19H13l-8 5zM10 11h13M10 15h13M10 19h9'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;}
+#app.page--room .npc-dialogue-toolbar [data-story-icon]::after{content:'';width:23px;height:23px;background:currentColor;mask:var(--story-control-icon) center/contain no-repeat;}
+#app.page--room .npc-dialogue-toolbar [data-story-icon='play']{--story-control-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 2h20v20H2zM9 6l9 6-9 6z' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E");}
+#app.page--room .npc-dialogue-toolbar [data-story-icon='skip']{--story-control-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 5l9 7-9 7zM13 5l9 7-9 7z' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E");}
+#app.page--room:has(.room-stage--cinematic)>.room-taskbar{display:none!important;pointer-events:none;}
+#app.page--room .room-stage--cinematic>.room-taskbar,#app.page--room .room-stage--cinematic>.room-commands,#app.page--room .room-stage--cinematic>.room-status,#app.page--room .room-stage--cinematic>.room-approach{visibility:hidden;pointer-events:none;}
+/* Full-scene story log; keep the actual game scene and dialogue underneath. */
+#app.page--room .room-stage--cinematic .room-dialogue.room-dialogue--open.room-dialogue--recalling{filter:brightness(.45) saturate(.35)!important;opacity:.35!important;pointer-events:none;}
+#app.page--room .room-stage--cinematic:has(.room-dialogue--recalling)>.npc-dialogue-toolbar{visibility:visible;z-index:180;}
+#app.page--room .room-stage--cinematic:has(.room-dialogue--recalling) .npc-dialogue-recall-button{visibility:hidden;}
+#app.page--room .room-stage--cinematic:has(.room-dialogue--recalling) .npc-dialogue-playback-top{opacity:.3;pointer-events:none;}
+#app.page--room .room-stage--cinematic>.npc-dialogue-recall-dim{position:absolute;inset:0;background:rgba(12,14,17,.66);z-index:170;backdrop-filter:saturate(.35);pointer-events:auto;}
+#app.page--room .room-stage--cinematic>.npc-dialogue-recall-panel{position:absolute;inset:0;z-index:200;display:block;padding:0;color:#fff;background:none;border:0;border-radius:0;box-shadow:none;font:400 clamp(15px,1.45vw,23px)/1.85 var(--room-font);pointer-events:none;}
+#app.page--room .npc-dialogue-recall-panel .npc-dialogue-recall-back{position:absolute;left:3%;top:8%;display:flex;align-items:center;justify-content:center;width:44px;height:40px;padding:8px;border:0;border-radius:0;background:none;box-shadow:none;color:#fff;font-size:0;cursor:pointer;pointer-events:auto;}
+#app.page--room .npc-dialogue-recall-back::before{content:'';width:23px;height:23px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M18 3L5 12l13 9z' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;}
+#app.page--room .npc-dialogue-recall-panel .npc-dialogue-recall-heading{position:absolute;left:13%;top:20%;display:flex;justify-content:flex-start;align-items:baseline;gap:18px;isolation:isolate;}
+#app.page--room .npc-dialogue-recall-heading::before{content:'';position:absolute;z-index:-1;left:-26px;top:50%;width:clamp(46px,5.5vw,84px);aspect-ratio:1;border-radius:50%;background:#ad503c;opacity:.9;transform:translateY(-50%);}
+#app.page--room .npc-dialogue-recall-heading h2{margin:0;color:#fff;font:700 clamp(27px,2.7vw,42px)/1.3 'Noto Serif SC',SimSun,serif;letter-spacing:.13em;}
+#app.page--room .npc-dialogue-recall-heading span{color:#b7b7ba;font:300 clamp(12px,1vw,16px)/1.3 var(--room-font);letter-spacing:.22em;}
+#app.page--room .npc-dialogue-recall-panel .npc-dialogue-recall-list{position:absolute;left:13%;right:3%;top:33%;bottom:10%;padding:4px 5% 16px 0;overflow-y:auto;pointer-events:auto;scrollbar-width:thin;scrollbar-color:#dedede rgba(255,255,255,.12);scrollbar-gutter:stable;}
+#app.page--room .npc-dialogue-recall-list::-webkit-scrollbar{width:3px;}
+#app.page--room .npc-dialogue-recall-list::-webkit-scrollbar-thumb{background:#dedede;}
+#app.page--room .npc-dialogue-recall-list::-webkit-scrollbar-track{background:rgba(255,255,255,.12);}
+#app.page--room .npc-dialogue-recall-list .npc-dialogue-recall-entry{display:grid;grid-template-columns:clamp(22px,2.2vw,34px) minmax(70px,10vw) minmax(0,1fr);gap:0 clamp(12px,2.3vw,36px);align-items:start;margin:0 0 22px;padding:0;color:#fff;background:none;border:0;}
+#app.page--room .npc-dialogue-recall-list .npc-dialogue-recall-entry>strong{grid-column:2;font:600 clamp(14px,1.2vw,19px)/1.85 var(--room-font);color:#f4f4f4;letter-spacing:.02em;padding-top:2px;overflow-wrap:anywhere;}
+#app.page--room .npc-dialogue-recall-list .npc-dialogue-recall-entry p{grid-column:3;margin:0;padding:0;color:#f4f4f4;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;}
+#app.page--room .npc-dialogue-recall-list .npc-dialogue-recall-marker{grid-column:1;display:flex;align-items:center;justify-content:center;width:clamp(22px,2.2vw,34px);aspect-ratio:1;margin-top:4px;padding:0;border:1px solid rgba(255,255,255,.8);border-radius:50%;background:none;box-shadow:none;color:#fff;font-size:0;cursor:pointer;}
+#app.page--room .npc-dialogue-recall-marker::after{content:'';width:50%;height:50%;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3l14 9L7 21z' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") center/contain no-repeat;}
+#app.page--room .npc-dialogue-recall-list .npc-dialogue-recall-continuation{margin-top:-12px;}
+#app.page--room .npc-dialogue-recall-list .is-selected p{color:#f5c6a4;}
+#app.page--room .npc-dialogue-recall-list hr{border-top:1px solid rgba(255,255,255,.15);margin:25px 0;}
+#app.page--room .npc-dialogue-recall-panel>small{position:absolute;left:30%;bottom:4%;font-size:clamp(10px,.9vw,14px);color:#aaa;letter-spacing:.04em;}
+#app.page--room .npc-dialogue-recall-panel button:focus-visible,#app.page--room .npc-dialogue-recall-list:focus-visible{outline:1px solid #ddd;outline-offset:4px;}
+@media(max-width:600px){#app.page--room .room-stage--cinematic .room-dialogue--open .npc-dialogue-speaker{left:8%!important;}#app.page--room .room-stage--cinematic .room-dialogue--open .npc-dialogue-body{left:8%!important;}}
+
+
+/* ===== 全屏旁白（narration-ink） =====
+   只对「旁白」这一种没有角色 id 的台词生效：room.js 会给舞台加
+   room-stage--narration。正式角色对话不带这个类，样式与逻辑都不受影响。 */
+.narration-ink{position:absolute;left:0;top:0;width:100%;height:100%;z-index:60;pointer-events:none;display:block;}
+
+/* 背景再压暗一点，让行楷的字浮出来 */
+#app.page--room .room-stage--narration.room-stage--cinematic .dialogue-stage-dim{background:rgba(8,10,14,.66)!important;opacity:1!important;}
+
+/* 去掉影院带底部的黑条与渐变，对话框变成一层透明的全屏点击区域 */
+#app.page--room .room-stage--narration.room-stage--cinematic::after{display:none!important;}
+#app.page--room .room-stage--narration.room-stage--cinematic>.room-dialogue.room-dialogue--open{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important;z-index:26;}
+
+/* 名字条与正文交给 canvas 画，DOM 里的文字只留无障碍信息 */
+#app.page--room .room-stage--narration.room-stage--cinematic .room-dialogue--open .npc-dialogue-speaker{display:none!important;}
+#app.page--room .room-stage--narration.room-stage--cinematic .room-dialogue--open .npc-dialogue-body{position:absolute!important;left:0!important;right:0!important;top:0!important;bottom:0!important;display:block!important;width:100%!important;height:100%!important;padding:0!important;}
+#app.page--room .room-stage--narration.room-stage--cinematic .room-dialogue--open p.npc-dialogue-line{color:transparent!important;text-shadow:none!important;overflow:hidden!important;pointer-events:none!important;}
+
+/* 「继续」挪到屏幕正下方，用行楷淡字 */
+#app.page--room .room-stage--narration.room-stage--cinematic .room-dialogue--open .npc-dialogue-options{position:absolute!important;left:0!important;right:0!important;bottom:5vh!important;display:flex!important;flex-wrap:wrap!important;justify-content:center!important;gap:0!important;}
+#app.page--room .room-stage--narration.room-stage--cinematic .room-dialogue--open .npc-dialogue-option{color:rgba(246,241,230,.6)!important;font:400 clamp(14px,1.1vw,17px)/1.4 '华文行楷',"STXingkai",'楷体',KaiTi,serif!important;letter-spacing:.34em!important;padding:8px 14px!important;}
+#app.page--room .room-stage--narration.room-stage--cinematic .room-dialogue--open .npc-dialogue-option:hover,
+#app.page--room .room-stage--narration.room-stage--cinematic .room-dialogue--open .npc-dialogue-option:focus-visible{color:#f6f1e6!important;}
+
+/* ===== 双人立绘（参考图：左 NPC / 右主角，谁说话谁亮） ===== */
+.duo-stage{position:absolute;inset:0;z-index:24;pointer-events:none;overflow:hidden;}
+.duo-slot{position:absolute;bottom:0;height:100%;display:flex;align-items:flex-end;justify-content:center;
+  transition:opacity .32s ease,filter .32s ease;}
+.duo-slot--left{left:31%;transform:translateX(-50%);}
+.duo-slot--right{left:69%;transform:translateX(-50%);}
+.duo-slot .duo-image{height:86%;width:auto;max-width:none;object-fit:contain;object-position:bottom center;
+  opacity:0;transform-origin:bottom center;
+  filter:drop-shadow(0 14px 24px rgba(0,0,0,.42));
+  transition:opacity .38s ease,filter .32s ease,transform .32s ease;}
+.duo-slot.is-ready .duo-image{opacity:1;}
+
+/* 听的一方压暗收小，说的一方原样 */
+.duo-stage[data-speaker="left"] .duo-slot--right .duo-image,
+.duo-stage[data-speaker="right"] .duo-slot--left .duo-image{
+  filter:brightness(.62) saturate(.72) drop-shadow(0 14px 24px rgba(0,0,0,.42));
+  transform:scale(.972);
+}
+/* 旁白句整屏交给书写特效，两个人一起退场 */
+.duo-stage--muted .duo-slot .duo-image{opacity:0;}
+
+/* 换人：旧图留一层慢慢隐去，新图淡入并微微起身，不做硬切 */
+.duo-slot .duo-image{translate:0 10px;transition:opacity .38s ease,filter .32s ease,transform .32s ease,translate .42s cubic-bezier(.2,.7,.3,1);}
+.duo-slot.is-ready .duo-image{translate:0 0;}
+.duo-slot .duo-image--ghost{position:absolute;left:50%;bottom:0;opacity:1;translate:0 0;
+  transform:translateX(-50%);
+  transition:opacity .26s ease,translate .26s ease;}
+.duo-slot .duo-image--ghost.is-out{opacity:0;translate:0 14px;}
+
+/* 双人时不再显示原来的单人居中立绘 */
+#app.page--room .room-stage--duo .dialogue-stage-figure{display:none!important;}
+#app.page--room .room-stage--duo.room-stage--cinematic .dialogue-stage-dim{background:rgba(8,10,14,.52);}
+@media (max-width:900px){
+  .duo-slot--left{left:24%;}
+  .duo-slot--right{left:76%;}
+  .duo-slot .duo-image{height:78%;}
+}
+
+/* ===== 多 NPC 时，能推进剧情的那个周身发亮 ===== */
+#app.page--room .room-actor--npc.room-actor--glow[data-visual-actor] .room-actor-body{
+  filter:drop-shadow(0 2px 2px #3b30234f)
+         drop-shadow(0 0 14px rgba(255,244,214,.98))
+         drop-shadow(0 0 34px rgba(255,208,128,.85))
+         drop-shadow(0 0 64px rgba(255,186,92,.55));
+  animation:actor-breath var(--actor-rest-length,4.2s) ease-in-out infinite,
+            room-npc-glow 3.4s ease-in-out infinite;
+}
+@keyframes room-npc-glow{
+  0%,100%{filter:drop-shadow(0 2px 2px #3b30234f)
+                  drop-shadow(0 0 12px rgba(255,244,214,.9))
+                  drop-shadow(0 0 30px rgba(255,208,128,.7))
+                  drop-shadow(0 0 56px rgba(255,186,92,.42))}
+  50%{filter:drop-shadow(0 2px 2px #3b30234f)
+              drop-shadow(0 0 18px rgba(255,248,224,1))
+              drop-shadow(0 0 44px rgba(255,214,140,.95))
+              drop-shadow(0 0 84px rgba(255,192,100,.68))}
+}
+#app.page--room .room-actor--npc.room-actor--glow:not([data-visual-actor]) .room-actor-body{
+  box-shadow:0 0 0 1px rgba(255,236,190,.85),0 0 22px rgba(255,206,120,.55)!important;
+}
+#app.page--room .room-actor--npc.room-actor--glow .room-actor-nametag{filter:brightness(1.12);}

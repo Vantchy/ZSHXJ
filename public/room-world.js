@@ -4,7 +4,7 @@
  * Older scenes still create one NPC at exactly x=583.
  */
 import {createHaiJumpRig} from './hai-jump-rig.js?v=cast-motion-20261201';
-import {createHaiWalkRig} from './hai-walk-rig.js?v=hai-live-20261204';
+import {createHaiWalkRig} from './hai-walk-rig.js?v=chou-natural-20261213';
 export const ROOM_WORLD_WIDTH = 1024;
 export const ROOM_NPC_X = 583;
 export const ROOM_OBJECT_X = 960;
@@ -94,8 +94,12 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   player.setAttribute('aria-label', '可移动角色');
   element('span', 'room-actor-shadow', player).setAttribute('aria-hidden', 'true');
   const jumpLayer = element('span', 'room-actor-jump-layer', player);
-  element('span', 'room-actor-body', jumpLayer).setAttribute('aria-hidden', 'true');
+  const playerBody=element('span', 'room-actor-body', jumpLayer);
+  playerBody.setAttribute('aria-hidden', 'true');
   const playerArt = dress(player, playerName);
+  // Authored players always use side skins. Never expose the front portrait
+  // underneath fading/loading locomotion layers (NPC portraits are separate).
+  if(playerArt)playerBody.style.display='none';
   const walkLayer = playerArt ? element('span', 'room-calibrated-walk-layer', jumpLayer) : null;
   const sideIdleLayer = playerArt ? element('span', 'room-side-idle-layer', jumpLayer) : null;
   const haiJumpLayer = playerArt ? element('span', 'room-hai-jump-layer', jumpLayer) : null;
@@ -111,8 +115,12 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   if (playerArt) {
     player.style.setProperty('--actor-calibrated-walk', `url("${CALIBRATED_WALKS[playerArt.role]}")`);
     player.style.setProperty('--actor-calibrated-aspect', playerArt.role === 'hai' ? String(520 / 695) : String(600 / 695));
-    const side = playerArt.role === 'hai' ? 'hai-side-idle-warm.webp' : playerArt.role === 'chou' ? 'chou-side-idle-relaxed.webp' : `${playerArt.role}-side-idle.webp`;
+    const side = playerArt.role === 'hai' ? 'hai-side-idle-warm.webp' : playerArt.role === 'chou' ? 'chou-side-idle-slim.webp' : `${playerArt.role}-side-idle.webp`;
     player.style.setProperty('--actor-side-idle', `url("/assets/room/actors/${side}")`);
+    player.style.setProperty('--side-idle-opacity','1');
+    player.style.setProperty('--hai-walk-blend','0');
+    player.style.setProperty('--actor-direction','-1');
+    player.setAttribute('data-hai-facing','left');
   }
   if(haiWalkRig) player.style.setProperty('--actor-calibrated-aspect', String(520/695));
   let walkBlend = 0;
@@ -128,6 +136,18 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   let artAspect = ART_ASPECT;
   let activeNpcId = placements[0].id;
   let observer;
+  // 一屋子里有几个 NPC 时，只有一个能推进剧情：给这个人描一圈光，
+  // 让玩家一眼知道该去找谁。ids 为空表示都不点亮。
+  function setGlowNpc(ids) {
+    const list = ids == null ? [] : (Array.isArray(ids) ? ids : [ids]);
+    const wanted = new Set(list);
+    for (const actor of actors) {
+      const on = wanted.has(actor.id);
+      if (actor.element.classList.contains('room-actor--glow') !== on) {
+        actor.element.classList.toggle('room-actor--glow', on);
+      }
+    }
+  }
   function activeNpcX() {
     return actors.find(actor => actor.id === activeNpcId)?.x ?? ROOM_NPC_X;
   }
@@ -205,16 +225,19 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
           stride %= playerArt.stride / 2;
           stage.dispatchEvent?.(new Event("zshxj:room-step", {bubbles:true}));
         }
-      } else { stride = 0; }
+      } else {
+        stride = 0;
+        if(playerArt?.role==='chou' && !motion.jumping)haiWalkRig?.update(0,false,delta);
+      }
       if (walkLayer) {
-        const walking = moving && !motion.jumping && !inDialogue;
-        const duration = walking ? .12 : .16;
+        const walking = moving && !motion.jumping && !inDialogue && walkLayer.dataset.skeletonReady==='true';
+        const duration = playerArt?.role==='chou'?(walking?.16:.24):(walking?.12:.16);
         const step = Math.max(0, Math.min(delta, .06)) / duration;
         walkBlend = walking ? Math.min(1, walkBlend + step) : Math.max(0, walkBlend - step);
         if(walking && gait==='jump' && haiWalkRig) walkBlend=1;
         if (motion.jumping || inDialogue) walkBlend = 0;
         player.style.setProperty('--hai-walk-blend', String(walkBlend));
-        const sideIdle = !moving && haiFacing !== 'front' && (!inDialogue || Boolean(playerArt));
+        const sideIdle = !motion.jumping && haiFacing !== 'front';
         player.style.setProperty('--side-idle-opacity', sideIdle ? String(1 - walkBlend) : '0');
         if (haiJumpLayer) {
           const jump = motion.jumping && !inDialogue;
@@ -261,7 +284,7 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   layout(true);
   setActiveNpc(activeNpcId);
   return {
-    update, toWorld, screenX, setActiveNpc,
+    update, toWorld, screenX, setActiveNpc, setGlowNpc,
     metrics: () => ({viewportWidth:w, viewportHeight:h, sceneWidth:sceneW, cameraX, units}),
     dispose() { haiWalkRig?.dispose(); haiJumpRig?.dispose(); observer?.disconnect(); if (!observer) window.removeEventListener('resize', resize); },
   };

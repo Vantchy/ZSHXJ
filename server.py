@@ -926,7 +926,7 @@ class GameHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
 
-def create_server(host="127.0.0.1", port=8765, db_path=None):
+def create_server(host="127.0.0.1", port=8878, db_path=None):
     db_path = Path(db_path or os.getenv("GAME_DB", DEFAULT_DB)).resolve()
     db.init(db_path)
     lc.publish(db_path)  # Freeze versioned hidden tests before accepting traffic.
@@ -936,7 +936,7 @@ def create_server(host="127.0.0.1", port=8765, db_path=None):
 def main():
     parser = argparse.ArgumentParser(description="铸算·华夏纪 · 教学游戏与数字电路服务")
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=8878)
     parser.add_argument("--db", default=os.getenv("GAME_DB", str(DEFAULT_DB)))
     parser.add_argument("--init-admin", action="store_true", help="创建管理员账号")
     parser.add_argument("--init-teacher", action="store_true", help="本地命令创建教师账号")

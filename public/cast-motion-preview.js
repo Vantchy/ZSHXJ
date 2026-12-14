@@ -1,5 +1,5 @@
 import {JUMP_ENABLED} from './motion-features.js';
-import {createHaiWalkRig} from './hai-walk-rig.js?v=inward-20261206';
+import {createHaiWalkRig} from './hai-walk-rig.js?v=chou-natural-20261213';
 const roles={zi:'子',chou:'丑',yin:'寅',mao:'卯'};
 const actions={idle:'静止',walk:'行走',run:'跑步',...(JUMP_ENABLED?{walkJump:'行走跳跃',runJump:'跑步跳跃'}:{})};
 const actor=document.querySelector('#actor'),figure=document.querySelector('#figure');
@@ -24,7 +24,7 @@ function load(){
     const image=new Image();image.alt=`${roles[role]} · 侧身静止`;
     image.style.cssText='display:block;width:100%;height:100%;object-fit:contain';
     image.onload=()=>{if(image.parentNode===figure)figure.dataset.skeletonReady='true';};
-    image.src=`/assets/room/actors/${role==='chou'?'chou-side-idle-relaxed':role+'-side-idle'}.webp`;
+    image.src=`/assets/room/actors/${role==='chou'?'chou-side-idle-slim':role+'-side-idle'}.webp`;
     figure.append(image);
   }else rig=createHaiWalkRig(figure,role);
   elapsed=0;refresh();

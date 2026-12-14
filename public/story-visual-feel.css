@@ -341,7 +341,7 @@
   transform:translateX(-50%) scaleX(var(--actor-direction,1));
   background:var(--actor-still) center bottom/contain no-repeat!important;
   animation:none;
-  opacity:calc((1 - var(--hai-walk-blend,0)) * (1 - var(--side-idle-opacity,0)));
+  opacity:0;
 }
 #app.page--room .room-actor--player[data-visual-actor] .room-calibrated-walk-layer,
 #app.page--room .room-actor--player[data-visual-actor] .room-side-idle-layer {

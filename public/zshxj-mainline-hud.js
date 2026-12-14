@@ -105,9 +105,13 @@ function repaintHud(){
   sameText(hintNode,hint);
   sameText(headingNode,'当前任务');
 
-  if(inRoom&&!app.querySelector('.room-stage--story-preview')&&entry&&taskbar.hidden
-    &&!app.querySelector('.npc-dialogue-recall-panel'))
+  const dialogueActive=inRoom&&Boolean(app.querySelector('.room-stage--cinematic,.room-dialogue--open,.room-dialogue.is-open'));
+  if(dialogueActive){
+    if(!taskbar.hidden)taskbar.hidden=true;
+  }else if(inRoom&&!app.querySelector('.room-stage--story-preview')&&entry&&taskbar.hidden
+    &&!app.querySelector('.npc-dialogue-recall-panel')){
     taskbar.hidden=false;
+  }
 }
 
 function scheduleHud(){

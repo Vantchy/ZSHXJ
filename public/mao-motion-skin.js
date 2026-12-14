@@ -110,6 +110,16 @@ export function repairMaoParts(parts,image){
       // The far open hand is also part of the original body silhouette.
       ctx.save();ctx.beginPath();ctx.rect(151,345,30,76);ctx.clip();
       ctx.drawImage(image,186,427,30,76,151,345,30,76);ctx.restore();
+      // Open the front (left-facing) skirt gradually below the belt. Anchor
+      // the rear edge so the extra volume extends forward, preserving folds.
+      const fuller=document.createElement('canvas');fuller.width=520;fuller.height=695;
+      const fullerCtx=fuller.getContext('2d');
+      for(let y=0;y<695;y++){
+        const t=Math.max(0,Math.min(1,(y-400)/180));
+        const fullness=.085*t*t*(3-2*t),scale=1+fullness;
+        fullerCtx.drawImage(canvas,0,y,520,1,-374*fullness,y,520*scale,1);
+      }
+      return {...part,pivot,image:fuller};
     }
     return {...part,pivot,image:canvas};
   });

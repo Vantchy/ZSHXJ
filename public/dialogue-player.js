@@ -1,3 +1,4 @@
+import {isGoldLine} from './dialogue-gold.js?v=gold-20261210-2';
 import {splitDialogueLines} from './dialogue-lines.js?v=dialogue-20261129';
 /**
  * Linear dialogue/paragraph player. No DOM, navigation, quests or save writes.
@@ -6,6 +7,7 @@ import {splitDialogueLines} from './dialogue-lines.js?v=dialogue-20261129';
  */
 export function createDialoguePlayer({
   dialogues, entryId, characters = {}, onChange = () => {}, onFinish = () => {},
+  seamless = false, onBoundary = null,
   delay = 30, inputDelay = 160, now = () => Date.now(),
   schedule = (fn, ms) => setTimeout(fn, ms), cancel = (id) => clearTimeout(id),
 }) {
@@ -44,6 +46,7 @@ export function createDialoguePlayer({
   let index = 0;
   let letters = [];
   let cursor = 0;
+  let goldProgress = 0;
   let phase = 'typing';
   let timer = null;
   let disposed = false;
@@ -54,11 +57,17 @@ export function createDialoguePlayer({
   const history = [];
   let historyIndex = -1;
 
+  function linearTarget() {
+    if(!seamless || current.options?.length!==1) return null;
+    const target=nodes.get(current.options[0].target.id);
+    // Authored loops still require a deliberate choice; never auto-loop.
+    return history.some(e=>e.paragraphId===target.id) ? null : target;
+  }
   function snapshot() {
     const line = current.lines[index];
     const record = characters[line.speaker.characterId] || {};
     return {
-      paragraphId: current.id, lineIndex: index, phase, auto, speed, paused, cursor,
+      paragraphId: current.id, lineIndex: index, phase, auto, speed, paused, cursor, goldProgress,
       terminal: index===current.lines.length-1 && !current.options?.length,
       historyIndex, history:history.map(e => ({...e})),
       canGoBack: historyIndex > 0,
@@ -79,28 +88,36 @@ export function createDialoguePlayer({
   function plan() {
     clearTimer();
     if (disposed || paused) return;
-    if (auto && (phase === 'choices' || phase === 'end')) { auto=false; emit(); return; }
+    if (auto && (phase === 'choices' || (phase === 'end' && !onBoundary))) { auto=false; emit(); return; }
     const epoch=generation;
+    const goldLastAt=now();
     if (phase==='typing') timer=schedule(() => {
       if(disposed || paused || generation!==epoch) return;
-      cursor++;
-      if(cursor>=letters.length) complete();
+      if (isGoldLine(current.lines[index].text)) {
+        goldProgress = Math.min(1, goldProgress + (now()-goldLastAt)/Math.max(1,letters.length*delay)*(auto?speed:1));
+        cursor = Math.floor(goldProgress*letters.length);
+      } else cursor++;
+      if((isGoldLine(current.lines[index].text) ? goldProgress>=1 : cursor>=letters.length)) complete();
       else {emit();plan();}
-    }, delay/(auto?speed:1));
-    else if(auto && phase==='line') timer=schedule(() => {
+    }, isGoldLine(current.lines[index].text) ? 16 : delay/(auto?speed:1));
+    else if(auto && (phase==='line' || (phase==='end' && onBoundary))) timer=schedule(() => {
       if(disposed || paused || generation!==epoch) return;
       if(historyIndex < history.length-1) {auto=false;emit();return;}
-      index++;startLine();
+      if(phase==='end') {onBoundary();return;}
+      if(index===current.lines.length-1 && linearTarget()) {current=linearTarget();index=0;}
+      else index++;
+      startLine();
     }, Math.max(1000,Math.min(6000,700+letters.length*70))/speed);
   }
   function complete() {
     clearTimer();
     cursor = letters.length;
+    goldProgress = 1;
     // While reviewing, Continue retraces the selected path instead of asking
     // the same choice again or executing any task/navigation side effect.
-    phase = historyIndex < history.length - 1 || index < current.lines.length - 1 ? 'line'
+    phase = historyIndex < history.length - 1 || index < current.lines.length - 1 || linearTarget() ? 'line'
       : current.options?.length ? 'choices' : 'end';
-    if (phase==='choices' || phase==='end') auto=false;
+    if (phase==='choices' || (phase==='end' && !onBoundary)) auto=false;
     emit(); plan();
   }
   function startLine({remember = true, full = false} = {}) {
@@ -113,6 +130,7 @@ export function createDialoguePlayer({
     }
     letters = Array.from(current.lines[index].text);
     cursor = 0;
+    goldProgress = 0;
     phase = 'typing';
     if (full) { complete(); return; }
     emit();
@@ -162,9 +180,23 @@ export function createDialoguePlayer({
       if (phase === 'choices' || !allowInput()) return false;
       if (phase === 'typing') complete();
       else if (historyIndex < history.length - 1) { historyIndex += 1; restoreHistory(); }
-      else if (phase === 'line') { index += 1; startLine(); }
+      else if (phase === 'line') {
+        if(index===current.lines.length-1 && linearTarget()) {current=linearTarget();index=0;}
+        else index += 1;
+        startLine();
+      }
       else if (phase === 'end') { finished = true; dispose(); onFinish(); }
       return true;
+    },
+    seekHistory(targetIndex, entries = history) {
+      // Only the caller's already-displayed recall path is supplied here.
+      // Preserve its forward path; revisiting dialogue never chooses a branch.
+      if(disposed || finished || !Number.isInteger(targetIndex) || targetIndex<0 || targetIndex>=entries.length) return false;
+      if(entries.some(e=>!nodes.has(e.paragraphId)||!Number.isInteger(e.lineIndex)||e.lineIndex<0||e.lineIndex>=nodes.get(e.paragraphId).lines.length)) return false;
+      const path=entries.map(e=>({paragraphId:e.paragraphId,lineIndex:e.lineIndex}));
+      auto=false;paused=false;clearTimer();
+      history.splice(0,history.length,...path);historyIndex=targetIndex;
+      restoreHistory();return true;
     },
     previous() {
       // Back is independent of the forward/choice input cooldown. Otherwise

@@ -25,4 +25,19 @@ assert.equal(historyPlayer.getState().history.length,2,'History contains only vi
 historyPlayer.previous();assert.equal(historyPlayer.getState().fullText,'B1');
 historyPlayer.advance();assert.equal(historyPlayer.getState().fullText,'B2');
 historyPlayer.dispose();
-console.log('D01-D04/D06-D07/D09-D12: deterministic player/split/recall assertions PASS');
+// A scene's one-way paragraph links are not separate choice screens.
+{
+ const dialogues=[{id:'s1',lines:[line('一')],options:[{text:'下一段',target:{type:'dialogue',id:'s2'}}]},
+  {id:'s2',lines:[line('二')]}];
+ const player=createDialoguePlayer({...options,dialogues,entryId:'s1',seamless:true,delay:0});
+ player.start();assert.equal(player.getState().phase,'line');
+ player.advance();assert.equal(player.getState().paragraphId,'s2');
+ player.previous();player.advance();assert.equal(player.getState().fullText,'二');player.dispose();
+ let boundaries=0;
+ const auto=createDialoguePlayer({...options,dialogues,entryId:'s1',seamless:true,delay:0,onBoundary:()=>boundaries++});
+ auto.start();auto.setAuto(true);tick();assert.equal(auto.getState().paragraphId,'s2');
+ tick();assert.equal(boundaries,1);assert.equal(auto.getState().auto,true);auto.dispose();
+ const loop=createDialoguePlayer({...options,dialogues:[{id:'l',lines:[line('循环')],options:[{text:'重复',target:{type:'dialogue',id:'l'}}]}],entryId:'l',seamless:true,delay:0});
+ loop.start();assert.equal(loop.getState().phase,'choices');loop.dispose();
+}
+console.log('Dialogue PASS: split/history, seamless paragraph links, automatic boundary and protected loops');

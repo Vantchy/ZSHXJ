@@ -1,0 +1,6 @@
+/* Preview shell only. Dialogue frame, typography, nameplate and controls use the game's original stylesheets. */
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+#app.page--room{margin:0;padding:0;width:100%;height:100%;min-height:100vh}
+#app.page--room .preview-stage{position:relative;width:100%;height:100vh;min-height:0;margin:0;padding:0;background:url('/assets/scenes/mengjin-jade-workshop.webp') center/cover no-repeat}
+.preview-tools{position:fixed;z-index:100;top:12px;left:12px;right:12px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;width:fit-content;max-width:calc(100vw - 24px);padding:8px 14px;background:rgba(246,232,201,.93);color:#342218;border:1px solid #a98a57;border-radius:4px;font:13px/1.5 'Microsoft YaHei',sans-serif}
+.preview-tools a{color:#604321}
