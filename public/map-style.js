@@ -1,4 +1,4 @@
-import { createPannableMap as redrawnCamera } from './map-styles/redrawn/map-viewport.js?v=river-fx-14';
+import { createPannableMap as redrawnCamera } from './map-styles/redrawn/map-viewport.js?v=cloud-fx-5';
 import { mountActiveStoryLocators as redrawnLocators } from './map-styles/redrawn/story-location-marker.js';
 import { WORLD_MAP_SITES as redrawnSites } from './map-styles/redrawn/world-map-sites.js';
 import { WORLD_ARTWORK, chapterMapArtwork } from './map-styles/redrawn/map-artwork.js?v=river-fx-12';

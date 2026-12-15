@@ -5,7 +5,7 @@ import {renderGlossaryText, closeGlossaryPopover} from './glossary-annotator.js'
 import { showCircuitResult } from "./circuit-result-overlay.js";
 import { syncVisibleWallets, showCoinDeltaFloat, playCoinFeedbackSound } from "./wallet-feedback.js";
 import { mountStoryFeel } from "./story-feel.js";
-import { getMapStyle, syncMapStylePage } from "./map-style.js?v=river-fx-14";
+import { getMapStyle, syncMapStylePage } from "./map-style.js?v=cloud-fx-5";
 import {
   api, hasToken, setToken, clearToken, getAuthSnapshot, isAuthSnapshotCurrent,
   downloadCsv, asBase64,
