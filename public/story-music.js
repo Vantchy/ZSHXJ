@@ -80,7 +80,7 @@ const TRACKS = Object.freeze(Object.fromEntries(ROWS.map(([id, gain, title, albu
 const PAGES = Object.freeze({
   landing: 'qi-mo',
   auth: 'chun-lan',
-  home: 'chun-fen',
+  home: 'xiang-jian-huan',
   'map-world': 'vantchy-world',
   'map-region': 'sui-shi-qi-xiang',
   level: 'storyteller',
