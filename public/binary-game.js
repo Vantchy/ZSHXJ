@@ -45,16 +45,14 @@ function runtime() {
 }
 
 const template = `
-  <button type="button" class="bg-manual bg-text" data-action="help">操作手册</button>
   <section class="bg-screen bg-home" data-screen="home" aria-label="二进制游戏玩法">
     <h2 class="bg-title">玩法</h2>
-    <p class="bg-intro">十个按键，两种状态。<br>在时间耗尽前，把十进制数拆成二的幂，点亮对应的位。</p>
+    <p class="bg-intro">每局开始时有 10 秒答题时间，你需要将给出的十进制数转换为二进制数。点击圆形按钮或按数字键 0 至 9 可以切换对应的二进制位，按回车键提交答案，按退格键清空输入。每答对一题，都会获得分数，并增加剩余时间。</p>
     <dl class="bg-stats bg-records">
       <div><dt>历史最高分</dt><dd data-field="best">0</dd></div>
       <div><dt>游玩次数</dt><dd data-field="plays">0</dd></div>
     </dl>
     <button type="button" class="bg-button bg-primary bg-start" data-action="start">开始游戏</button>
-    <p class="bg-hint">数字键 0–9 切换对应位 · 回车提交 · 退格清空</p>
     <p class="bg-storage-note" data-field="storageNote" role="status" hidden>本地存档不可用，成绩仅在本次页面中保留。</p>
   </section>
   <section class="bg-screen bg-game" data-screen="game" aria-label="二进制挑战" hidden>
@@ -93,17 +91,6 @@ const template = `
       <button type="button" class="bg-button bg-outline" data-action="home">返回</button>
     </div>
   </section>
-  <dialog class="bg-dialog bg-help" aria-label="操作手册">
-    <h2>操作手册</h2>
-    <h3>把十进制拆成二的幂</h3>
-    <p>目标范围为 0–1023。每局从 0–7 的小数字开始，前 20 题都在 0–64 内，之后整体波动上升，并有 25% 的机会穿插 0–64 的小数字练习题。练习题不会重置整体难度进度。</p>
-    <p>按数字键 0–9 切换对应的 2⁰–2⁹，圆内 0 / 1 代表熄灭 / 点亮，再按一次即可熄灭。主键盘、小键盘及点击圆位均可操作，回车提交，退格清空。</p>
-    <p class="bg-example">42 = 2⁵ + 2³ + 2¹ = 32 + 8 + 2<br>按 5、3、1，再按回车提交。</p>
-    <p><b>计时：</b>初始 10 秒。每次答对，将下一题奖励秒数累加到剩余时间：第 2–10 题各加 8 秒，第 11–15 题各加 7 秒，第 16–20 题各加 6 秒，第 21–25 题各加 5 秒，第 26 题起各加 4 秒。例如剩余 6 秒时答对并奖励 8 秒，就变为 14 秒。过题特效、弹窗和切换页面期间倒计时持续运行。</p>
-    <p><b>得分：</b>每答对一题，获得该数字的二进制位数分。例如 42 → 101010 → 6 分；0 记 1 位，单题最高 10 分。输错可继续修改，无额外扣分。</p>
-    <p><b>记录：</b>每局结束后保存历史最高分和游玩次数。平均答题时间只统计已答对的题目，从题目出现至正确提交，包含改错时间，不含过题动画和未完成题目。记录保存在当前浏览器，清除网站数据会丢失。</p>
-    <div class="bg-dialog-actions"><button type="button" class="bg-button bg-primary" data-action="close-help">明白了</button></div>
-  </dialog>
   <dialog class="bg-dialog bg-quit" aria-label="结束本局确认">
     <h2>要结束这局挑战吗？</h2>
     <p>已获得的分数会保留，确认期间倒计时仍在继续。</p>
@@ -233,8 +220,8 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
   panel.className = 'bg-panel';
   panel.setAttribute('aria-label','二进制游戏');
   panel.innerHTML = template;
-  // 素材层不是按钮伪元素，免受全局 ui-unified 的 transform 快照覆盖。
-  for (const button of panel.querySelectorAll('.bg-button, .bg-manual')) {
+  // 统一复用器件卡回纹素材，保留独立装饰层以隔离全局按钮样式。
+  for (const button of panel.querySelectorAll('.bg-button')) {
     const label = document.createElement('span');
     label.className = 'bg-action-label';
     label.textContent = button.textContent;
@@ -253,13 +240,9 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
   const tabs = [...nav.querySelectorAll('[data-tab]')];
   const bits = panel.querySelector('.bg-bits');
   const progress = panel.querySelector('progress');
-  const help = panel.querySelector('.bg-help'), quit = panel.querySelector('.bg-quit');
-  const manual = panel.querySelector('.bg-manual');
+  const quit = panel.querySelector('.bg-quit');
   const bitButtons = [];
   let active = false, disposed = false, lastState, lastRound, lastPhase;
-  locateArtGroup('circuit-actions', ['action-neutral.webp']).then(root => {
-    if (!disposed && root) host.dataset.bgActionArt = root;
-  });
   locateArtGroup('circuit-bar', ['meander-divider.webp','corner-tl.webp','corner-bl.webp']).then(root => {
     if (!disposed && root) host.dataset.bgBarArt = root;
   });
@@ -269,7 +252,6 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
     if (fields[key].textContent !== s) fields[key].textContent = s;
   }
   function closeDialogs() {
-    if (help.open) help.close();
     if (quit.open) quit.close();
   }
   for (let i=0; i<10; i++) {
@@ -302,7 +284,6 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
     if (disposed || !active) return;
     const changed = s.state !== lastState;
     for (const screen of screens) screen.hidden = screen.dataset.screen !== s.state;
-    manual.hidden = s.state === 'over';
     text('best',s.records.best); text('plays',s.records.plays);
     fields.storageNote.hidden = s.storageOK;
     fields.resultStorage.hidden = s.storageOK;
@@ -360,14 +341,12 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
   tabs.forEach(b=>b.addEventListener('click',()=>select(b.dataset.tab)));
   function openQuit() {
     rt.refresh();
-    if (rt.snapshot().state === 'game' && !quit.open && !help.open) quit.showModal();
+    if (rt.snapshot().state === 'game' && !quit.open) quit.showModal();
   }
   panel.addEventListener('click', event => {
     const b = event.target.closest('button[data-action]');
     if (!b || b.disabled || !active) return;
     switch(b.dataset.action) {
-      case 'help': if (!help.open && !quit.open) help.showModal(); break;
-      case 'close-help': help.close(); break;
       case 'quit': openQuit(); break;
       case 'cancel-quit': quit.close(); break;
       case 'confirm-quit': action('finish'); if (quit.open) quit.close(); break;
@@ -410,7 +389,6 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
       effects.dispose();
       viewport.inert = false;
       delete host.dataset.binaryTab;
-      delete host.dataset.bgActionArt;
       delete host.dataset.bgBarArt;
       nav.remove(); panel.remove();
       // 本局的截止时间和结算由共享状态持有，离开 SPA 工坊也不暂停。
