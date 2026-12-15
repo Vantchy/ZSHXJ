@@ -149,33 +149,33 @@
   inset:var(--ui-header-height,58px) 0 0 var(--bg-nav-width);
   background:transparent!important;box-shadow:none!important;color:var(--bg-ink);
   overflow:auto;overscroll-behavior:contain;
-  padding:clamp(46px,6vh,70px) clamp(16px,4.4vw,68px) 26px;
+  padding:clamp(26px,4vh,48px) clamp(14px,3.5vw,52px) 24px;
   outline:none;display:flex;flex-direction:column;align-items:center;justify-content:safe center;
 }
 #app.page--workshop-page .bg-panel[hidden],
 #app.page--workshop-page .bg-panel [hidden] {display:none!important}
 #app.page--workshop-page .bg-panel,
 #app.page--workshop-page .bg-panel :where(*) {font-family:var(--bg-kai)!important}
-#app.page--workshop-page .bg-panel .bg-screen {width:min(100%,1000px);margin:0 auto;text-align:center}
+#app.page--workshop-page .bg-panel .bg-screen {width:min(100%,840px);margin:0 auto;text-align:center}
 #app.page--workshop-page .bg-panel .bg-title {
   font-family:var(--ui-seal-font,var(--font-display,serif))!important;
-  font-size:clamp(32px,4.5vw,57px);font-weight:400;
+  font-size:clamp(28px,3.3vw,44px);font-weight:400;
   text-align:center;letter-spacing:.16em;
   color:var(--bg-ink);
-  width:min(100%,640px);margin:0 auto 25px;padding:0 0 18px;
+  width:min(100%,560px);margin:0 auto 22px;padding:0 0 13px;
   border-bottom:1px solid var(--bg-rim);
 }
 #app.page--workshop-page .bg-intro {
-  width:min(100%,700px);font-size:clamp(16px,1.65vw,21px);line-height:1.95;
-  margin:0 auto 36px;text-align:center;overflow-wrap:break-word;
+  width:min(100%,610px);font-size:clamp(15px,1.35vw,18px);line-height:1.9;
+  margin:0 auto 27px;text-align:center;overflow-wrap:break-word;
 }
 #app.page--workshop-page .bg-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;margin:0 auto}
-#app.page--workshop-page .bg-records {max-width:540px;margin:0 auto 35px}
+#app.page--workshop-page .bg-records {max-width:410px;margin:0 auto 27px}
 #app.page--workshop-page .bg-records > div+div {border-left:1px solid var(--bg-rim)}
-#app.page--workshop-page .bg-stats dt {font-size:clamp(13px,1.6vw,20px);line-height:1.4;color:var(--bg-secondary)}
+#app.page--workshop-page .bg-stats dt {font-size:clamp(12px,1.25vw,17px);line-height:1.45;color:var(--bg-secondary)}
 #app.page--workshop-page .bg-stats dd {
-  margin:7px 0 0;color:var(--bg-ink);
-  font-size:clamp(26px,4vw,44px);line-height:1.2;
+  margin:5px 0 0;color:var(--bg-ink);
+  font-size:clamp(23px,2.8vw,34px);line-height:1.2;
 }
 #app.page--workshop-page .bg-panel :is(dd,.bg-target strong,.bg-bit-digit,.bg-power,.bg-key,.bg-weight,.bg-current strong,.bg-final-score),
 #app.page--workshop-page .bg-panel .bg-power sup {
@@ -189,8 +189,8 @@
 #app.page--workshop-page[data-bg-bar-art] .bg-actions {position:relative;border-color:transparent}
 #app.page--workshop-page[data-bg-bar-art] .bg-panel .bg-title::after,
 #app.page--workshop-page[data-bg-bar-art] .bg-actions::before {
-  content:"";position:absolute;left:0;right:0;height:6px;pointer-events:none;
-  background:var(--bg-bar-divider) repeat-x left center/auto 6px;
+  content:"";position:absolute;left:0;right:0;height:4px;pointer-events:none;
+  background:var(--bg-bar-divider) repeat-x left center/auto 4px;
   opacity:.74;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);
 }
 #app.page--workshop-page[data-bg-bar-art] .bg-panel .bg-title::after {bottom:0}
@@ -199,8 +199,8 @@
 /* 三、统一操作牌。全部采用开始游戏的器件卡回纹，
    主操作为浅茶褐，次操作为暖杏纸。九宫格保留原纹饰与比例。 */
 #app.page--workshop-page .bg-panel .bg-button {
-  --bg-action-height:52px;
-  --bg-action-width:clamp(100px,11vw,148px);
+  --bg-action-height:42px;
+  --bg-action-width:clamp(84px,8.7vw,116px);
   --bg-art-filter:saturate(.98) sepia(.12) brightness(.94);
   --bg-action-scale:1;
   position:relative;isolation:isolate;
@@ -209,7 +209,7 @@
   max-width:100%;margin:0;padding:0 10px;
   border:0!important;border-radius:0!important;background:transparent!important;
   box-shadow:none!important;color:#594633!important;filter:none!important;
-  font-size:clamp(14px,1.65vw,20px);text-align:center;white-space:nowrap;line-height:1.25;
+  font-size:clamp(13px,1.2vw,16px);text-align:center;white-space:nowrap;line-height:1.25;
   flex:0 0 auto;min-width:0;max-height:none;
   letter-spacing:.045em!important;text-decoration:none!important;
   transform:none!important;scale:none!important;rotate:none!important;translate:none!important;
@@ -227,7 +227,7 @@
 #app.page--workshop-page .bg-panel .bg-action-plate {
   position:absolute;inset:0;display:block;pointer-events:none;
   border:1px solid transparent;
-  border-image:var(--bg-card-art) 112 fill / 19px / 0 stretch;
+  border-image:var(--bg-card-art) 112 fill / 15px / 0 stretch;
   filter:var(--bg-art-filter);
 }
 #app.page--workshop-page .bg-panel .bg-action-label {
@@ -241,10 +241,10 @@
   text-shadow:0 1px 1px rgb(47 35 22 / 28%);
 }
 #app.page--workshop-page .bg-panel .bg-start {
-  --bg-action-height:74px;--bg-action-width:clamp(180px,24vw,286px);
-  font-size:clamp(22px,3vw,30px);
+  --bg-action-height:56px;--bg-action-width:clamp(156px,17vw,216px);
+  font-size:clamp(18px,2vw,23px);
 }
-#app.page--workshop-page .bg-panel .bg-start .bg-action-plate {border-image-width:25px}
+#app.page--workshop-page .bg-panel .bg-start .bg-action-plate {border-image-width:19px}
 /* 真实 button 固定尺寸，只缩放内部两层，避免全局 hover 变换与命中区跳动。 */
 #app.page--workshop-page .bg-panel .bg-button:is(:hover,:focus-visible):not(:disabled) {
   --bg-action-scale:1.055;
@@ -261,21 +261,21 @@
 #app.page--workshop-page .bg-storage-note {font-size:14px;color:var(--bg-secondary)}
 
 /* 四、游玩 HUD。 */
-#app.page--workshop-page .bg-hud {grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:13px}
+#app.page--workshop-page .bg-hud {grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px}
 #app.page--workshop-page .bg-hud > div:first-child {text-align:left}
 #app.page--workshop-page .bg-hud > div:last-child {text-align:right}
-#app.page--workshop-page .bg-hud dd {font-size:clamp(26px,4vw,40px)}
+#app.page--workshop-page .bg-hud dd {font-size:clamp(23px,2.7vw,32px)}
 #app.page--workshop-page .bg-progress {
-  display:block;appearance:none;width:100%;height:5px;border:0;
+  display:block;appearance:none;width:100%;height:4px;border:0;
   background:rgb(179 154 118 / 24%);color:#8b775b;border-radius:0;
 }
 #app.page--workshop-page .bg-progress::-webkit-progress-bar {background:rgb(179 154 118 / 24%)}
 #app.page--workshop-page .bg-progress::-webkit-progress-value {background:#8b775b}
 #app.page--workshop-page .bg-progress::-moz-progress-bar {background:#8b775b}
-#app.page--workshop-page .bg-target {padding:clamp(22px,4.2vh,50px) 0 10px}
-#app.page--workshop-page .bg-target p {margin:0;color:var(--bg-secondary);font-size:clamp(15px,1.8vw,22px)}
-#app.page--workshop-page .bg-target strong {display:block;font-size:clamp(60px,10vw,128px);line-height:1.13;font-weight:500;color:var(--bg-ink)}
-#app.page--workshop-page .bg-feedback {height:1.7em;line-height:1.7;font-size:clamp(12px,1.4vw,17px);color:var(--bg-secondary)}
+#app.page--workshop-page .bg-target {padding:clamp(17px,3.1vh,34px) 0 8px}
+#app.page--workshop-page .bg-target p {margin:0;color:var(--bg-secondary);font-size:clamp(13px,1.25vw,17px)}
+#app.page--workshop-page .bg-target strong {display:block;font-size:clamp(50px,7.5vw,96px);line-height:1.12;font-weight:500;color:var(--bg-ink)}
+#app.page--workshop-page .bg-feedback {height:1.7em;line-height:1.7;font-size:clamp(12px,1.15vw,15px);color:var(--bg-secondary)}
 #app.page--workshop-page .bg-feedback[data-kind="error"] {color:#70513e}
 #app.page--workshop-page .bg-feedback[data-kind="correct"] {color:var(--bg-smoke)}
 
@@ -284,17 +284,17 @@
    圆印的外框永远不换色；由内部墨色、数字与环形纹路表达选中。 */
 #app.page--workshop-page .bg-bits {
   display:grid;grid-template-columns:repeat(10,minmax(0,1fr));
-  gap:clamp(3px,.7vw,10px);align-items:start;
+  gap:clamp(4px,.55vw,8px);align-items:start;
 }
 #app.page--workshop-page .bg-bit-cell {
-  display:flex;flex-direction:column;align-items:center;justify-self:stretch;min-width:0;gap:4px;
+  display:flex;flex-direction:column;align-items:center;justify-self:stretch;min-width:0;gap:3px;
 }
-#app.page--workshop-page .bg-power {font-size:clamp(12px,1.65vw,22px);color:var(--bg-secondary)}
+#app.page--workshop-page .bg-power {font-size:clamp(12px,1.25vw,17px);color:var(--bg-secondary)}
 /* 正方形由普通布局容器确定；不依赖 button 的 aspect-ratio 或 grid 内百分比高度。
    padding-top 的百分比以容器宽度为基准，兼容旧 WebView。 */
 #app.page--workshop-page .bg-panel .bg-bit-slot {
   position:relative;display:block;flex:0 0 auto;
-  width:100%;max-width:98px;min-width:0;box-sizing:border-box;
+  width:100%;max-width:80px;min-width:0;box-sizing:border-box;
   margin:0 auto;padding:0;border:0;overflow:visible;
 }
 #app.page--workshop-page .bg-panel .bg-bit-slot::before {
@@ -336,7 +336,7 @@
 }
 #app.page--workshop-page .bg-panel .bg-bit-digit {
   position:relative;z-index:1;
-  font-size:clamp(19px,2.8vw,34px);line-height:1;font-weight:400;
+  font-size:clamp(18px,2.15vw,28px);line-height:1;font-weight:400;
   transform:translateY(0);transition:color 0.150s ease,transform 0.150s ease;
 }
 #app.page--workshop-page .bg-panel .bg-bit:is(:hover,:focus-visible):not(:disabled) .bg-bit-disc {transform:scale(1.045)}
@@ -429,31 +429,59 @@
 #app.page--workshop-page .bg-bit-knot:nth-child(10) {transition-delay:0.000s}
 #app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-knot:nth-child(10) {transition-delay:0.135s}
 
-#app.page--workshop-page .bg-key {font-size:clamp(11px,1.6vw,20px);color:var(--bg-ink)}
-#app.page--workshop-page .bg-weight {font-size:clamp(10px,1.35vw,17px);color:var(--bg-secondary)}
+#app.page--workshop-page .bg-key {font-size:clamp(11px,1.15vw,16px);color:var(--bg-ink)}
+#app.page--workshop-page .bg-weight {font-size:clamp(10px,1.02vw,14px);color:var(--bg-secondary)}
 #app.page--workshop-page .bg-actions {
-  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:clamp(5px,1vw,14px);
-  border-top:1px solid var(--bg-rim);padding-top:20px;margin-top:clamp(20px,4.3vh,42px);
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:clamp(7px,.85vw,12px);
+  border-top:1px solid var(--bg-rim);padding-top:15px;margin-top:clamp(16px,3vh,30px);
 }
-#app.page--workshop-page .bg-current {margin-right:auto;white-space:nowrap;font-size:clamp(13px,1.8vw,22px)}
-#app.page--workshop-page .bg-current strong {margin-left:7px;font-size:1.4em}
-#app.page--workshop-page .bg-result-actions {display:flex;justify-content:center;gap:20px}
-#app.page--workshop-page .bg-reason {margin:0 0 14px}
-#app.page--workshop-page .bg-final-label {margin:0;font-size:20px}
-#app.page--workshop-page .bg-final-score {display:block;font-size:clamp(60px,9vw,112px);line-height:1.15;color:var(--bg-smoke);font-weight:400}
-#app.page--workshop-page .bg-new-record {color:var(--bg-metal);font-size:22px;margin:6px 0 13px}
-#app.page--workshop-page .bg-over .bg-records {margin-top:26px}
+#app.page--workshop-page .bg-current {margin-right:auto;white-space:nowrap;font-size:clamp(13px,1.3vw,18px)}
+#app.page--workshop-page .bg-current strong {margin-left:6px;font-size:1.35em}
+#app.page--workshop-page .bg-result-actions {display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+#app.page--workshop-page .bg-reason {margin:0 0 10px;font-size:14px}
+#app.page--workshop-page .bg-final-label {margin:0;font-size:16px}
+#app.page--workshop-page .bg-final-score {display:block;font-size:clamp(48px,6.5vw,86px);line-height:1.12;color:var(--bg-smoke);font-weight:400}
+#app.page--workshop-page .bg-new-record {color:var(--bg-metal);font-size:17px;margin:5px 0 10px}
+#app.page--workshop-page .bg-over .bg-records {margin-top:20px}
+/* 结束确认沿用正式关卡介绍的回纹底板。透明外部保持原图轮廓，
+   预留上、下花纹安全区，正常尺寸按原素材比例展示。 */
 #app.page--workshop-page .bg-panel .bg-dialog {
-  width:min(650px,calc(100vw - 36px));max-height:calc(100dvh - 36px);overflow:auto;
-  padding:26px clamp(18px,4vw,35px);color:var(--bg-ink);
-  background:var(--bg-paper);border:1px solid var(--bg-rim);
-  box-shadow:0 15px 50px rgb(45 44 40 / 20%);border-radius:0;
+  position:fixed;inset:0;margin:auto;box-sizing:border-box;
+  width:min(500px,calc(100vw - 28px));max-width:calc(100vw - 28px);
+  aspect-ratio:1680 / 1030;
+  min-height:min(260px,calc(100dvh - 28px));max-height:calc(100dvh - 28px);
+  padding:clamp(38px,4.2vw,60px) clamp(23px,4vw,48px) clamp(30px,3vw,40px);
+  overflow:auto;overscroll-behavior:contain;
+  color:var(--bg-ink);
+  background:transparent url("/assets/scenes/level-intro-panel.webp") center/100% 100% no-repeat!important;
+  border:0!important;box-shadow:none!important;border-radius:0;
+  text-align:center;
+}
+#app.page--workshop-page .bg-panel .bg-dialog[open] {
+  display:flex;flex-direction:column;align-items:center;justify-content:safe center;
 }
 #app.page--workshop-page .bg-dialog::backdrop {background:rgb(45 40 33 / 42%)}
-#app.page--workshop-page .bg-dialog h2 {text-align:center;font-size:26px;border-bottom:1px solid var(--bg-rim);padding-bottom:14px}
-#app.page--workshop-page .bg-dialog h3 {font-size:20px;color:var(--bg-smoke)}
-#app.page--workshop-page .bg-dialog p {font-size:16px;line-height:1.8;margin:10px 0}
-#app.page--workshop-page .bg-dialog-actions {display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
+#app.page--workshop-page .bg-dialog h2 {
+  flex:none;width:100%;margin:0 0 10px;padding:0 0 10px;
+  text-align:center;font-size:clamp(18px,2vw,22px);line-height:1.45;
+  border-bottom:1px solid rgb(154 125 85 / 28%);
+}
+#app.page--workshop-page .bg-dialog p {
+  flex:none;width:100%;font-size:14px;line-height:1.8;margin:0;
+  overflow-wrap:break-word;
+}
+#app.page--workshop-page .bg-dialog-actions {
+  flex:none;display:flex;flex-wrap:wrap;justify-content:center;
+  width:100%;gap:12px;margin-top:20px;
+}
+@media(max-height:360px) {
+  #app.page--workshop-page .bg-panel .bg-dialog {
+    padding:32px 24px 27px;min-height:0;
+  }
+  #app.page--workshop-page .bg-dialog h2 {font-size:18px;margin-bottom:7px;padding-bottom:6px}
+  #app.page--workshop-page .bg-dialog p {font-size:13px;line-height:1.55}
+  #app.page--workshop-page .bg-dialog-actions {margin-top:12px;gap:9px}
+}
 #app.page--workshop-page .bg-panel[data-phase="transition"] .bg-target strong {animation:bg-target-imprint 0.330s ease-out}
 @keyframes bg-target-imprint {0%{color:var(--bg-secondary);transform:scale(1.035)}100%{color:var(--bg-ink);transform:none}}
 @media(max-width:900px) {
@@ -472,15 +500,15 @@
   }
   #app.page--workshop-page .wk-play-nav {gap:10px}
   #app.page--workshop-page .wk-play-nav .bg-tab-wash {border-radius:3px}
-  #app.page--workshop-page .bg-panel {padding:44px 10px 20px}
-  #app.page--workshop-page .bg-intro {margin-bottom:22px}
+  #app.page--workshop-page .bg-panel {padding:24px 10px 20px}
+  #app.page--workshop-page .bg-intro {margin-bottom:20px}
   #app.page--workshop-page .bg-title {margin-bottom:18px}
   #app.page--workshop-page .bg-actions {flex-wrap:wrap;justify-content:center;gap:7px}
   #app.page--workshop-page .bg-current {flex-basis:100%;text-align:center;margin:0}
   #app.page--workshop-page .bg-panel .bg-button {
-    --bg-action-width:clamp(80px,16vw,118px);--bg-action-height:44px;font-size:14px;
+    --bg-action-width:clamp(78px,15vw,106px);--bg-action-height:42px;font-size:13px;
   }
-  #app.page--workshop-page .bg-panel .bg-start {--bg-action-width:min(100%,240px);--bg-action-height:64px;font-size:24px}
+  #app.page--workshop-page .bg-panel .bg-start {--bg-action-width:min(100%,190px);--bg-action-height:52px;font-size:20px}
   #app.page--workshop-page .bg-dialog-actions {flex-wrap:wrap}
   /* 十枚印章始终等宽；窄屏通过滚动保留可操作尺寸与完整纹样。 */
   #app.page--workshop-page .bg-bits {
@@ -488,8 +516,14 @@
     scrollbar-width:thin;scrollbar-color:#b39a76 transparent;
   }
   #app.page--workshop-page .bg-panel .bg-bit-digit {font-size:20px}
-  #app.page--workshop-page .bg-panel .bg-bit-slot {max-width:90px}
+  #app.page--workshop-page .bg-panel .bg-bit-slot {max-width:76px}
   #app.page--workshop-page .bg-key,#app.page--workshop-page .bg-weight {font-size:11px}
+}
+@media(max-height:620px) and (min-width:761px) {
+  #app.page--workshop-page .bg-panel {padding-top:18px;padding-bottom:18px}
+  #app.page--workshop-page .bg-target {padding-top:14px;padding-bottom:4px}
+  #app.page--workshop-page .bg-target strong {font-size:clamp(48px,6.5vw,78px)}
+  #app.page--workshop-page .bg-actions {margin-top:17px}
 }
 @media(prefers-reduced-motion:reduce) {
   #app.page--workshop-page .wk-play-nav *,
