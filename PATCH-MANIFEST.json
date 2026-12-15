@@ -1,0 +1,25 @@
+{
+  "base_commit": "72c3d253c359d2fd2b4341e84241500b4563dbe4",
+  "feature": "World map river FX prototype V3 — clearly visible moving streaks",
+  "replaced": [
+    "public/index.html",
+    "public/app.js",
+    "public/map-style.js",
+    "public/map-styles/redrawn/map-viewport.js"
+  ],
+  "added": [
+    "public/map-styles/redrawn/map-fx-renderer.js",
+    "public/assets/scenes/map-style-c054/fx/river-mask-core.png",
+    "public/assets/scenes/map-style-c054/fx/river-mask-soft.png",
+    "public/assets/scenes/map-style-c054/fx/river-flow.png",
+    "public/assets/scenes/map-style-c054/fx/river-centerline.svg",
+    "public/assets/scenes/map-style-c054/fx/river-centerline-points.json"
+  ],
+  "notes": [
+    "V3 strengthens long and short moving water glints and moving dark-gold troughs.",
+    "The confirmed river mask and Flow Map geometry are unchanged.",
+    "Optional URL diagnostic: ?mapFxDebug=1 shows the loaded river coverage in cyan.",
+    "Renderer readiness and reduced-motion state are logged to the console.",
+    "No BAT or install script; direct folder merge only."
+  ]
+}
