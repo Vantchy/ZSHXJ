@@ -45,7 +45,7 @@ function runtime() {
 }
 
 const template = `
-  <section class="bg-screen bg-home" data-screen="home" aria-label="二进制游戏玩法">
+  <section class="bg-screen bg-home" data-screen="home" aria-label="三爻弈玩法">
     <h2 class="bg-title">玩法</h2>
     <p class="bg-intro">每局开始时有 10 秒答题时间，你需要将给出的十进制数转换为二进制数。点击圆形按钮或按数字键 0 至 9 可以切换对应的二进制位，按回车键提交答案，按退格键清空输入。每答对一题，都会获得分数，并增加剩余时间。</p>
     <dl class="bg-stats bg-records">
@@ -55,7 +55,7 @@ const template = `
     <button type="button" class="bg-button bg-primary bg-start" data-action="start">开始游戏</button>
     <p class="bg-storage-note" data-field="storageNote" role="status" hidden>本地存档不可用，成绩仅在本次页面中保留。</p>
   </section>
-  <section class="bg-screen bg-game" data-screen="game" aria-label="二进制挑战" hidden>
+  <section class="bg-screen bg-game" data-screen="game" aria-label="三爻弈" hidden>
     <dl class="bg-stats bg-hud">
       <div><dt>本局得分</dt><dd data-field="score">0</dd></div>
       <div><dt>已解码题数</dt><dd data-field="solved">0</dd></div>
@@ -209,7 +209,7 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
   nav.className = 'wk-play-nav';
   nav.setAttribute('aria-label','工坊玩法分类');
   // 标签底色与纹饰分层：底色在上下边纹以内向右渐隐。
-  nav.innerHTML = [['circuit','电路工坊'], ['binary','二进制游戏']].map(([id,label]) => `
+  nav.innerHTML = [['circuit','电路工坊'], ['binary','三爻弈']].map(([id,label]) => `
     <button type="button" data-tab="${id}">
       <span class="bg-tab-wash" aria-hidden="true"></span>
       <span class="bg-tab-ornament bg-tab-ornament--top" aria-hidden="true"></span>
@@ -218,7 +218,7 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
     </button>`).join('');
   const panel = document.createElement('section');
   panel.className = 'bg-panel';
-  panel.setAttribute('aria-label','二进制游戏');
+  panel.setAttribute('aria-label','三爻弈');
   panel.innerHTML = template;
   // 统一复用器件卡回纹素材，保留独立装饰层以隔离全局按钮样式。
   for (const button of panel.querySelectorAll('.bg-button')) {
