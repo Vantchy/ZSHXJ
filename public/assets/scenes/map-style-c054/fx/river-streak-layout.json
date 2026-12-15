@@ -1,0 +1,26 @@
+{
+  "coordinate_space": {
+    "width": 2048,
+    "height": 1152,
+    "origin": "top-left"
+  },
+  "method": "40 sparse tapered strokes integrated forward through the smoothed per-pixel Flow Map",
+  "seed_texture": {
+    "format": "RGB8",
+    "R": "long streaks",
+    "G": "medium streaks",
+    "B": "fine streaks"
+  },
+  "strokes": {
+    "long": 10,
+    "medium": 13,
+    "fine": 17,
+    "total": 40
+  },
+  "motion_model": "The shader backtraces each local pixel through the Flow Map and samples this line-only seed texture. No procedural grey noise or cross-river wave bands are used.",
+  "texture_nonzero_pixels_by_channel": [
+    4584,
+    4052,
+    3481
+  ]
+}

@@ -5,7 +5,7 @@ import {renderGlossaryText, closeGlossaryPopover} from './glossary-annotator.js'
 import { showCircuitResult } from "./circuit-result-overlay.js";
 import { syncVisibleWallets, showCoinDeltaFloat, playCoinFeedbackSound } from "./wallet-feedback.js";
 import { mountStoryFeel } from "./story-feel.js";
-import { getMapStyle, syncMapStylePage } from "./map-style.js?v=redrawn-only-1";
+import { getMapStyle, syncMapStylePage } from "./map-style.js?v=river-fx-14";
 import {
   api, hasToken, setToken, clearToken, getAuthSnapshot, isAuthSnapshotCurrent,
   downloadCsv, asBase64,
@@ -531,7 +531,7 @@ async function showWorkshop(returnTo = showHome, initialVolumeId = null,
 function showHome() {
   if (me?.role === "admin") return renderAdmin(managementContext(), "overview");
   page("主界面", "home");
-  primeSceneArt("/assets/scenes/map-style-c054/world-native.webp");
+  primeSceneArt("/assets/scenes/map-style-c054/world-native-river-clean.webp");
   const role = { student: "学生", teacher: "教师", admin: "管理员" }[me.role] || me.role;
   el("p", `${me.displayName}（${role}）`, root);
   if (me.role === "student") {

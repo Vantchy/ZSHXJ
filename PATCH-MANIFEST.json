@@ -1,0 +1,63 @@
+{
+  "base_commit": "72c3d253c359d2fd2b4341e84241500b4563dbe4",
+  "feature": "V14 - upstream stabilization and downstream densification",
+  "replaced": [
+    "public/index.html",
+    "public/app.js",
+    "public/map-style.js",
+    "public/map-styles/redrawn/map-viewport.js",
+    "public/map-styles/redrawn/map-artwork.js",
+    "public/map-styles/redrawn/map-fx-renderer.js"
+  ],
+  "added_or_updated": [
+    "public/assets/scenes/map-style-c054/world-native-river-clean.webp",
+    "public/assets/scenes/map-style-c054/fx/river-mask-core.png",
+    "public/assets/scenes/map-style-c054/fx/river-mask-soft.png",
+    "public/assets/scenes/map-style-c054/fx/river-flow.png",
+    "public/assets/scenes/map-style-c054/fx/river-streak-seed.png",
+    "public/assets/scenes/map-style-c054/fx/river-centerline.svg",
+    "public/assets/scenes/map-style-c054/fx/river-centerline-points.json",
+    "public/assets/scenes/map-style-c054/fx/river-static-line-cleanup-mask.png",
+    "public/assets/scenes/map-style-c054/fx/river-streak-layout.json",
+    "public/assets/scenes/map-style-c054/fx/river-streak-qa.json"
+  ],
+  "design": {
+    "mode": "persistent curved white flow traces",
+    "upper_river": {
+      "goal": "reduce twitching",
+      "changes": [
+        "lower speed",
+        "reduced lateral wander",
+        "calmer trace families"
+      ]
+    },
+    "lower_river": {
+      "goal": "make flow easier to perceive",
+      "changes": [
+        "more traces",
+        "higher speed",
+        "slightly stronger visibility"
+      ]
+    },
+    "no_texture_phase_crossfade": true,
+    "no_grey_noise": true
+  },
+  "preservation": {
+    "original_world_native_webp_overwritten": false,
+    "outside_river_mask_changed_pixels": 0,
+    "river_core_mask_changed": false
+  },
+  "install": "Extract at repository root and overwrite; no BAT or build step.",
+  "changed_code": [
+    "public/index.html",
+    "public/app.js",
+    "public/map-style.js",
+    "public/map-styles/redrawn/map-viewport.js",
+    "public/map-styles/redrawn/map-fx-renderer.js"
+  ],
+  "verification": {
+    "syntax_check": "pass",
+    "isolated_chromium_test": "mounted and rendered at multiple times without page errors",
+    "full_game_test": "not yet done"
+  }
+}

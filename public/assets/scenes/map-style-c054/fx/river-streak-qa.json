@@ -1,0 +1,21 @@
+{
+  "original_artwork_size": [
+    2944,
+    1657
+  ],
+  "map_core_size": [
+    2048,
+    1152
+  ],
+  "river_cleanup_mask_pixels": 93740,
+  "changed_pixels_inside_river": 93726,
+  "changed_pixels_outside_river": 0,
+  "streak_count": 40,
+  "streak_layers": {
+    "long": 10,
+    "medium": 13,
+    "fine": 17
+  },
+  "seed_texture_channels": "RGB8",
+  "flow_field": "smoothed centerline tangents; same field used for seed integration and shader advection"
+}

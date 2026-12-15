@@ -1,5 +1,5 @@
 // The new paintings use the fixed camera and level coordinates from the original maps.
-export const WORLD_ARTWORK = '/assets/scenes/map-style-c054/world-native.webp';
+export const WORLD_ARTWORK = '/assets/scenes/map-style-c054/world-native-river-clean.webp';
 const chapterArt = Object.freeze({
   bo: '/assets/scenes/map-style-c054/bo-native.webp',
   chaoge: '/assets/scenes/map-style-c054/chaoge-native.webp',
