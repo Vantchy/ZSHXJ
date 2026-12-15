@@ -4,7 +4,7 @@
 #app.page--workshop-page[data-binary-tab] {
   --bg-nav-width:clamp(96px,7.9vw,114px);
   --bg-kai:var(--ui-kaiti-font,"KaiTi","楷体","STKaiti","Kaiti SC","Noto Serif CJK SC",serif);
-  --bg-num:Georgia,"Times New Roman",serif;
+  --bg-num:var(--ui-text-font,"Zhaohua Typewriter",serif);
   --bg-ink:#38312a;
   --bg-secondary:#746452;
   --bg-smoke:#584a3d;
@@ -64,6 +64,7 @@
   box-shadow:none!important;
 }
 #app.page--workshop-page[data-binary-tab] .wk-play-nav button {
+  font-family:var(--ui-text-font,"Zhaohua Typewriter",serif)!important;font-weight:350;
   position:relative;isolation:isolate;
   display:grid;place-items:center;
   flex:0 0 auto;align-self:flex-start;

@@ -1,18 +1,25 @@
 /* 玩法数值与随机游走：原 binary-pulse.html 的无商店核心。 */
 export function bitLength(value) { return Math.max(1, value.toString(2).length); }
 
+export const TIME_CAP_MS = 15000;
+export const WRONG_PENALTY_MS = 2000;
 export function timeForRound(round) {
   if (round <= 1) return 10;
-  if (round <= 10) return 8;
-  return Math.max(4, 7 - Math.floor((round - 11) / 5));
+  if (round <= 10) return 5;
+  if (round <= 20) return 4;
+  return 3;
+}
+// 加秒按刚答对题目的位数：2 + 位数的一半向上取整（3–7 秒）。
+export function bonusForTarget(target) {
+  return 2 + Math.ceil(bitLength(target) / 2);
 }
 
 export function targetCeiling(round) {
-  return round <= 20 ? Math.min(64, 7 + (round - 1) * 3) : Math.min(1023, 64 + (round - 20) * 16);
+  return round <= 20 ? Math.min(128, 7 + (round - 1) * 6) : Math.min(1023, 128 + (round - 20) * 24);
 }
 
 export function practiceTarget(progressTarget, previous, round, random = Math.random) {
-  let target = round > 20 && random() < 0.25 ? Math.floor(random() * 65) : progressTarget;
+  let target = round > 30 && random() < 0.25 ? Math.floor(random() * 65) : progressTarget;
   if (target === previous) target = target < 64 ? target + 1 : target - 1;
   return target;
 }
@@ -24,8 +31,8 @@ export function randomTarget(previous, round = 1, random = Math.random) {
   const sample = () => Math.min(0.999999999, Math.max(0, random()));
   if (stepRound === 1 || previous < 0) return Math.floor(sample() * 8);
   const ceiling = targetCeiling(stepRound);
-  const upLimit = Math.min(60, 3 + Math.floor(stepRound / 3));
-  const downLimit = Math.min(40, 2 + Math.floor(stepRound / 6));
+  const upLimit = Math.max(6, Math.floor(ceiling / 4));
+  const downLimit = Math.max(4, Math.floor(ceiling / 6));
   const descend = previous > 0 && (sample() < 0.27 || previous >= ceiling);
   const step = descend ? -(1 + Math.floor(sample() * downLimit)) : 1 + Math.floor(sample() * upLimit);
   let result = Math.min(ceiling, Math.max(0, previous + step));
@@ -87,6 +94,11 @@ export function createBinarySession({
     run.value = 0;
     run.progressTarget = randomTarget(run.progressTarget, run.round, random);
     run.target = practiceTarget(run.progressTarget, run.target, run.round, random);
+    for (let i = 0; i < 8 && run.recent.includes(run.target); i++) {
+      run.progressTarget = randomTarget(run.progressTarget, run.round, random);
+      run.target = practiceTarget(run.progressTarget, run.target, run.round, random);
+    }
+    run.recent = [...run.recent, run.target].slice(-5);
     run.questionStartedAt = t;
     run.limit = timeLeft(t);
     run.transitionUntil = null;
@@ -113,7 +125,7 @@ export function createBinarySession({
     if (state === 'game') return false;
     readRecords();
     const t = now();
-    run = {round: 0, value: 0, target: -1, progressTarget: -1, score: 0,
+    run = {round: 0, value: 0, target: -1, progressTarget: -1, recent: [], score: 0,
       solved: 0, totalAnswerMs: 0, deadline: t + 10000, limit: 10000,
       questionStartedAt: t, transitionUntil: null, newRecord: false,
       feedback: '', phase: 'playing', reason: null};
@@ -142,15 +154,18 @@ export function createBinarySession({
     const t = now();
     if (!playable(t)) return 'ignored';
     if (run.value !== run.target) {
+      run.deadline -= WRONG_PENALTY_MS;
+      run.limit = timeLeft(t);
       run.feedback = 'error';
+      if (timeLeft(t) <= 0) settle('timeout');
       return 'error';
     }
     const gain = bitLength(run.target);
-    const bonus = timeForRound(run.round + 1);
+    const bonus = bonusForTarget(run.target);
     run.totalAnswerMs += Math.max(0, t - run.questionStartedAt);
     run.score += gain;
     run.solved++;
-    run.deadline += bonus * 1000;
+    run.deadline = Math.min(t + TIME_CAP_MS, run.deadline + bonus * 1000);
     run.limit = timeLeft(t);
     run.phase = 'transition';
     run.transitionUntil = t + TRANSITION_MS;

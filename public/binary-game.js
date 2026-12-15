@@ -47,7 +47,7 @@ function runtime() {
 const template = `
   <section class="bg-screen bg-home" data-screen="home" aria-label="三爻弈玩法">
     <h2 class="bg-title">玩法</h2>
-    <p class="bg-intro">每局开始时有 10 秒答题时间，你需要将给出的十进制数转换为二进制数。点击圆形按钮或按数字键 0 至 9 可以切换对应的二进制位，按回车键提交答案，按退格键清空输入。每答对一题，都会获得分数，并增加剩余时间。</p>
+    <p class="bg-intro">把十进制数点成二进制。点圆位或按数字键 0–9 切换，回车提交，退格清空。答对加秒，答错扣 2 秒，剩余时间最多 15 秒。</p>
     <dl class="bg-stats bg-records">
       <div><dt>历史最高分</dt><dd data-field="best">0</dd></div>
       <div><dt>游玩次数</dt><dd data-field="plays">0</dd></div>
@@ -57,19 +57,17 @@ const template = `
   </section>
   <section class="bg-screen bg-game" data-screen="game" aria-label="三爻弈" hidden>
     <dl class="bg-stats bg-hud">
-      <div><dt>本局得分</dt><dd data-field="score">0</dd></div>
-      <div><dt>已解码题数</dt><dd data-field="solved">0</dd></div>
-      <div><dt>剩余时间（秒）</dt><dd data-field="time">10.0</dd></div>
+      <div><dt>得分</dt><dd data-field="score">0</dd></div>
+      <div><dt>题数</dt><dd data-field="solved">0</dd></div>
+      <div><dt>秒</dt><dd data-field="time">10.0</dd></div>
     </dl>
     <progress class="bg-progress" aria-label="剩余时间" max="1" value="1"></progress>
     <div class="bg-target">
-      <p>十进制目标</p>
       <strong data-field="target">0</strong>
       <div class="bg-feedback" data-field="feedback" role="status" aria-live="polite"></div>
     </div>
     <div class="bg-bits" role="group" aria-label="十个二进制位"></div>
     <div class="bg-actions">
-      <div class="bg-current">当前值 <strong data-field="value">0</strong></div>
       <button type="button" class="bg-button bg-outline" data-action="clear">清空</button>
       <button type="button" class="bg-button bg-submit" data-action="submit">提交答案</button>
       <button type="button" class="bg-button bg-outline" data-action="quit">结束本局</button>
@@ -300,7 +298,7 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
     if (s.state === 'game') {
       text('score',r.score); text('solved',r.solved); text('time',(r.remainingMs/1000).toFixed(1));
       progress.value = r.fraction;
-      text('target',r.target); text('value',r.value);
+      text('target',r.target);
       for (let i=0;i<10;i++) {
         const on = Boolean(r.value & (1<<i)), b = bitButtons[i];
         if (b.getAttribute('aria-pressed') !== String(on)) {
@@ -308,8 +306,8 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
           b.setAttribute('aria-pressed',String(on));
         }
       }
-      const msg = r.feedback === 'correct' ? `解码成功，得 ${r.gain} 分，加 ${r.bonus} 秒`
-        : r.feedback === 'error' ? '数值不匹配，请继续调整。' : '';
+      const msg = r.feedback === 'correct' ? `+${r.bonus} 秒`
+        : r.feedback === 'error' ? '−2 秒' : '';
       text('feedback',msg);
       fields.feedback.dataset.kind = r.feedback;
       const transitioning = r.phase === 'transition';
