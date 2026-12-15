@@ -495,7 +495,7 @@ async function showWorkshop(returnTo = showHome, initialVolumeId = null,
   const catalog = await api('GET', '/api/circuit/workshop', undefined,
     {authToken:session.token});
   if (!stillNavigating(navigation, session)) return;
-  const {mountWorkshop} = await import('./circuit-workshop.js?v=display-links-20261207');
+  const {mountWorkshop} = await import('./circuit-workshop.js?v=binary-game-20261215');
   if (!stillNavigating(navigation, session)) return;
   page('机关工坊', 'workshop-page');
   const workshopView = viewGeneration;
@@ -505,6 +505,7 @@ async function showWorkshop(returnTo = showHome, initialVolumeId = null,
       volume.levels?.some(level => level.id === recentPassId && level.completed))
       ? recentPassId : null,
     wallet:gameProfile.balance || 0, onHome:showHome,
+    soundEnabled:storyFeel.soundEnabled,
     onReturn: () => {
       if (stillOnView(workshopView, session)) return returnTo();
     },
