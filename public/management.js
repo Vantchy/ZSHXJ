@@ -135,7 +135,7 @@ function toolbar(ctx, kind, title, currentView) {
   if (kind === "admin") {
     for (const [name, view] of [
       ["总览","overview"],["班级","classes"],["教师","teachers"],
-      ["学生","students"],["操作日志","logs"],
+      ["学生","students"],["操作日志","logs"],["问卷导出","questionnaire"],
     ]) {
       const item = btn(name, nav, () => renderAdmin(ctx, view));
       if (view === currentView || (currentView === "classDetail" && view === "classes") ||
@@ -192,13 +192,22 @@ export async function renderAdmin(ctx, view="overview", options={}) {
   const host = toolbar(ctx, "admin", {
     overview:"管理员总览", classes:"班级管理", classDetail:"班级详情",
     teachers:"教师账号管理", students:"学生账号管理",
-    studentDetail:"学生详情", logs:"操作日志",
+    studentDetail:"学生详情", logs:"操作日志", questionnaire:"问卷导出",
   }[view] || "管理员总览", view);
   if (view === "overview") {
     const {overview} = await ctx.api("GET", "/api/admin/overview");
     node("p", `正常班级：${overview.classes}  ｜  启用教师账号：${overview.teachers}  ｜  启用学生账号：${overview.students}`, host).className = "overview-metrics overview-metrics--active";
     node("p", `已归档班级：${overview.archivedClasses}  ｜  已停用教师账号：${overview.disabledTeachers}  ｜  已停用学生账号：${overview.disabledStudents}`, host).className = "overview-metrics overview-metrics--archived";
     btn("退出登录", host, ctx.logout);
+    return;
+  }
+
+  if (view === "questionnaire") {
+    const {responses} = await ctx.api("GET", "/api/admin/questionnaire");
+    node("p", `共收到 ${responses.length} 条意见。`, host);
+    btn("导出 CSV", host, () => ctx.downloadCsv("/api/admin/questionnaire.csv"));
+    table(host, ["提交时间","账号","姓名","意见"],
+      responses.map((r) => [r.created_at, r.username, r.display_name, r.content]));
     return;
   }
 

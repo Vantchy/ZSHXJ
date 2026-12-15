@@ -157,6 +157,14 @@ def init(path):
             );
             CREATE INDEX IF NOT EXISTS idx_audit_actor_time ON audit_logs(actor_id, created_at);
             CREATE INDEX IF NOT EXISTS idx_audit_log_classes_id ON audit_log_classes(class_id);
+            CREATE TABLE IF NOT EXISTS questionnaire_responses(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+              username TEXT NOT NULL,
+              display_name TEXT NOT NULL,
+              content TEXT NOT NULL,
+              created_at TEXT NOT NULL
+            );
         """)
         # 启动时补齐缺失的表字段，同时保留已有数据。
         class_columns = {row["name"] for row in con.execute("PRAGMA table_info(classes)")}
@@ -377,7 +385,14 @@ def list_classes(path, current):
             rows = con.execute(
                 "SELECT id,name FROM classes WHERE id=?", (current["classId"],)
             ).fetchall()
-        return [dict(row) for row in rows]
+        result = []
+    for row in rows:
+        item = dict(row)
+        stamp = datetime.fromisoformat(item["created_at"])
+        item["created_at"] = stamp.astimezone(
+            timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
+        result.append(item)
+    return result
 
 
 def unpack_progress(row):
@@ -871,3 +886,29 @@ def scoped_records(path, user, kind, class_id=None, search="", page=1, page_size
             "totalPages": (total + page_size - 1) // page_size,
             "items": items,
         }
+
+
+def add_questionnaire_response(path, user, content):
+    with closing(connect(path)) as con:
+        con.execute(
+            "INSERT INTO questionnaire_responses"
+            "(user_id,username,display_name,content,created_at) VALUES(?,?,?,?,?)",
+            (user["id"], user["username"], user["displayName"], content, now_iso()),
+        )
+        con.commit()
+
+
+def list_questionnaire_responses(path):
+    with closing(connect(path)) as con:
+        rows = con.execute(
+            "SELECT id,username,display_name,content,created_at"
+            " FROM questionnaire_responses ORDER BY id"
+        ).fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        stamp = datetime.fromisoformat(item["created_at"])
+        item["created_at"] = stamp.astimezone(
+            timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
+        result.append(item)
+    return result

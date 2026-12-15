@@ -549,6 +549,17 @@ def make_handler(db_path):
                     "scores": db.my_scores(db_path, user["id"])
                 })
 
+            if method == "POST" and path == "/api/questionnaire":
+                user = self.current_user()
+                body = self.json_input()
+                content = body.get("content")
+                if not isinstance(content, str) or not content.strip():
+                    raise ApiError(400, "INVALID_INPUT", "请先填写意见再提交")
+                if len(content) > 4000:
+                    raise ApiError(400, "INVALID_INPUT", "意见不能超过4000字")
+                db.add_questionnaire_response(db_path, user, content.strip())
+                return self.reply_json(201, {"ok": True})
+
             if (path.startswith("/api/admin/") or
                 path.startswith("/api/teacher/") or
                 path.startswith("/api/classes/") or path == "/api/classes"):
@@ -605,6 +616,24 @@ def make_handler(db_path):
                 return self.reply_json(200, {"classes": db.list_classes(db_path, actor)})
 
             # 管理员总览只返回六类数量，无学生个人成绩。
+            if method == "GET" and path == "/api/admin/questionnaire":
+                is_admin()
+                return self.reply_json(200, {
+                    "responses": db.list_questionnaire_responses(db_path)})
+
+            if method == "GET" and path == "/api/admin/questionnaire.csv":
+                is_admin()
+                rows = [[r["created_at"], r["username"], r["display_name"],
+                         r["content"]]
+                        for r in db.list_questionnaire_responses(db_path)]
+                return self.bytes(
+                    200,
+                    make_csv(["submitted_at", "username", "display_name",
+                              "content"], rows),
+                    "text/csv; charset=utf-8",
+                    more={"Content-Disposition":
+                          'attachment; filename="questionnaire.csv"'})
+
             if method == "GET" and path == "/api/admin/overview":
                 is_admin()
                 return self.reply_json(200, {"overview": m.overview(db_path)})

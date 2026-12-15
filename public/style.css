@@ -11,7 +11,22 @@ body:has(#app.page--settings) {
 }
 .settings-page-title { font: 650 clamp(30px, 3.2vw, 51px)/1.25 var(--font-display); letter-spacing: .25em; }
 #app.page--settings .story-feel-settings { width: min(520px, 100%); display: grid; gap: 18px; }
-#app.page--auth .auth-settings-entry { position: fixed; top: 26px; right: 34px; }
+.credits-title { text-align: center; }
+#app.page--settings .credits-panel { width: min(720px, 100%); display: grid; gap: 14px; }
+.credits-row { margin: 0; font: 400 clamp(15px, 1.6vw, 18px)/1.9 var(--font-dialogue); color: #67472f; }
+.credits-row strong { font-weight: 700; color: #5F4936; }
+#app.page--settings .questionnaire-panel { width: min(640px, 100%); display: grid; gap: 16px; }
+.questionnaire-prompt { margin: 0; font: 400 clamp(15px, 1.6vw, 18px)/1.9 var(--font-dialogue); color: #67472f; }
+.questionnaire-box {
+  width: 100%; box-sizing: border-box; resize: vertical; height: 180px; min-height: 180px;
+  padding: 14px 16px; border: 1px solid #B79B65; border-radius: 6px;
+  background: rgb(242 235 217 / 88%); color: #2D2C28;
+  font: 400 clamp(15px, 1.6vw, 17px)/1.8 var(--font-dialogue);
+}
+.questionnaire-box:focus { outline: 2px solid #A33327; outline-offset: 2px; }
+.questionnaire-actions { display: flex; justify-content: center; gap: 18px; }
+.questionnaire-status { margin: 0; min-height: 1.8em; text-align: center;
+  font: 400 clamp(14px, 1.5vw, 16px)/1.8 var(--font-dialogue); color: #A33327; }
 
 /*
  * 铸算·华夏纪 | 全局主题、页面与响应式样式
