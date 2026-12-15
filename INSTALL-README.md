@@ -1,65 +1,69 @@
-# ZSHXJ River FX — direct-copy patch
+# ZSHXJ World Map River FX — V14 upstream stability + downstream visibility
 
-Target project baseline:
-- Commit: `72c3d253c359d2fd2b4341e84241500b4563dbe4`
-- Feature: world-map river flow effect (first WebGL2 prototype)
+Base reference commit: `72c3d253c359d2fd2b4341e84241500b4563dbe4`
 
-## Install
+## Installation — direct copy, no scripts
 
-1. Make a backup or commit your current working tree.
-2. Extract this ZIP at the repository root (the directory that contains `public/`).
-3. Allow the files to merge into the existing `public/` directory and overwrite files when prompted.
-4. Do not move files individually: preserve the folder paths in this archive.
-5. Start the project exactly as you normally do, then hard-refresh the browser (Ctrl+F5).
+1. Back up your current repository or create a git commit.
+2. Unzip this archive into the repository root (the folder that contains `public/`).
+3. Merge folders and overwrite matching files.
+4. Open the game normally and use Ctrl + F5 for a hard reload.
 
-No BAT, PowerShell, npm install, build step, or third-party dependency is required.
+## What V14 changes
 
-## Files replaced
+V13 solved the old texture-crossfade problem, but the user feedback revealed two
+new issues in real gameplay:
 
-- `public/index.html` — cache-bust the app module URL.
-- `public/app.js` — cache-bust the map-style module URL.
-- `public/map-style.js` — cache-bust the redrawn map viewport module URL.
-- `public/map-styles/redrawn/map-viewport.js` — mount/dispose the FX renderer and pause it during pan.
+1. **Upper river twitching / jerking**
+   - The narrow upstream channel could show overly active small traces.
+   - In V14, the upper section now uses calmer traces with less lateral wander
+     and a slightly slower motion profile.
 
-## Files added
+2. **Lower river too slow / too sparse**
+   - The downstream channel looked reasonable, but too few streaks were visible
+     and their motion was too subtle.
+   - In V14, the lower section now receives extra traces, higher speed, and
+     slightly stronger visibility.
 
-- `public/map-styles/redrawn/map-fx-renderer.js`
-- `public/assets/scenes/map-style-c054/fx/river-mask-core.png`
-- `public/assets/scenes/map-style-c054/fx/river-mask-soft.png`
-- `public/assets/scenes/map-style-c054/fx/river-flow.png`
-- `public/assets/scenes/map-style-c054/fx/river-centerline.svg`
-- `public/assets/scenes/map-style-c054/fx/river-centerline-points.json`
+## V14 rendering design
 
-## Scope and behavior
+V14 keeps the V13 persistent-trace idea, but makes it **region-aware**:
 
-- Enabled only for the redrawn world map (`artInCore` + 2048×1152 `contentBounds`).
-- Chapter maps are unchanged.
-- The FX canvas is a child of `.map-camera-scene`, so it pans with the artwork.
-- It is positioned only over the 2048×1152 map core, not the mirrored overscan.
-- `pointer-events:none`; location buttons remain clickable and above the canvas.
-- Animation pauses while the player is dragging or keyboard-panning the map.
-- Animation pauses when the tab is hidden or the window loses focus.
-- `prefers-reduced-motion: reduce` renders one quiet, static frame instead of animating.
-- If WebGL2 is unavailable or an asset fails to load, the map continues to work without the effect.
-- No CSS files or task/marker business logic are changed.
+- **Upper section**
+  - fewer aggressive side-to-side offsets
+  - reduced wander amplitude
+  - calmer speed range
+  - intended result: remove the “抽动 / twitch” feeling
 
-## First-run verification
+- **Middle section**
+  - balanced bridging behaviour between upper and lower river
 
-1. Open the world map. Long warm/cream streaks and shorter glints should be visibly traveling downstream inside the hand-drawn river mask.
-2. For a one-time mask diagnostic, append `?mapFxDebug=1` to the game URL (or add it before the `#` if the URL uses a hash). The river area should appear as a translucent cyan overlay. Remove the parameter to return to normal rendering.
-3. Open the browser console. A successful mount logs `[map-fx] river renderer ready`. If reduced motion is enabled, the console explains that the renderer is intentionally static.
-2. Drag the map: the effect should remain aligned with the river and pause during the drag.
-3. Release: the water shimmer should resume.
-4. Click several location markers: clicks should behave exactly as before.
-5. Navigate away and back: the renderer should be disposed and recreated without duplicate canvases.
-6. Open a chapter map: it should have no river FX canvas.
+- **Lower section**
+  - more traces overall
+  - more short and medium streaks layered on the wide river
+  - faster travel and slightly stronger alpha
+  - intended result: easier to perceive downstream flow without waiting many seconds
 
-The stronger shader changes only the visual treatment inside the existing mask; it does not expand the river area.
+## Code changes in this package
 
-## Rollback
+Only the river FX code and version stamps changed from V13:
 
-Restore the four replaced files from your backup/commit and delete:
-- `public/map-styles/redrawn/map-fx-renderer.js`
-- `public/assets/scenes/map-style-c054/fx/`
+- public/index.html
+- public/app.js
+- public/map-style.js
+- public/map-styles/redrawn/map-viewport.js
+- public/map-styles/redrawn/map-fx-renderer.js
 
-The patch does not modify save data, backend files, or database content.
+River masks, centerline data, and cleaned river artwork are unchanged.
+
+## Verification
+
+- JavaScript syntax checked with Node.
+- Archive CRC checked successfully.
+- This package is built as a direct V13 replacement; no build step is required.
+
+## Important note
+
+If you still see old behaviour after copying files, do a **hard refresh**
+(Ctrl + F5) or clear browser cache. Since earlier versions were tested many times,
+caching can otherwise make it look as if the patch did not update.

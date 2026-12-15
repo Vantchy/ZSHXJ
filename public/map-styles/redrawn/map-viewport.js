@@ -1,7 +1,7 @@
 import {mapContentRect, mapMarkerPercent, mapCameraLayout} from '../../map-camera-geometry.js';
 import {mountTerrainHighlights} from './map-terrain.js?v=map-visual-combined-1';
 import {mountMapDetail} from './map-art-detail.js?v=map-focus-1';
-import {mountMapFx} from './map-fx-renderer.js?v=river-fx-1';
+import {mountMapFx} from './map-fx-renderer.js?v=river-fx-14';
 /**
  * Full-bleed map camera. One image coordinate system owns both artwork and
  * hotspots. Mouse/touch drag and arrow keys alter only the camera offset.
