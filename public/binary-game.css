@@ -1,502 +1,513 @@
-/* 仅在机关工坊内生效；复用 --meander 和项目色板。
-   顶栏、铜钱显示、原返回按钮以及关卡画布保持原样。 */
+/* 铸算·华夏纪 | 二进制玩法·铜印
+   只作用于工坊。原凤凰背景、顶栏、地图和页面切换保持不变。
+   素材引用来自已有的电路关卡资源；无新增贴图、外部字体或后端依赖。 */
 #app.page--workshop-page[data-binary-tab] {
-  --bg-nav-width: clamp(120px, 15vw, 210px);
-  --bg-kai: var(--ui-kaiti-font,"KaiTi","楷体","STKaiti","Kaiti SC","DFKai-SB","Noto Serif CJK SC",serif);
-  --bg-num: Georgia,"Times New Roman",serif;
-  position: relative;
+  --bg-nav-width:clamp(134px,15vw,210px);
+  --bg-kai:var(--ui-kaiti-font,"KaiTi","楷体","STKaiti","Kaiti SC","Noto Serif CJK SC",serif);
+  --bg-num:Georgia,"Times New Roman",serif;
+  --bg-ink:#38312a;
+  --bg-secondary:#746452;
+  --bg-smoke:#584a3d;
+  --bg-rim:#b39a76;
+  --bg-metal:#9a7d55;
+  --bg-paper:#f3ead8;
+  --bg-card-art:url('/assets/workshop/palette-card-unified.webp');
+  /* 纸签与横纹共用边界和羽化参数，缩放时始终同步。 */
+  --bg-tab-end:10px;
+  --bg-tab-width-inset:12px;
+  --bg-tab-line-offset:3px;
+  --bg-tab-line-height:5px;
+  --bg-tab-feather:18px;
+  --bg-tab-left-feather:11px;
+  --bg-corner-w:60px;
+  --bg-corner-h:28px;
+  position:relative;
 }
+#app.page--workshop-page[data-bg-bar-art="assets-ui"] {
+  --bg-bar-tl:url('/assets/ui/circuit-bar/corner-tl.webp');
+  --bg-bar-bl:url('/assets/ui/circuit-bar/corner-bl.webp');
+  --bg-bar-divider:url('/assets/ui/circuit-bar/meander-divider.webp');
+}
+#app.page--workshop-page[data-bg-bar-art="assets"] {
+  --bg-bar-tl:url('/assets/circuit-bar/corner-tl.webp');
+  --bg-bar-bl:url('/assets/circuit-bar/corner-bl.webp');
+  --bg-bar-divider:url('/assets/circuit-bar/meander-divider.webp');
+}
+#app.page--workshop-page[data-bg-bar-art="ui"] {
+  --bg-bar-tl:url('/ui/circuit-bar/corner-tl.webp');
+  --bg-bar-bl:url('/ui/circuit-bar/corner-bl.webp');
+  --bg-bar-divider:url('/ui/circuit-bar/meander-divider.webp');
+}
+#app.page--workshop-page[data-bg-action-art="assets-ui"] {--bg-action-art:url('/assets/ui/circuit-actions/action-neutral.webp')}
+#app.page--workshop-page[data-bg-action-art="assets"] {--bg-action-art:url('/assets/circuit-actions/action-neutral.webp')}
+#app.page--workshop-page[data-bg-action-art="ui"] {--bg-action-art:url('/ui/circuit-actions/action-neutral.webp')}
 #app.page--workshop-page[data-binary-tab] > .wk-viewport {
-  margin-left: var(--bg-nav-width);
-  width: calc(100% - var(--bg-nav-width));
-  min-width: 0;
+  margin-left:var(--bg-nav-width);
+  width:calc(100% - var(--bg-nav-width));
+  min-width:0;
   align-self:flex-start;
 }
 #app.page--workshop-page[data-binary-tab="binary"] > .wk-viewport {
-  visibility: hidden;
-  pointer-events: none;
+  visibility:hidden; pointer-events:none;
 }
+
+/* 一、纸签分类。底色不是按钮本身的背景：上、下边界位于纹饰内侧，
+   底色和横纹共享起止位置，四周的羽化正好沿纹饰发生。
+   左边保持贴边，右边自然开放；不影响原工坊的可视区宽度。 */
 #app.page--workshop-page .wk-play-nav {
-  position:absolute;
-  z-index: 8;
-  left:0; top:var(--ui-header-height,58px); bottom:0;
+  position:absolute;z-index:8;
+  left:0;top:var(--ui-header-height,58px);bottom:0;
   width:var(--bg-nav-width);
   padding:clamp(76px,14vh,128px) 0 20px;
-  display:flex; flex-direction:column; align-items:stretch;
-  gap:clamp(17px,3vh,33px);
-  background:transparent !important;
+  display:flex;flex-direction:column;align-items:stretch;
+  gap:clamp(14px,2.3vh,24px);
+  background:transparent!important;
+  box-shadow:none!important;
 }
-#app.page--workshop-page .wk-play-nav button {
-  position:relative; width:100%; min-height:54px;
-  padding:16px 2px; border:0; border-radius:0;
-  background:transparent !important; box-shadow:none !important;
-  color:var(--bronze-deep,#5F4936);
-  font:350 clamp(13px,1.5vw,21px)/1.25 var(--ui-text-font,serif);
-  transform:none;
-  transition:transform .17s ease,color .17s ease !important;
-  transform-origin:left center;
-  white-space:nowrap; z-index:1;
+#app.page--workshop-page[data-binary-tab] .wk-play-nav button {
+  position:relative;isolation:isolate;
+  display:grid;place-items:center;
+  flex:0 0 auto;align-self:flex-start;
+  width:calc(100% - var(--bg-tab-width-inset));min-height:70px;box-sizing:border-box;
+  padding:17px calc(var(--bg-tab-end) + 5px) 17px 14px;
+  border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
+  color:var(--bg-secondary)!important;
+  font:350 clamp(13px,1.4vw,20px)/1.25 var(--ui-text-font,serif);
+  white-space:nowrap;cursor:pointer;
+  letter-spacing:0!important;text-decoration:none!important;filter:none!important;
+  scale:none!important;rotate:none!important;translate:none!important;
+  transform:scale(1)!important;transform-origin:left center;
+  transition:transform .24s cubic-bezier(.22,.75,.22,1),color .18s ease!important;
+  z-index:1;
 }
-#app.page--workshop-page .wk-play-nav button::before,
-#app.page--workshop-page .wk-play-nav button::after {
-  content:""; position:absolute; height:10px; left:0; right:0;
-  background:var(--meander) repeat-x left center / 48px 12px;
-  pointer-events:none;
+#app.page--workshop-page .wk-play-nav .bg-tab-label {position:relative;z-index:3}
+#app.page--workshop-page .wk-play-nav .bg-tab-wash {
+  position:absolute;z-index:0;
+  /* 上下边界恰好落在横纹起始位置；右端和横纹使用相同渐隐长度。 */
+  inset:var(--bg-tab-line-offset) var(--bg-tab-end) var(--bg-tab-line-offset) 0;
+  --bg-tab-fill:rgba(250,243,225,.90);
+  --bg-tab-fill-mid:rgba(247,238,215,.92);
+  background:linear-gradient(90deg,
+    rgba(250,243,225,0) 0,
+    var(--bg-tab-fill) var(--bg-tab-left-feather),
+    var(--bg-tab-fill-mid) calc(100% - var(--bg-tab-feather)),
+    rgba(247,238,215,0) 100%);
+  border-radius:7px;pointer-events:none;
+  /* 羽化与纹饰的高度绑定，而非额外向内缩一圈。 */
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 calc(var(--bg-tab-line-height) + 3px),#000 calc(100% - var(--bg-tab-line-height) - 3px),transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0,#000 calc(var(--bg-tab-line-height) + 3px),#000 calc(100% - var(--bg-tab-line-height) - 3px),transparent 100%);
+  opacity:.94;transition:opacity .22s ease,filter .22s ease;
 }
-#app.page--workshop-page .wk-play-nav button::before {top:0}
-#app.page--workshop-page .wk-play-nav button::after {bottom:0}
-#app.page--workshop-page .wk-play-nav button:is(:hover,:focus-visible,[aria-current="page"]) {
-  color:var(--cinnabar,#A33327); background:transparent !important;
-  transform:scale(1.07) !important; z-index:2;
+#app.page--workshop-page .wk-play-nav .bg-tab-ornament {
+  position:absolute;z-index:2;left:0;right:var(--bg-tab-end);
+  height:var(--bg-corner-h);pointer-events:none;
+  opacity:.79;transition:opacity .2s ease,filter .2s ease;
 }
+#app.page--workshop-page .wk-play-nav .bg-tab-ornament--top {top:0}
+#app.page--workshop-page .wk-play-nav .bg-tab-ornament--bottom {bottom:0}
+#app.page--workshop-page .wk-play-nav .bg-tab-ornament::before {
+  content:"";position:absolute;left:0;right:0;
+  top:var(--bg-tab-line-offset);height:var(--bg-tab-line-height);
+  background:var(--meander) repeat-x left center/auto var(--bg-tab-line-height);
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - var(--bg-tab-feather)),transparent 100%);
+  mask-image:linear-gradient(90deg,#000 calc(100% - var(--bg-tab-feather)),transparent 100%);
+}
+#app.page--workshop-page .wk-play-nav .bg-tab-ornament--bottom::before {top:auto;bottom:var(--bg-tab-line-offset)}
+#app.page--workshop-page[data-bg-bar-art] .wk-play-nav .bg-tab-ornament::before {
+  right:auto;top:0;bottom:auto;
+  width:var(--bg-corner-w);height:var(--bg-corner-h);
+  background:var(--bg-bar-tl) left top/100% 100% no-repeat;
+  -webkit-mask-image:none;mask-image:none;
+}
+#app.page--workshop-page[data-bg-bar-art] .wk-play-nav .bg-tab-ornament--bottom::before {
+  top:auto;bottom:0;background-image:var(--bg-bar-bl);
+}
+#app.page--workshop-page[data-bg-bar-art] .wk-play-nav .bg-tab-ornament::after {
+  content:"";position:absolute;
+  left:calc(var(--bg-corner-w) - 8px);right:0;
+  top:var(--bg-tab-line-offset);height:var(--bg-tab-line-height);
+  background:var(--bg-bar-divider) repeat-x left center/auto var(--bg-tab-line-height);
+  /* 横纹从左角卷云的金线自然接续，右端渐隐与纸签一致。 */
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 9px,#000 calc(100% - var(--bg-tab-feather)),transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 9px,#000 calc(100% - var(--bg-tab-feather)),transparent 100%);
+}
+#app.page--workshop-page[data-bg-bar-art] .wk-play-nav .bg-tab-ornament--bottom::after {top:auto;bottom:var(--bg-tab-line-offset)}
+#app.page--workshop-page[data-binary-tab] .wk-play-nav button:is(:hover,:focus-visible,[aria-current="page"]) {
+  transform:scale(1.045)!important;z-index:3;color:var(--bg-ink)!important;
+}
+#app.page--workshop-page .wk-play-nav button:is(:hover,:focus-visible) .bg-tab-wash {opacity:1}
+#app.page--workshop-page .wk-play-nav button[aria-current="page"] .bg-tab-wash {
+  --bg-tab-fill:rgba(255,241,208,.97);
+  --bg-tab-fill-mid:rgba(248,229,190,.98);
+  opacity:1;
+}
+#app.page--workshop-page .wk-play-nav button:is(:hover,:focus-visible,[aria-current="page"]) .bg-tab-ornament {
+  opacity:1;filter:contrast(1.07);
+}
+
+/* 二、既有面板布局与字体。中央区域继续显示工坊原始背景。 */
 #app.page--workshop-page .bg-panel {
-  position:absolute; z-index: 5;
+  position:absolute;z-index:5;
   inset:var(--ui-header-height,58px) 0 0 var(--bg-nav-width);
-  background:transparent !important; color:var(--ink,#2D2C28);
-  overflow:auto; overscroll-behavior:contain;
-  padding:clamp(44px,6vh,70px) clamp(16px,5vw,76px) 24px;
-  outline:none;
-  display:flex; flex-direction:column; justify-content:safe center; align-items:center;
+  background:transparent!important;box-shadow:none!important;color:var(--bg-ink);
+  overflow:auto;overscroll-behavior:contain;
+  padding:clamp(46px,6vh,70px) clamp(16px,4.4vw,68px) 26px;
+  outline:none;display:flex;flex-direction:column;align-items:center;justify-content:safe center;
 }
-#app.page--workshop-page .bg-panel [hidden],
-#app.page--workshop-page .bg-panel[hidden] {display:none!important}
+#app.page--workshop-page .bg-panel[hidden],
+#app.page--workshop-page .bg-panel [hidden] {display:none!important}
 #app.page--workshop-page .bg-panel,
-#app.page--workshop-page .bg-panel :where(*) {
-  font-family:var(--bg-kai)!important;
-}
+#app.page--workshop-page .bg-panel :where(*) {font-family:var(--bg-kai)!important}
+#app.page--workshop-page .bg-panel .bg-screen {width:min(100%,1000px);margin:0 auto;text-align:center}
 #app.page--workshop-page .bg-panel .bg-title {
   font-family:var(--ui-seal-font,var(--font-display,serif))!important;
-  font-size:clamp(32px,4.5vw,57px); font-weight:400;
-  color:var(--ink,#2D2C28); text-align:center; letter-spacing:.16em;
-  padding:0 0 18px; margin:0 auto 25px;
-  border-bottom:1px solid var(--gold,#B79B65);
-  width:min(100%,640px);
+  font-size:clamp(32px,4.5vw,57px);font-weight:400;
+  text-align:center;letter-spacing:.16em;
+  color:var(--bg-ink);
+  width:min(100%,640px);margin:0 auto 25px;padding:0 0 18px;
+  border-bottom:1px solid var(--bg-rim);
 }
-#app.page--workshop-page .bg-panel .bg-screen {
-  width:min(100%,980px); margin:0 auto; text-align:center;
-}
-#app.page--workshop-page .bg-intro {
-  font-size:clamp(16px,2vw,24px); line-height:1.95; margin:0 auto 36px;
-}
-#app.page--workshop-page .bg-stats {
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
-  padding:0; margin:0 auto;
-}
-#app.page--workshop-page .bg-records {max-width:540px; margin:0 auto 35px}
-#app.page--workshop-page .bg-records > div + div {border-left:1px solid var(--gold,#B79B65)}
-#app.page--workshop-page .bg-stats dt {
-  font-size:clamp(13px,1.6vw,20px); line-height:1.4;
-  color:var(--bronze-deep,#5F4936);
-}
+#app.page--workshop-page .bg-intro {font-size:clamp(16px,2vw,24px);line-height:1.95;margin:0 auto 36px}
+#app.page--workshop-page .bg-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;margin:0 auto}
+#app.page--workshop-page .bg-records {max-width:540px;margin:0 auto 35px}
+#app.page--workshop-page .bg-records > div+div {border-left:1px solid var(--bg-rim)}
+#app.page--workshop-page .bg-stats dt {font-size:clamp(13px,1.6vw,20px);line-height:1.4;color:var(--bg-secondary)}
 #app.page--workshop-page .bg-stats dd {
-  margin:7px 0 0; color:var(--ink,#2D2C28);
-  font-size:clamp(26px,4vw,44px); line-height:1.2;
+  margin:7px 0 0;color:var(--bg-ink);
+  font-size:clamp(26px,4vw,44px);line-height:1.2;
 }
-#app.page--workshop-page .bg-panel :is(dd,.bg-target strong,.bg-bit,.bg-power,.bg-key,.bg-weight,.bg-current strong,.bg-final-score),
+#app.page--workshop-page .bg-panel :is(dd,.bg-target strong,.bg-bit-digit,.bg-power,.bg-key,.bg-weight,.bg-current strong,.bg-final-score),
 #app.page--workshop-page .bg-panel .bg-power sup {
-  font-family:var(--bg-num)!important; font-variant-numeric:tabular-nums;
+  font-family:var(--bg-num)!important;font-variant-numeric:tabular-nums;
 }
 #app.page--workshop-page .bg-panel :is(.bg-button,.bg-text) {
   font-family:var(--ui-text-font,var(--font-button,serif))!important;
-  font-weight:350; letter-spacing:.045em; cursor:pointer;
+  font-weight:350;letter-spacing:.045em;cursor:pointer;
 }
-#app.page--workshop-page .bg-panel .bg-button {
-  border:1px solid var(--bronze,#946A4D); border-radius:0;
-  min-height:43px; padding:10px clamp(14px,2.2vw,29px);
-  font-size:clamp(14px,1.65vw,20px); box-shadow:none;
-  white-space:nowrap;
+#app.page--workshop-page[data-bg-bar-art] .bg-panel .bg-title,
+#app.page--workshop-page[data-bg-bar-art] .bg-actions {position:relative;border-color:transparent}
+#app.page--workshop-page[data-bg-bar-art] .bg-panel .bg-title::after,
+#app.page--workshop-page[data-bg-bar-art] .bg-actions::before {
+  content:"";position:absolute;left:0;right:0;height:6px;pointer-events:none;
+  background:var(--bg-bar-divider) repeat-x left center/auto 6px;
+  opacity:.74;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);
 }
-#app.page--workshop-page .bg-panel .bg-primary {
-  --ui-hover-text:var(--paper,#F2EBD9);
-  background:var(--cinnabar,#A33327); color:var(--paper,#F2EBD9);
-  border-color:var(--cinnabar,#A33327);
+#app.page--workshop-page[data-bg-bar-art] .bg-panel .bg-title::after {bottom:0}
+#app.page--workshop-page[data-bg-bar-art] .bg-actions::before {top:0}
+
+/* 三、操作牌。全部使用烟墨/纸本两级关系，不再使用红绿作为功能色。
+   原素材九宫格保留形状、边纹和质地，滤镜只作用于图层。 */
+#app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual) {
+  --bg-action-height:52px;
+  --bg-action-width:clamp(100px,11vw,148px);
+  --bg-art-filter:saturate(.65) sepia(.08) brightness(.98);
+  --bg-art-hover:brightness(1.055);
+  position:relative;isolation:isolate;
+  display:inline-grid;place-items:center;box-sizing:border-box;
+  width:var(--bg-action-width);height:var(--bg-action-height);min-height:var(--bg-action-height);
+  max-width:100%;margin:0;padding:0 10px;
+  border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;color:var(--bg-smoke)!important;filter:none!important;
+  font-size:clamp(14px,1.65vw,20px);text-align:center;white-space:nowrap;line-height:1.25;
+  flex:0 0 auto;min-width:0;max-height:none;
+  letter-spacing:.045em!important;text-decoration:none!important;
+  transform:none!important;scale:none!important;rotate:none!important;translate:none!important;
+  transition:color .18s ease!important;
+}
+/* 装饰层与文字层都不参与按钮固有尺寸计算。
+   旋转的是素材子元素，而不是 button 或 button::before。 */
+#app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual)::before,
+#app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual)::after {content:none!important}
+#app.page--workshop-page .bg-panel .bg-action-art {
+  position:absolute;inset:0;z-index:0;display:block;
+  pointer-events:none;overflow:visible;
+}
+#app.page--workshop-page .bg-panel .bg-action-plate {
+  position:absolute;inset:0;display:block;pointer-events:none;
+  border:1px solid transparent;
+  border-image:var(--bg-card-art) 112 fill / 19px / 0 stretch;
+  filter:var(--bg-art-filter);transition:filter .18s ease;
+}
+#app.page--workshop-page .bg-panel .bg-action-label {
+  position:relative;z-index:1;display:block;pointer-events:none;
+}
+#app.page--workshop-page[data-bg-action-art] .bg-panel :is(.bg-button,.bg-manual):not(.bg-start) {
+  container-type:inline-size;padding-inline:0;
+}
+#app.page--workshop-page[data-bg-action-art] .bg-panel :is(.bg-button,.bg-manual):not(.bg-start) .bg-action-plate {
+  inset:auto;left:50%;top:50%;width:var(--bg-action-height);
+  height:var(--bg-action-width);height:100cqw;
+  max-width:none;max-height:none;min-width:0;min-height:0;
+  transform:translate(-50%,-50%) rotate(90deg)!important;
+  transform-origin:center;
+  border-image:var(--bg-action-art) 112 90 112 90 fill / 21px 14px / 0 stretch;
+}
+#app.page--workshop-page .bg-panel :is(.bg-primary,.bg-submit) {
+  --bg-art-filter:grayscale(1) invert(1) brightness(2.25) contrast(.80) sepia(.46) drop-shadow(0 0 .7px #bfa580);
+  --bg-art-hover:brightness(1.12);
+  color:var(--bg-paper)!important;
+  text-shadow:0 1px 1px rgb(36 28 21 / 30%);
 }
 #app.page--workshop-page .bg-panel .bg-start {
-  width:min(100%,290px); min-height:65px; font-size:clamp(22px,3vw,32px);
+  --bg-action-height:74px;--bg-action-width:clamp(180px,24vw,286px);
+  font-size:clamp(22px,3vw,30px);
 }
-#app.page--workshop-page .bg-panel .bg-submit {
-  --ui-hover-text:var(--paper,#F2EBD9);
-  background:var(--stone-blue,#4E6E6A); color:var(--paper,#F2EBD9);
-  border-color:var(--stone-blue,#4E6E6A);
+#app.page--workshop-page .bg-panel .bg-start .bg-action-plate {border-image-width:25px}
+#app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual):is(:hover,:focus-visible):not(:disabled) .bg-action-plate {
+  filter:var(--bg-art-filter) var(--bg-art-hover);
 }
-#app.page--workshop-page .bg-panel .bg-outline {
-  background:transparent; color:var(--bronze-deep,#5F4936);
+#app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual):active:not(:disabled) .bg-action-plate {
+  filter:var(--bg-art-filter) brightness(.94);
 }
-#app.page--workshop-page .bg-panel .bg-outline:hover:not(:disabled) {
-  background:rgb(183 155 101 / 13%);color:var(--cinnabar,#A33327);
-}
-#app.page--workshop-page .bg-panel :is(.bg-primary,.bg-submit):hover:not(:disabled) {filter:brightness(1.1)}
+#app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual):disabled {opacity:.62;cursor:default}
 #app.page--workshop-page .bg-panel button:focus-visible,
 #app.page--workshop-page .wk-play-nav button:focus-visible {
-  outline:2px solid var(--cinnabar,#A33327);outline-offset:3px;
+  outline:1px dashed var(--bg-metal)!important;outline-offset:3px;
 }
-#app.page--workshop-page .bg-panel button:disabled {cursor:default}
-#app.page--workshop-page .bg-hint {font-size:clamp(12px,1.4vw,16px);margin:18px 0 0;color:var(--bronze-deep,#5F4936)}
-#app.page--workshop-page .bg-storage-note {font-size:14px;color:var(--cinnabar,#A33327)}
 #app.page--workshop-page .bg-panel .bg-manual {
-  position:absolute; top:10px; right:clamp(12px,3vw,36px);
-  min-height:30px; border:0; padding:5px 8px; background:none;
-  color:var(--bronze-deep,#5F4936); font-size:14px;
+  --bg-action-width:108px;--bg-action-height:35px;
+  position:absolute;top:9px;right:clamp(12px,3vw,36px);font-size:14px;
 }
-#app.page--workshop-page .bg-panel .bg-manual:hover {color:var(--cinnabar,#A33327)}
-#app.page--workshop-page .bg-hud {
-  grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:13px;
-}
+#app.page--workshop-page .bg-panel .bg-manual .bg-action-plate {border-image-width:12px}
+#app.page--workshop-page[data-bg-action-art] .bg-panel .bg-manual .bg-action-plate {border-image-width:15px 9px}
+#app.page--workshop-page .bg-hint {font-size:clamp(12px,1.4vw,16px);margin:18px 0 0;color:var(--bg-secondary)}
+#app.page--workshop-page .bg-storage-note {font-size:14px;color:var(--bg-secondary)}
+
+/* 四、游玩 HUD。 */
+#app.page--workshop-page .bg-hud {grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:13px}
 #app.page--workshop-page .bg-hud > div:first-child {text-align:left}
 #app.page--workshop-page .bg-hud > div:last-child {text-align:right}
 #app.page--workshop-page .bg-hud dd {font-size:clamp(26px,4vw,40px)}
 #app.page--workshop-page .bg-progress {
-  display:block; appearance:none; width:100%;height:6px; border:0;
-  background:rgb(183 155 101 / 25%);color:var(--stone-blue,#4E6E6A);border-radius:0;
+  display:block;appearance:none;width:100%;height:5px;border:0;
+  background:rgb(179 154 118 / 24%);color:#8b775b;border-radius:0;
 }
-#app.page--workshop-page .bg-progress::-webkit-progress-bar {background:rgb(183 155 101 / 25%)}
-#app.page--workshop-page .bg-progress::-webkit-progress-value {background:var(--stone-blue,#4E6E6A)}
-#app.page--workshop-page .bg-progress::-moz-progress-bar {background:var(--stone-blue,#4E6E6A)}
-#app.page--workshop-page .bg-target {padding:clamp(24px,5vh,56px) 0 15px}
-#app.page--workshop-page .bg-target p {margin:0;color:var(--bronze-deep,#5F4936);font-size:clamp(15px,1.8vw,22px)}
-#app.page--workshop-page .bg-target strong {display:block;font-size:clamp(60px,10vw,128px);line-height:1.13;font-weight:500}
-#app.page--workshop-page .bg-feedback {height:1.7em;line-height:1.7;font-size:clamp(12px,1.4vw,17px);color:var(--cinnabar,#A33327)}
-#app.page--workshop-page .bg-feedback[data-kind="correct"] {color:var(--stone-blue,#4E6E6A)}
-#app.page--workshop-page .bg-bits {display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:clamp(3px,1.3vw,15px)}
-#app.page--workshop-page .bg-bit-cell {display:flex;flex-direction:column;align-items:center;min-width:0;gap:5px}
-#app.page--workshop-page .bg-power {font-size:clamp(12px,1.7vw,23px);color:var(--bronze-deep,#5F4936)}
+#app.page--workshop-page .bg-progress::-webkit-progress-bar {background:rgb(179 154 118 / 24%)}
+#app.page--workshop-page .bg-progress::-webkit-progress-value {background:#8b775b}
+#app.page--workshop-page .bg-progress::-moz-progress-bar {background:#8b775b}
+#app.page--workshop-page .bg-target {padding:clamp(22px,4.2vh,50px) 0 10px}
+#app.page--workshop-page .bg-target p {margin:0;color:var(--bg-secondary);font-size:clamp(15px,1.8vw,22px)}
+#app.page--workshop-page .bg-target strong {display:block;font-size:clamp(60px,10vw,128px);line-height:1.13;font-weight:500;color:var(--bg-ink)}
+#app.page--workshop-page .bg-feedback {height:1.7em;line-height:1.7;font-size:clamp(12px,1.4vw,17px);color:var(--bg-secondary)}
+#app.page--workshop-page .bg-feedback[data-kind="error"] {color:#70513e}
+#app.page--workshop-page .bg-feedback[data-kind="correct"] {color:var(--bg-smoke)}
+
+/* 五、十枚回纹铜印。
+   112×112 的统一几何盒保留完整外环空间，中心印面只有 66%。
+   圆印的外框永远不换色；由内部墨色、数字与环形纹路表达选中。 */
+#app.page--workshop-page .bg-bits {
+  display:grid;grid-template-columns:repeat(10,minmax(0,1fr));
+  gap:clamp(3px,.7vw,10px);align-items:start;
+}
+#app.page--workshop-page .bg-bit-cell {
+  display:flex;flex-direction:column;align-items:center;justify-self:stretch;min-width:0;gap:4px;
+}
+#app.page--workshop-page .bg-power {font-size:clamp(12px,1.65vw,22px);color:var(--bg-secondary)}
+/* 正方形由普通布局容器确定；不依赖 button 的 aspect-ratio 或 grid 内百分比高度。
+   padding-top 的百分比以容器宽度为基准，兼容旧 WebView。 */
+#app.page--workshop-page .bg-panel .bg-bit-slot {
+  position:relative;display:block;flex:0 0 auto;
+  width:100%;max-width:98px;min-width:0;box-sizing:border-box;
+  margin:0 auto;padding:0;border:0;overflow:visible;
+}
+#app.page--workshop-page .bg-panel .bg-bit-slot::before {
+  content:"";display:block;width:100%;padding-top:100%;pointer-events:none;
+}
 #app.page--workshop-page .bg-panel .bg-bit {
-  display:grid;place-items:center;aspect-ratio:1; width:100%;max-width:75px;min-height:0;
-  padding:0;border:1px solid #c2ad8a;border-radius:50%;background:transparent;
-  color:#9f8b71;box-shadow:none;line-height:1;letter-spacing:0;
-  font-size:clamp(15px,3.5vw,38px);font-weight:400;
+  position:absolute!important;inset:0;isolation:isolate;
+  display:block!important;box-sizing:border-box!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-width:none!important;max-height:none!important;aspect-ratio:auto;
+  padding:0!important;margin:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;filter:none!important;
+  color:var(--bg-secondary)!important;overflow:visible!important;
+  cursor:pointer;transform:none!important;scale:none!important;rotate:none!important;translate:none!important;
+  transform-origin:center;letter-spacing:0!important;text-decoration:none!important;
+  animation:none!important;transition:none!important;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
 }
-#app.page--workshop-page .bg-panel .bg-bit[aria-pressed="true"] {
-  --ui-hover-text:var(--paper,#F2EBD9);
-  color:var(--paper,#F2EBD9);background:var(--cinnabar,#A33327);border-color:var(--cinnabar,#A33327);
+#app.page--workshop-page .bg-panel .bg-bit::before,
+#app.page--workshop-page .bg-panel .bg-bit::after {content:none!important}
+#app.page--workshop-page .bg-panel .bg-bit-disc {
+  position:absolute;isolation:isolate;z-index:2;inset:16.5%;
+  display:grid;place-items:center;box-sizing:border-box;
+  width:auto;height:auto;min-width:0;min-height:0;border-radius:50%;
+  border:1px solid #ae9672;
+  background:
+    radial-gradient(circle at 35% 28%,rgba(255,249,235,.28),rgba(199,175,135,.16) 100%),
+    var(--bg-card-art) center/185% 185% no-repeat;
+  box-shadow:inset 0 0 0 2px rgba(248,236,214,.66),0 2px 4px rgba(70,50,29,.07);
+  color:var(--bg-secondary);
+  transform:scale(1);transform-origin:center;
+  transition:color .2s ease,filter .18s ease;
+  overflow:hidden;pointer-events:none;
 }
-#app.page--workshop-page .bg-panel .bg-bit:hover:not(:disabled) {border-color:var(--cinnabar,#A33327)}
-#app.page--workshop-page .bg-key {font-size:clamp(11px,1.6vw,20px);color:var(--ink,#2D2C28)}
-#app.page--workshop-page .bg-weight {font-size:clamp(10px,1.35vw,17px);color:var(--bronze-deep,#5F4936)}
+#app.page--workshop-page .bg-panel .bg-bit-disc::before {
+  content:"";position:absolute;z-index:-1;inset:3px;border-radius:50%;
+  background:linear-gradient(145deg,#746454,#4f4237);
+  opacity:0;transition:opacity .24s cubic-bezier(.2,.7,.3,1);
+}
+#app.page--workshop-page .bg-panel .bg-bit-digit {
+  position:relative;z-index:1;
+  font-size:clamp(19px,2.8vw,34px);line-height:1;font-weight:400;
+  transform:translateY(0);transition:color .2s ease,transform .2s ease;
+}
+#app.page--workshop-page .bg-panel .bg-bit:hover:not(:disabled) .bg-bit-disc {filter:brightness(1.035)}
+#app.page--workshop-page .bg-panel .bg-bit:active:not(:disabled) .bg-bit-disc {filter:brightness(.96)}
+#app.page--workshop-page .bg-panel .bg-bit[aria-pressed="true"] .bg-bit-disc {
+  color:var(--bg-paper);
+  animation:bg-imprint .36s cubic-bezier(.2,.8,.3,1);
+}
+#app.page--workshop-page .bg-panel .bg-bit[aria-pressed="true"] .bg-bit-disc::before {opacity:1}
+#app.page--workshop-page .bg-panel .bg-bit[aria-pressed="true"] .bg-bit-digit {
+  animation:bg-imprint-digit .31s ease-out;
+}
+#app.page--workshop-page .bg-panel .bg-bit-ornament {
+  position:absolute;z-index:1;inset:0;display:block;
+  width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+  overflow:visible;pointer-events:none;fill:none;stroke-linecap:round;stroke-linejoin:round;
+}
+#app.page--workshop-page .bg-bit-orbits,
+#app.page--workshop-page .bg-bit-wreath,
+#app.page--workshop-page .bg-bit-wave {
+  transform-box:view-box;transform-origin:center;
+}
+#app.page--workshop-page .bg-bit-orbits {
+  opacity:0;transform:scale(.81);
+  transition:opacity .25s ease,transform .43s cubic-bezier(.16,.8,.2,1);
+}
+#app.page--workshop-page .bg-bit-orbit-outer {stroke:#b9a17e;stroke-width:.85}
+#app.page--workshop-page .bg-bit-orbit-inner {stroke:#b09a77;stroke-width:.75}
+#app.page--workshop-page .bg-bit-wreath {
+  opacity:0;transform:rotate(-14deg) scale(.86);
+  transition:opacity .31s ease,transform .52s cubic-bezier(.2,.8,.2,1);
+}
+#app.page--workshop-page .bg-bit-knot {
+  stroke:var(--bg-metal);stroke-width:1.85;
+  stroke-dasharray:1;stroke-dashoffset:1;
+  transition:stroke-dashoffset .26s cubic-bezier(.45,0,.55,1);
+}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-orbits {opacity:.88;transform:scale(1)}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-wreath {opacity:1;transform:rotate(0deg) scale(1)}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-knot {stroke-dashoffset:0}
+#app.page--workshop-page .bg-bit-wave {stroke:#bc9d70;stroke-width:1;opacity:0}
+#app.page--workshop-page .bg-bit-glint {stroke:#d9bf93;stroke-width:1.7;stroke-dasharray:10 90;stroke-dashoffset:0;opacity:0}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-wave {animation:bg-imprint-wave .54s ease-out both}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-glint {animation:bg-imprint-glint .62s .10s ease-in-out both}
+#app.page--workshop-page .bg-panel .bg-bit:focus-visible {outline-offset:0;border-radius:50%!important}
+#app.page--workshop-page .bg-panel .bg-bit:disabled {cursor:default}
+@keyframes bg-imprint {
+  0%{transform:scale(.97)}
+  42%{transform:scale(1.025)}
+  100%{transform:scale(1)}
+}
+@keyframes bg-imprint-digit {
+  0%{opacity:.45;transform:translateY(3px)}
+  70%{opacity:1;transform:translateY(-.4px)}
+  100%{opacity:1;transform:translateY(0)}
+}
+@keyframes bg-imprint-wave {
+  0%{opacity:0;transform:scale(.76)}
+  24%{opacity:.68}
+  100%{opacity:0;transform:scale(1.10)}
+}
+@keyframes bg-imprint-glint {
+  0%{opacity:0;stroke-dashoffset:0}
+  20%{opacity:.8}
+  78%{opacity:.66}
+  100%{opacity:0;stroke-dashoffset:-100}
+}
+#app.page--workshop-page .bg-bit-knot:nth-child(1) {transition-delay:0.099s}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-knot:nth-child(1) {transition-delay:0.000s}
+#app.page--workshop-page .bg-bit-knot:nth-child(2) {transition-delay:0.088s}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-knot:nth-child(2) {transition-delay:0.020s}
+#app.page--workshop-page .bg-bit-knot:nth-child(3) {transition-delay:0.077s}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-knot:nth-child(3) {transition-delay:0.040s}
+#app.page--workshop-page .bg-bit-knot:nth-child(4) {transition-delay:0.066s}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-knot:nth-child(4) {transition-delay:0.060s}
+#app.page--workshop-page .bg-bit-knot:nth-child(5) {transition-delay:0.055s}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-knot:nth-child(5) {transition-delay:0.080s}
+#app.page--workshop-page .bg-bit-knot:nth-child(6) {transition-delay:0.044s}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-knot:nth-child(6) {transition-delay:0.100s}
+#app.page--workshop-page .bg-bit-knot:nth-child(7) {transition-delay:0.033s}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-knot:nth-child(7) {transition-delay:0.120s}
+#app.page--workshop-page .bg-bit-knot:nth-child(8) {transition-delay:0.022s}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-knot:nth-child(8) {transition-delay:0.140s}
+#app.page--workshop-page .bg-bit-knot:nth-child(9) {transition-delay:0.011s}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-knot:nth-child(9) {transition-delay:0.160s}
+#app.page--workshop-page .bg-bit-knot:nth-child(10) {transition-delay:0.000s}
+#app.page--workshop-page .bg-bit[aria-pressed="true"] .bg-bit-knot:nth-child(10) {transition-delay:0.180s}
+
+#app.page--workshop-page .bg-key {font-size:clamp(11px,1.6vw,20px);color:var(--bg-ink)}
+#app.page--workshop-page .bg-weight {font-size:clamp(10px,1.35vw,17px);color:var(--bg-secondary)}
 #app.page--workshop-page .bg-actions {
-  display:flex;align-items:center;justify-content:space-between;gap:clamp(5px,1vw,14px);
-  border-top:1px solid var(--gold,#B79B65);padding-top:22px;margin-top:clamp(20px,5vh,46px);
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:clamp(5px,1vw,14px);
+  border-top:1px solid var(--bg-rim);padding-top:20px;margin-top:clamp(20px,4.3vh,42px);
 }
 #app.page--workshop-page .bg-current {margin-right:auto;white-space:nowrap;font-size:clamp(13px,1.8vw,22px)}
 #app.page--workshop-page .bg-current strong {margin-left:7px;font-size:1.4em}
 #app.page--workshop-page .bg-result-actions {display:flex;justify-content:center;gap:20px}
 #app.page--workshop-page .bg-reason {margin:0 0 14px}
 #app.page--workshop-page .bg-final-label {margin:0;font-size:20px}
-#app.page--workshop-page .bg-final-score {display:block;font-size:clamp(60px,9vw,112px);line-height:1.15;color:var(--cinnabar,#A33327);font-weight:400}
-#app.page--workshop-page .bg-new-record {color:var(--cinnabar,#A33327);font-size:22px;margin:6px 0 13px}
+#app.page--workshop-page .bg-final-score {display:block;font-size:clamp(60px,9vw,112px);line-height:1.15;color:var(--bg-smoke);font-weight:400}
+#app.page--workshop-page .bg-new-record {color:var(--bg-metal);font-size:22px;margin:6px 0 13px}
 #app.page--workshop-page .bg-over .bg-records {margin-top:26px}
 #app.page--workshop-page .bg-panel .bg-dialog {
   width:min(650px,calc(100vw - 36px));max-height:calc(100dvh - 36px);overflow:auto;
-  padding:26px clamp(18px,4vw,35px);color:var(--ink,#2D2C28);
-  background:var(--paper,#F2EBD9);border:1px solid var(--bronze,#946A4D);
+  padding:26px clamp(18px,4vw,35px);color:var(--bg-ink);
+  background:var(--bg-paper);border:1px solid var(--bg-rim);
   box-shadow:0 15px 50px rgb(45 44 40 / 20%);border-radius:0;
 }
-#app.page--workshop-page .bg-dialog::backdrop {background:rgb(45 44 40 / 42%)}
-#app.page--workshop-page .bg-dialog h2 {text-align:center;font-size:26px;border-bottom:1px solid var(--gold,#B79B65);padding-bottom:14px}
-#app.page--workshop-page .bg-dialog h3 {font-size:20px;color:var(--cinnabar,#A33327)}
+#app.page--workshop-page .bg-dialog::backdrop {background:rgb(45 40 33 / 42%)}
+#app.page--workshop-page .bg-dialog h2 {text-align:center;font-size:26px;border-bottom:1px solid var(--bg-rim);padding-bottom:14px}
+#app.page--workshop-page .bg-dialog h3 {font-size:20px;color:var(--bg-smoke)}
 #app.page--workshop-page .bg-dialog p {font-size:16px;line-height:1.8;margin:10px 0}
-#app.page--workshop-page .bg-example {border-left:2px solid var(--cinnabar,#A33327);padding:10px 14px;background:rgb(183 155 101 / 12%)}
+#app.page--workshop-page .bg-example {border-left:2px solid var(--bg-metal);padding:10px 14px;background:rgb(179 154 118 / 12%)}
 #app.page--workshop-page .bg-dialog-actions {display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
-#app.page--workshop-page .bg-panel[data-phase="transition"] .bg-target strong {animation:bg-ink-pulse .44s ease-out}
-@keyframes bg-ink-pulse {0%{color:var(--cinnabar,#A33327);transform:scale(1.04)}100%{color:var(--ink,#2D2C28);transform:none}}
+#app.page--workshop-page .bg-panel[data-phase="transition"] .bg-target strong {animation:bg-target-imprint .44s ease-out}
+@keyframes bg-target-imprint {0%{color:var(--bg-secondary);transform:scale(1.035)}100%{color:var(--bg-ink);transform:none}}
+@media(max-width:900px) {
+  #app.page--workshop-page[data-binary-tab] {--bg-corner-w:49px;--bg-corner-h:23px;--bg-tab-end:8px;--bg-tab-width-inset:8px;--bg-tab-feather:15px}
+  #app.page--workshop-page[data-binary-tab] .wk-play-nav button {min-height:64px}
+}
 @media(max-width:760px) {
-  #app.page--workshop-page[data-binary-tab] {--bg-nav-width:clamp(84px,21vw,122px)}
-  #app.page--workshop-page .wk-play-nav button {min-height:50px;font-size:13px;letter-spacing:0}
+  #app.page--workshop-page[data-binary-tab] {
+    --bg-nav-width:clamp(88px,21vw,122px);--bg-corner-w:38px;--bg-corner-h:18px;
+    --bg-tab-end:5px;--bg-tab-width-inset:3px;
+    --bg-tab-line-offset:2px;--bg-tab-line-height:4px;--bg-tab-feather:12px;--bg-tab-left-feather:8px;
+  }
+  #app.page--workshop-page[data-binary-tab] .wk-play-nav button {
+    min-height:53px;font-size:12px;letter-spacing:0;padding:12px 7px 12px 5px;
+  }
+  #app.page--workshop-page .wk-play-nav {gap:12px}
+  #app.page--workshop-page .wk-play-nav .bg-tab-wash {border-radius:5px}
   #app.page--workshop-page .bg-panel {padding:44px 10px 20px}
   #app.page--workshop-page .bg-intro {margin-bottom:22px}
   #app.page--workshop-page .bg-title {margin-bottom:18px}
   #app.page--workshop-page .bg-actions {flex-wrap:wrap;justify-content:center;gap:7px}
   #app.page--workshop-page .bg-current {flex-basis:100%;text-align:center;margin:0}
-  #app.page--workshop-page .bg-panel .bg-button {padding:9px 12px}
-  #app.page--workshop-page .bg-bits {gap:3px}
+  #app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual) {
+    --bg-action-width:clamp(80px,16vw,118px);--bg-action-height:44px;font-size:14px;
+  }
+  #app.page--workshop-page .bg-panel .bg-start {--bg-action-width:min(100%,240px);--bg-action-height:64px;font-size:24px}
+  #app.page--workshop-page .bg-panel .bg-manual {--bg-action-width:96px;--bg-action-height:32px;font-size:13px}
+  #app.page--workshop-page .bg-dialog-actions {flex-wrap:wrap}
+  /* 十枚印章始终等宽；窄屏通过滚动保留可操作尺寸与完整纹样。 */
+  #app.page--workshop-page .bg-bits {
+    grid-template-columns:repeat(10,minmax(58px,1fr));gap:5px;overflow-x:auto;padding:4px 2px 12px;
+    scrollbar-width:thin;scrollbar-color:#b39a76 transparent;
+  }
+  #app.page--workshop-page .bg-panel .bg-bit-digit {font-size:20px}
+  #app.page--workshop-page .bg-panel .bg-bit-slot {max-width:90px}
   #app.page--workshop-page .bg-key,#app.page--workshop-page .bg-weight {font-size:11px}
 }
-@media(max-width:460px) {
-  #app.page--workshop-page .bg-bits {min-width:0;gap:3px;grid-template-columns:repeat(10,minmax(30px,1fr));overflow-x:auto;padding:4px 3px 10px}
-  #app.page--workshop-page .bg-bit-cell {gap:3px}
-  #app.page--workshop-page .bg-power,#app.page--workshop-page .bg-key,#app.page--workshop-page .bg-weight {font-size:10px}
-  #app.page--workshop-page .bg-panel .bg-bit {font-size:14px}
-}
 @media(prefers-reduced-motion:reduce) {
-  #app.page--workshop-page .wk-play-nav button {transition:none!important}
-  #app.page--workshop-page .bg-panel[data-phase="transition"] .bg-target strong {animation:none}
-}
-
-/* 原工坊的 body 负责统一绘制凤凰背景；这里不重复绘图、不叠加底板。
-   无论分类按钮处于普通、悬停、选中、按下还是键盘焦点状态，
-   背景均透明，仅保留原回纹、文字与缩放。 */
-#app.page--workshop-page[data-binary-tab] > :is(.wk-play-nav,.bg-panel) {
-  background:transparent !important;
-  box-shadow:none !important;
-}
-#app.page--workshop-page[data-binary-tab] .wk-play-nav button:is(:hover,:active,:focus,:focus-visible,[aria-current="page"]),
-#app.page--workshop-page[data-binary-tab] .wk-play-nav button {
-  background:transparent !important;
-  box-shadow:none !important;
-  border:0 !important;
-}
-
-/* ===========================================================
-   电路关卡同源素材皮肤（仅作用于工坊二进制模块）
-   - 原凤凰背景不铺底板；分类栏保留透明底及两条装饰边。
-   - 器件卡片用九宫格拉伸；操作牌转为横向，保留原牌缘纹饰。
-   - 十位保持圆形，0/1、朱砂和键鼠逻辑均不改变。
-   - 不复制图片；使用仓库已有的 /assets/workshop 及电路 UI 素材。
-   =========================================================== */
-#app.page--workshop-page[data-binary-tab] {
-  --bg-card-art: url('/assets/workshop/palette-card-unified.webp');
-  --bg-nav-ornament-h: 18px;
-  --bg-nav-ornament-w: 38px;
-}
-/* 只有在对应资源真实加载成功后，JS 才启用这套纹饰。
-   可兼容素材包 ui/ 被放入 public/assets/ 或 public/ 的两种布局。 */
-#app.page--workshop-page[data-bg-bar-art="assets-ui"] {
-  --bg-bar-tl: url('/assets/ui/circuit-bar/corner-tl.webp');
-  --bg-bar-tr: url('/assets/ui/circuit-bar/corner-tr.webp');
-  --bg-bar-bl: url('/assets/ui/circuit-bar/corner-bl.webp');
-  --bg-bar-br: url('/assets/ui/circuit-bar/corner-br.webp');
-  --bg-bar-divider: url('/assets/ui/circuit-bar/meander-divider.webp');
-}
-#app.page--workshop-page[data-bg-bar-art="assets"] {
-  --bg-bar-tl: url('/assets/circuit-bar/corner-tl.webp');
-  --bg-bar-tr: url('/assets/circuit-bar/corner-tr.webp');
-  --bg-bar-bl: url('/assets/circuit-bar/corner-bl.webp');
-  --bg-bar-br: url('/assets/circuit-bar/corner-br.webp');
-  --bg-bar-divider: url('/assets/circuit-bar/meander-divider.webp');
-}
-#app.page--workshop-page[data-bg-bar-art="ui"] {
-  --bg-bar-tl: url('/ui/circuit-bar/corner-tl.webp');
-  --bg-bar-tr: url('/ui/circuit-bar/corner-tr.webp');
-  --bg-bar-bl: url('/ui/circuit-bar/corner-bl.webp');
-  --bg-bar-br: url('/ui/circuit-bar/corner-br.webp');
-  --bg-bar-divider: url('/ui/circuit-bar/meander-divider.webp');
-}
-#app.page--workshop-page[data-bg-action-art="assets-ui"] {
-  --bg-action-art: url('/assets/ui/circuit-actions/action-neutral.webp');
-}
-#app.page--workshop-page[data-bg-action-art="assets"] {
-  --bg-action-art: url('/assets/circuit-actions/action-neutral.webp');
-}
-#app.page--workshop-page[data-bg-action-art="ui"] {
-  --bg-action-art: url('/ui/circuit-actions/action-neutral.webp');
-}
-
-/* 分类按钮：图案以透明图片层叠，不填充中间区域。
-   文字放大策略与原版一致；旧回纹作为缺素材时的自然回退。 */
-#app.page--workshop-page[data-binary-tab] .wk-play-nav button {
-  min-height:clamp(60px,7.6vh,76px);
-  padding:19px 4px;
-  color:var(--bronze-deep,#5F4936)!important;
-  text-shadow:0 1px 1px rgb(242 235 217 / 55%);
-}
-#app.page--workshop-page[data-binary-tab] .wk-play-nav button:is(:hover,:focus-visible,[aria-current="page"]) {
-  color:var(--cinnabar,#A33327)!important;
-}
-#app.page--workshop-page[data-bg-bar-art] .wk-play-nav button::before,
-#app.page--workshop-page[data-bg-bar-art] .wk-play-nav button::after {
-  height:var(--bg-nav-ornament-h);
-  left:0;right:0;
-  background-color:transparent!important;
-  background-repeat:no-repeat,no-repeat,no-repeat;
-  background-size:var(--bg-nav-ornament-w) var(--bg-nav-ornament-h),
-    var(--bg-nav-ornament-w) var(--bg-nav-ornament-h),
-    calc(100% - 2 * var(--bg-nav-ornament-w) + 8px) 5px;
-  opacity:.83;
-}
-#app.page--workshop-page[data-bg-bar-art] .wk-play-nav button::before {
-  background-image:var(--bg-bar-tl),var(--bg-bar-tr),var(--bg-bar-divider);
-  background-position:left top,right top,center 1px;
-}
-#app.page--workshop-page[data-bg-bar-art] .wk-play-nav button::after {
-  background-image:var(--bg-bar-bl),var(--bg-bar-br),var(--bg-bar-divider);
-  background-position:left bottom,right bottom,center bottom 1px;
-}
-#app.page--workshop-page[data-bg-bar-art] .wk-play-nav button:is(:hover,:focus-visible,[aria-current="page"])::before,
-#app.page--workshop-page[data-bg-bar-art] .wk-play-nav button:is(:hover,:focus-visible,[aria-current="page"])::after {
-  opacity:1;
-  filter:saturate(1.25) contrast(1.12);
-}
-
-/* 标题分隔线与下方操作分隔线也引用同源横纹，避免引入另一个图案体系。 */
-#app.page--workshop-page[data-bg-bar-art] .bg-panel .bg-title,
-#app.page--workshop-page[data-bg-bar-art] .bg-actions {
-  position:relative;
-  border-color:transparent;
-}
-#app.page--workshop-page[data-bg-bar-art] .bg-panel .bg-title::after,
-#app.page--workshop-page[data-bg-bar-art] .bg-actions::before {
-  content:"";
-  position:absolute;left:0;right:0;height:6px;
-  pointer-events:none;
-  background:var(--bg-bar-divider) center/100% 6px no-repeat;
-}
-#app.page--workshop-page[data-bg-bar-art] .bg-panel .bg-title::after {bottom:0}
-#app.page--workshop-page[data-bg-bar-art] .bg-actions::before {top:0}
-
-/* 普通按钮和弹窗按钮统一以同源器件牌九宫格为基本皮肤。
-   原素材 480x416，112 像素切片完整包住四角纹饰。
-   装饰层在文字后面，滤镜绝不作用于文字。 */
-#app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual) {
-  --bg-action-height:50px;
-  --bg-action-width:clamp(91px,11vw,145px);
-  --bg-art-filter:brightness(1);
-  --bg-art-hover:brightness(1.065) saturate(1.08);
-  display:inline-grid;
-  place-items:center;
-  isolation:isolate;
-  position:relative;
-  box-sizing:border-box;
-  width:var(--bg-action-width);
-  height:var(--bg-action-height);
-  min-height:var(--bg-action-height);
-  max-width:100%;
-  margin:0;
-  padding:0 10px;
-  border:0!important;
-  border-radius:0!important;
-  background:transparent!important;
-  box-shadow:none!important;
-  color:var(--bronze-deep,#5F4936)!important;
-  filter:none!important;
-  text-align:center;
-  white-space:nowrap;
-  line-height:1.25;
-  transition:color .15s ease!important;
-}
-#app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual)::before {
-  content:"";
-  position:absolute;z-index:-1;inset:0;
-  pointer-events:none;
-  border:1px solid transparent;
-  border-image:var(--bg-card-art) 112 fill / 18px / 0 stretch;
-  filter:var(--bg-art-filter);
-  transition:filter .15s ease,opacity .15s ease;
-}
-/* 用旋转的竖向操作牌替换短按钮；切片保护圆滑的牌缘，
-   只有中段随按钮长度延展。大开始按钮保留更规整的器件卡底。 */
-#app.page--workshop-page[data-bg-action-art] .bg-panel :is(.bg-button,.bg-manual):not(.bg-start) {
-  container-type:inline-size;
-  padding-inline:0;
-}
-#app.page--workshop-page[data-bg-action-art] .bg-panel :is(.bg-button,.bg-manual):not(.bg-start)::before {
-  inset:auto;
-  left:50%;top:50%;
-  width:var(--bg-action-height);
-  height:100cqw;
-  transform:translate(-50%,-50%) rotate(90deg);
-  border-image:var(--bg-action-art) 112 90 112 90 fill / 21px 14px / 0 stretch;
-}
-#app.page--workshop-page .bg-panel .bg-start {
-  --bg-action-height:72px;
-  --bg-action-width:clamp(180px,24vw,290px);
-  font-size:clamp(22px,3vw,32px);
-}
-#app.page--workshop-page .bg-panel .bg-start::before {
-  border-image-width:24px;
-}
-/* 朱砂与水青继承原功能层级：使用原始牌底的纹理着色，
-   而不是盖住花纹的纯色色块。 */
-#app.page--workshop-page .bg-panel .bg-primary {
-  --bg-art-filter:grayscale(1) brightness(0.25) sepia(1) saturate(8) hue-rotate(330deg);
-  --bg-art-hover:brightness(1.12) saturate(1.03);
-  color:var(--paper,#F2EBD9)!important;
-  text-shadow:0 1px 2px rgb(60 23 17 / 45%);
-}
-#app.page--workshop-page .bg-panel .bg-submit {
-  --bg-art-filter:grayscale(1) brightness(0.42) sepia(1) saturate(1.5) hue-rotate(100deg);
-  --bg-art-hover:brightness(1.13) saturate(1.06);
-  color:var(--paper,#F2EBD9)!important;
-  text-shadow:0 1px 2px rgb(30 49 45 / 50%);
-}
-#app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual):hover:not(:disabled)::before,
-#app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual):focus-visible:not(:disabled)::before {
-  filter:var(--bg-art-filter) var(--bg-art-hover);
-}
-#app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual):active:not(:disabled)::before {
-  filter:var(--bg-art-filter) brightness(.91);
-}
-#app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual):disabled {
-  opacity:.58;
-}
-#app.page--workshop-page .bg-panel .bg-outline:hover:not(:disabled),
-#app.page--workshop-page .bg-panel .bg-manual:hover:not(:disabled) {
-  color:var(--cinnabar,#A33327)!important;
-}
-#app.page--workshop-page .bg-panel .bg-manual {
-  --bg-action-height:34px;
-  --bg-action-width:105px;
-  position:absolute;
-  top:9px;
-  padding:0 8px;
-  font-size:14px;
-}
-#app.page--workshop-page .bg-panel .bg-manual::before {
-  border-image-width:12px;
-}
-#app.page--workshop-page[data-bg-action-art] .bg-panel .bg-manual::before {
-  border-image-width:15px 9px;
-}
-/* 十位输入仍为圆形：取原器件卡片中心的纸质纹理，
-   用内外细铜环表现熄灭，亮位采用朱砂乘色的原纹理。 */
-#app.page--workshop-page .bg-panel .bg-bit {
-  position:relative;
-  isolation:isolate;
-  overflow:hidden;
-  border:1px solid rgb(148 106 77 / 70%)!important;
-  border-radius:50%!important;
-  background:transparent!important;
-  box-shadow:inset 0 0 0 3px rgb(183 155 101 / 18%)!important;
-  color:#83694f!important;
-  transition:color .12s ease,border-color .12s ease!important;
-}
-#app.page--workshop-page .bg-panel .bg-bit::before {
-  content:"";
-  position:absolute;z-index:-1;inset:3px;
-  border-radius:inherit;
-  pointer-events:none;
-  background:var(--bg-card-art) center/180% 180% no-repeat;
-  opacity:.52;
-}
-#app.page--workshop-page .bg-panel .bg-bit[aria-pressed="true"] {
-  background:var(--cinnabar,#A33327)!important;
-  border-color:#86342a!important;
-  box-shadow:inset 0 0 0 3px rgb(237 203 142 / 36%)!important;
-  color:var(--paper,#F2EBD9)!important;
-}
-#app.page--workshop-page .bg-panel .bg-bit[aria-pressed="true"]::before {
-  opacity:.34;
-  mix-blend-mode:multiply;
-}
-#app.page--workshop-page .bg-panel .bg-bit:hover:not(:disabled) {
-  border-color:var(--cinnabar,#A33327)!important;
-}
-#app.page--workshop-page .bg-panel .bg-bit[aria-pressed="false"]:hover:not(:disabled)::before {
-  opacity:.76;
-}
-#app.page--workshop-page .bg-panel .bg-bit:disabled {cursor:default}
-@media(max-width:760px) {
-  #app.page--workshop-page[data-binary-tab] {
-    --bg-nav-ornament-h:13px;
-    --bg-nav-ornament-w:28px;
-  }
-  #app.page--workshop-page[data-binary-tab] .wk-play-nav button {min-height:53px;padding:15px 1px}
-  #app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual) {
-    --bg-action-width:clamp(78px,16vw,115px);
-    --bg-action-height:44px;
-  }
-  #app.page--workshop-page .bg-panel .bg-start {
-    --bg-action-width: min(100%,240px);
-    --bg-action-height:64px;
-  }
-  #app.page--workshop-page .bg-panel .bg-manual {
-    --bg-action-width:96px;
-    --bg-action-height:32px;
-  }
-  #app.page--workshop-page .bg-panel .bg-dialog-actions {flex-wrap:wrap}
-}
-@media(prefers-reduced-motion:reduce) {
-  #app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual,.bg-bit),
-  #app.page--workshop-page .bg-panel :is(.bg-button,.bg-manual)::before {
-    transition:none!important;
+  #app.page--workshop-page .wk-play-nav *,
+  #app.page--workshop-page .wk-play-nav button,
+  #app.page--workshop-page .bg-panel *,
+  #app.page--workshop-page .bg-panel *::before,
+  #app.page--workshop-page .bg-panel *::after {
+    transition:none!important;animation:none!important;
   }
 }

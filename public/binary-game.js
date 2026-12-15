@@ -178,18 +178,74 @@ function locateArtGroup(group, filenames) {
   return artGroupCache.get(group);
 }
 
+
+/* 铜印的十段环形回纹。折线的等半径部分使用圆弧，径向部分保持直线，
+   因此缩放时仍是工坊熟悉的回纹，而非普通虚线或科幻刻度。
+   所有动画由 aria-pressed 驱动；快速反复按键时自动从当前进度过渡。 */
+function makeBitOrnament() {
+  const center = 56, step = Math.PI * 2 / 10;
+  const outline = [
+    [.07, 50.0], [.93, 50.0], [.93, 42.6],
+    [.29, 42.6], [.29, 47.6], [.68, 47.6],
+    [.68, 44.9], [.47, 44.9],
+  ];
+  const paths = Array.from({length: 10}, (_, i) => {
+    const angle = -Math.PI / 2 - step / 2 + i * step;
+    const point = ([u, r]) => {
+      const theta = angle + u * step;
+      return `${(center + r * Math.cos(theta)).toFixed(3)} ${(center + r * Math.sin(theta)).toFixed(3)}`;
+    };
+    let d = `M ${point(outline[0])}`;
+    for (let j = 1; j < outline.length; j++) {
+      const prev = outline[j-1], next = outline[j];
+      if (prev[1] === next[1]) {
+        d += ` A ${next[1]} ${next[1]} 0 0 ${next[0] > prev[0] ? 1 : 0} ${point(next)}`;
+      } else d += ` L ${point(next)}`;
+    }
+    return `<path class="bg-bit-knot" d="${d}" pathLength="1"/>`;
+  }).join('');
+  return `<svg class="bg-bit-ornament" viewBox="0 0 112 112" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+    <g class="bg-bit-orbits">
+      <circle cx="56" cy="56" r="53.1" class="bg-bit-orbit-outer"/>
+      <circle cx="56" cy="56" r="39.9" class="bg-bit-orbit-inner"/>
+    </g>
+    <g class="bg-bit-wreath">${paths}</g>
+    <circle class="bg-bit-wave" cx="56" cy="56" r="50" />
+    <circle class="bg-bit-glint" cx="56" cy="56" r="53.1" pathLength="100" transform="rotate(-90 56 56)" />
+  </svg>`;
+}
+
 export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}) {
   const rt = runtime();
   const effects = makeEffects(soundEnabled);
   const nav = document.createElement('nav');
   nav.className = 'wk-play-nav';
   nav.setAttribute('aria-label','工坊玩法分类');
-  nav.innerHTML = `<button type="button" data-tab="circuit">电路工坊</button>
-    <button type="button" data-tab="binary">二进制游戏</button>`;
+  // 标签底色与纹饰分层：底色在上下边纹以内向右渐隐。
+  nav.innerHTML = [['circuit','电路工坊'], ['binary','二进制游戏']].map(([id,label]) => `
+    <button type="button" data-tab="${id}">
+      <span class="bg-tab-wash" aria-hidden="true"></span>
+      <span class="bg-tab-ornament bg-tab-ornament--top" aria-hidden="true"></span>
+      <span class="bg-tab-ornament bg-tab-ornament--bottom" aria-hidden="true"></span>
+      <span class="bg-tab-label">${label}</span>
+    </button>`).join('');
   const panel = document.createElement('section');
   panel.className = 'bg-panel';
   panel.setAttribute('aria-label','二进制游戏');
   panel.innerHTML = template;
+  // 素材层不是按钮伪元素，免受全局 ui-unified 的 transform 快照覆盖。
+  for (const button of panel.querySelectorAll('.bg-button, .bg-manual')) {
+    const label = document.createElement('span');
+    label.className = 'bg-action-label';
+    label.textContent = button.textContent;
+    const art = document.createElement('span');
+    art.className = 'bg-action-art';
+    art.setAttribute('aria-hidden', 'true');
+    const plate = document.createElement('span');
+    plate.className = 'bg-action-plate';
+    art.append(plate);
+    button.replaceChildren(art, label);
+  }
   panel.hidden = true;
   host.append(nav, panel);
   const fields = Object.fromEntries([...panel.querySelectorAll('[data-field]')].map(n=>[n.dataset.field,n]));
@@ -204,8 +260,7 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
   locateArtGroup('circuit-actions', ['action-neutral.webp']).then(root => {
     if (!disposed && root) host.dataset.bgActionArt = root;
   });
-  locateArtGroup('circuit-bar', ['meander-divider.webp','corner-tl.webp','corner-tr.webp',
-    'corner-bl.webp','corner-br.webp']).then(root => {
+  locateArtGroup('circuit-bar', ['meander-divider.webp','corner-tl.webp','corner-bl.webp']).then(root => {
     if (!disposed && root) host.dataset.bgBarArt = root;
   });
 
@@ -221,8 +276,13 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
     const cell = document.createElement('div');
     cell.className = 'bg-bit-cell';
     cell.innerHTML = `<span class="bg-power">2<sup>${i}</sup></span>
-      <button type="button" class="bg-bit" aria-pressed="false"
-        aria-label="数字键 ${i}，二的 ${i} 次方，${2**i}">0</button>
+      <div class="bg-bit-slot">
+        <button type="button" class="bg-bit" aria-pressed="false"
+          aria-label="数字键 ${i}，二的 ${i} 次方，${2**i}">
+          ${makeBitOrnament()}
+          <span class="bg-bit-disc" aria-hidden="true"><span class="bg-bit-digit">0</span></span>
+        </button>
+      </div>
       <span class="bg-key">${i}</span><span class="bg-weight">${2**i}</span>`;
     const bit = cell.querySelector('button');
     bit.addEventListener('click', () => action('flip', i));
@@ -263,7 +323,7 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
       for (let i=0;i<10;i++) {
         const on = Boolean(r.value & (1<<i)), b = bitButtons[i];
         if (b.getAttribute('aria-pressed') !== String(on)) {
-          b.textContent = on?'1':'0';
+          b.querySelector('.bg-bit-digit').textContent = on?'1':'0';
           b.setAttribute('aria-pressed',String(on));
         }
       }
@@ -320,7 +380,10 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
   function keydown(event) {
     if (!active || disposed || !panel.isConnected || rt.snapshot().state !== 'game'
         || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
-    if (document.querySelector('dialog[open], .dialog-overlay')) return;
+    if (document.querySelector('dialog[open]') ||
+        [...document.querySelectorAll('.dialog-overlay')].some(overlay =>
+          !overlay.hidden && overlay.getClientRects().length > 0 &&
+          getComputedStyle(overlay).visibility !== 'hidden')) return;
     if (event.target?.closest?.('input,textarea,select,[contenteditable="true"]')) return;
     const digit = /^(?:Digit|Numpad)(\d)$/.exec(event.code);
     const bit = digit?.[1] ?? (/^\d$/.test(event.key)?event.key:null);
