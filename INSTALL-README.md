@@ -1,69 +1,77 @@
-# ZSHXJ World Map River FX — V14 upstream stability + downstream visibility
+# ZSHXJ Cloud FX V5 — village and lowland cloud coverage expansion
 
-Base reference commit: `72c3d253c359d2fd2b4341e84241500b4563dbe4`
+## Baseline
 
-## Installation — direct copy, no scripts
+This is an incremental upgrade from the previously approved Cloud FX V4.
+The current public `main` entry points still reference River FX V14 and do not
+yet include Cloud FX; this archive includes the full V4 cloud mounting path
+and upgrades it to V5.
 
-1. Back up your current repository or create a git commit.
-2. Unzip this archive into the repository root (the folder that contains `public/`).
-3. Merge folders and overwrite matching files.
-4. Open the game normally and use Ctrl + F5 for a hard reload.
+## What changed
 
-## What V14 changes
+- Existing 22 cloud banks are preserved.
+- 14 additional thin cloud banks are added, for **36 total banks**.
+- New banks fill previously quiet spaces across northern settlements,
+  central villages, eastern fields, coastal hamlets and southern foothills.
+- Each new bank keeps the approved left-to-right drift and fades out before
+  wrapping to its start. Different phases prevent all clouds from disappearing
+  together.
+- The new clouds are deliberately thinner than the main mountain banks, so
+  village roofs and location labels remain readable.
+- The region mask is expanded to allow cloud wisps in the added areas.
+  Existing V4 mask coverage is never reduced.
+- Default density remains `mapCloudStrength=1.3`, the level the user approved.
 
-V13 solved the old texture-crossfade problem, but the user feedback revealed two
-new issues in real gameplay:
+## Interaction and compatibility
 
-1. **Upper river twitching / jerking**
-   - The narrow upstream channel could show overly active small traces.
-   - In V14, the upper section now uses calmer traces with less lateral wander
-     and a slightly slower motion profile.
+- Canvas2D cloud layer remains `pointer-events:none`.
+- City / village markers stay on top and remain clickable.
+- River FX V14 is not replaced.
+- Existing cloud atlas shapes, cloud-bank motion model, map art, tasks,
+  locations and saves are unchanged.
+- Cloud animation still pauses during map movement, browser tab hiding,
+  loss of focus, and reduced-motion preference.
 
-2. **Lower river too slow / too sparse**
-   - The downstream channel looked reasonable, but too few streaks were visible
-     and their motion was too subtle.
-   - In V14, the lower section now receives extra traces, higher speed, and
-     slightly stronger visibility.
+## Install
 
-## V14 rendering design
+1. Back up the project or make a Git commit.
+2. Extract this ZIP at the repository root (the folder containing `public/`).
+3. Merge the `public` folder and overwrite matching files.
+4. Start the game normally and press Ctrl+F5.
 
-V14 keeps the V13 persistent-trace idea, but makes it **region-aware**:
+No BAT, PowerShell, npm install, or build step is required.
 
-- **Upper section**
-  - fewer aggressive side-to-side offsets
-  - reduced wander amplitude
-  - calmer speed range
-  - intended result: remove the “抽动 / twitch” feeling
+## Files in this archive
 
-- **Middle section**
-  - balanced bridging behaviour between upper and lower river
+Replaced:
+- `public/index.html`
+- `public/app.js`
+- `public/map-style.js`
+- `public/map-styles/redrawn/map-viewport.js`
+- `public/map-styles/redrawn/map-cloud-fx.js`
+- `public/assets/scenes/map-style-c054/fx/cloud-region-mask.png`
 
-- **Lower section**
-  - more traces overall
-  - more short and medium streaks layered on the wide river
-  - faster travel and slightly stronger alpha
-  - intended result: easier to perceive downstream flow without waiting many seconds
+Included cloud atlas:
+- `public/assets/scenes/map-style-c054/fx/cloud-bank-atlas.png`
 
-## Code changes in this package
+## Optional checks
 
-Only the river FX code and version stamps changed from V13:
+- `?mapCloudStrength=1.3` — approved density; now also the default
+- `?mapCloudStrength=1.0` — lighter
+- `?mapCloudOff=1` — disable clouds for comparison
+- `?mapCloudDebug=1` — show the permitted cloud area in cyan
 
-- public/index.html
-- public/app.js
-- public/map-style.js
-- public/map-styles/redrawn/map-viewport.js
-- public/map-styles/redrawn/map-fx-renderer.js
-
-River masks, centerline data, and cleaned river artwork are unchanged.
+If a query string already exists, append parameters with `&`.
 
 ## Verification
 
-- JavaScript syntax checked with Node.
-- Archive CRC checked successfully.
-- This package is built as a direct V13 replacement; no build step is required.
+- JavaScript syntax checks passed.
+- ZIP CRC integrity passed.
+- Isolated Chromium rendered all 36 banks at multiple times.
+- The cloud canvas remained click-through; sample location button click passed.
+- Actual full-game visual and performance check still requires the user's browser.
 
-## Important note
+## Rollback
 
-If you still see old behaviour after copying files, do a **hard refresh**
-(Ctrl + F5) or clear browser cache. Since earlier versions were tested many times,
-caching can otherwise make it look as if the patch did not update.
+Restore the five code files and `cloud-region-mask.png` from V4 or Git.
+The cloud atlas can remain in place without affecting the older version.
