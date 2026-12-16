@@ -252,7 +252,7 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
   function closeDialogs() {
     if (quit.open) quit.close();
   }
-  for (let i=0; i<10; i++) {
+  for (let i=9; i>=0; i--) {
     const cell = document.createElement('div');
     cell.className = 'bg-bit-cell';
     cell.innerHTML = `<span class="bg-power">2<sup>${i}</sup></span>
@@ -266,7 +266,7 @@ export function mountBinaryWorkshop({host, viewport, soundEnabled = () => false}
       <span class="bg-key">${i}</span><span class="bg-weight">${2**i}</span>`;
     const bit = cell.querySelector('button');
     bit.addEventListener('click', () => action('flip', i));
-    bitButtons.push(bit);
+    bitButtons[i] = bit;
     bits.append(cell);
   }
   function action(name, ...args) {
