@@ -75,12 +75,11 @@
   letter-spacing:.065em;
 }
 /* Shared map/room breadcrumb: every stage comes from navigation-path.js. */
-#app:is(.page--room,.page--map) .room-topbar .room-navigation-path {
+#app:is(.page--room,.page--map) .room-topbar-scroll > .room-navigation-path {
   display:flex;align-items:center;gap:clamp(5px,.65vw,10px);
-  white-space:nowrap;min-width:0;overflow-x:auto;overflow-y:hidden;
-  text-overflow:clip;scrollbar-width:none;
+  white-space:nowrap;flex:none;
 }
-#app:is(.page--room,.page--map) .room-navigation-path::-webkit-scrollbar {display:none;}
+#app:is(.page--room,.page--map) .room-topbar-scroll::-webkit-scrollbar {display:none;}
 #app:is(.page--room,.page--map) .room-navigation-path .room-path-segment {
   flex:none;font:inherit;font-weight:600;color:var(--paper);
 }
@@ -94,9 +93,9 @@
 #app:is(.page--room,.page--map) .room-navigation-path .room-path-separator {
   flex:none;color:#b99769;font-size:1em;opacity:.8;
 }
-#app:is(.page--room,.page--map) .room-topbar .room-wallet {
+#app:is(.page--room,.page--map) .room-topbar > .room-wallet {
   flex:none; display:inline-flex; align-items:center; justify-content:center;
-  gap:8px; margin-left:auto; color:var(--paper);
+  gap:8px; margin-left:0; color:var(--paper);
   font:600 clamp(13px,1.08vw,17px)/1 var(--room-font); font-variant-numeric:tabular-nums;
 }
 /* The currency emblem is an actual transparent PNG, not a text pseudo-icon. */
@@ -598,11 +597,11 @@
     letter-spacing:var(--room-brand-tracking);
   }
   #app:is(.page--room,.page--map) .room-topbar .room-brand::after {display:none;}
-  #app:is(.page--room,.page--map) .room-topbar .room-wallet {margin-left:auto;gap:5px;font-size:13px;}
+  #app:is(.page--room,.page--map) .room-topbar > .room-wallet {margin-left:0;gap:5px;font-size:13px;}
   #app:is(.page--room,.page--map) .room-wallet-coin {width:18px;height:18px;flex-basis:18px;}
   #app:is(.page--room,.page--map) .room-topbar .room-top-action {font-size:11px;letter-spacing:0;}
   #app:is(.page--room,.page--map) .room-topbar .room-place-name {
-    order:5;flex:1 1 100%;width:100%;font-size:12px;line-height:1.5;
+    font-size:12px;line-height:1.5;
     color:#e8d4af;letter-spacing:.02em;
   }
   #app.page--room .room-taskbar {
@@ -692,7 +691,7 @@
   }
   #app:is(.page--room,.page--map) .room-topbar {gap:2px 6px;}
   #app:is(.page--room,.page--map) .room-topbar .room-brand {font-size:11px;}
-  #app:is(.page--room,.page--map) .room-topbar .room-wallet {font-size:12px;}
+  #app:is(.page--room,.page--map) .room-topbar > .room-wallet {font-size:12px;}
   /* A 320px viewport cannot fit the mathematically expanded 4-button
      cluster at the old center; offset its center left 20px as a safety
      exception and lift it above the mobile movement controls. */
@@ -1730,7 +1729,7 @@
   display:flex;align-items:center;flex:none;margin:0;padding:0;
 }
 #app:is(.page--room,.page--map) .room-topbar .topbar-entry {
-  position:relative;padding:3px 12px;
+  position:relative;padding:3px 12px;white-space:nowrap;flex:none;
   font-size:var(--ui-navigation-font);letter-spacing:.03em;
 }
 #app:is(.page--room,.page--map) .room-topbar .topbar-entries > .topbar-entry + .topbar-entry {
@@ -1976,4 +1975,28 @@
 .sidebar-guide-side-list button {
   max-width: 100%;
   white-space: normal;
+}
+
+#app.page--room .story-review-badge, #app.page--room .skip-feedback {
+  color:#69390f; background:#f9e8be; border-left:3px solid #986225;
+  padding:3px 8px; font:600 14px/1.35 system-ui; flex:none;
+}
+#app.page--room .room-dialogue.room-dialogue--story .npc-dialogue-options.review-actions {
+  flex-wrap:wrap; max-height:110px; overflow-y:auto!important;
+}
+
+#app.page--room .sidebar-guide .sidebar-replay-steps {
+  list-style:none; padding:0; max-height:min(19vh, 10rem);
+}
+#app.page--room .sidebar-replay-steps button {
+  box-sizing:border-box; width:100%; min-width:0; margin:2px 0;
+  text-align:left; white-space:normal; overflow-wrap:anywhere;
+  color:#f2dbaf; background:#38291e; border:1px solid #977345;
+  font:inherit; transform:none; transition:color .12s, background-color .12s;
+}
+#app.page--room .sidebar-replay-steps button:hover {
+  color:#fff4d5; background:#604326; transform:none;
+}
+#app.page--room .sidebar-replay-steps button.is-current {
+  color:#33200d; background:#edce91; border-color:#ffdfa3;
 }
