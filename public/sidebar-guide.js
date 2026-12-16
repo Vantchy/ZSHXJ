@@ -1,3 +1,4 @@
+import {questBookPlainTitle} from './quest-book-display.js?v=chapter-ui-7';
 import {firstIncompleteFlowStep} from './quest-flow.js';
 import {currentTestStep, normalizeQuestProgress, questPrerequisitesSatisfied} from './task-model.js';
 import {resolveQuestDestination} from './quest-navigation.js';
@@ -100,7 +101,34 @@ export function sidebarSideGuides(chapter, state, entries) {
     });
 }
 
-export function renderSidebarGuide(host, model, {navigate, busy = () => false, map, sides = []} = {}) {
+export function replayGuide(chapter, state, current) {
+  if (current) return null;
+  const {main, side = []} = chapter.quests || {};
+  const completed = [main, ...side].some(q => q && chapter.questTargets?.[q.id]?.scene &&
+    (q === main ? state.tasks?.main : state.tasks?.side?.[q.id])?.status === 'submitted');
+  return completed ? {title:'已通关 · 可重温剧情', hint:'在任务书中回顾已完成的对白与关卡。'} : null;
+}
+
+export function activeReplayGuideModel(chapter, state, scene, {currentEntryId = null} = {}) {
+  if (!scene?.completed || !scene.entries?.length) return null;
+  const {main, side = []} = chapter.quests || {};
+  const quest = [main, ...side].find(q => q && q.id === scene.questId);
+  if (!quest) return null;
+  const progress = quest === main ? state.tasks?.main : state.tasks?.side?.[quest.id];
+  if (progress?.status !== 'submitted') return null;
+  const level = scene.entries.find(entry => entry.kind === 'level');
+  return {
+    title:questBookPlainTitle(quest),
+    summary:'重温步骤',
+    meta:taskMeta(chapter, quest, null, {locationId:scene.locationId,
+      target:level && {type:'level', id:level.targetId}}),
+    steps:scene.entries.map(({stepId,title,kind,targetId}) => ({
+      stepId, title, kind, targetId, active:kind === 'dialogue' && targetId === currentEntryId,
+    })),
+  };
+}
+
+export function renderSidebarGuide(host, model, {navigate, busy = () => false, map, replay, activeReplay, sides = []} = {}) {
   const document = host.ownerDocument || globalThis.document;
   const wasOpen = host.querySelector('details.sidebar-guide')?.open ?? true;
   const previousSides = host.querySelector('details.sidebar-guide-sides');
@@ -109,10 +137,11 @@ export function renderSidebarGuide(host, model, {navigate, busy = () => false, m
   details.className = 'sidebar-guide';
   details.open = wasOpen;
   const summary = document.createElement('summary');
-  summary.textContent = model?.total ? `${model.count}/${model.total} 步` : '步骤指引';
+  summary.textContent = activeReplay ? activeReplay.summary : replay ? '剧情回顾' : model?.total ? `${model.count}/${model.total} 步` : '步骤指引';
   details.append(summary);
-  if (model?.meta) {
-    const {chapter, level, levelTitle, region, place} = model.meta;
+  const metadata = (activeReplay || model)?.meta;
+  if (metadata) {
+    const {chapter, level, levelTitle, region, place} = metadata;
     const meta = document.createElement('div');
     meta.className = 'sidebar-guide-meta';
     const badge = document.createElement('p');
@@ -127,6 +156,25 @@ export function renderSidebarGuide(host, model, {navigate, busy = () => false, m
       meta.append(location);
     }
     details.append(meta);
+  }
+  if (activeReplay) {
+    const {steps, onSelectStep, onList, onExit} = activeReplay;
+    const list = document.createElement('ol');
+    list.className = 'sidebar-replay-steps';
+    for (const step of steps) {
+      const item = document.createElement('li');
+      const select = action((step.kind === 'level' ? '关卡 · ' : '对白 · ') + step.title,
+        () => onSelectStep(step));
+      if (step.active) {
+        select.className = 'is-current';
+        select.setAttribute('aria-current','step');
+      }
+      item.append(select);
+      list.append(item);
+    }
+    details.append(list, action('重温列表',onList), action('退出重温',onExit));
+    host.replaceChildren(details);
+    return;
   }
   if (model?.rows.length) {
     const list = document.createElement('ol');
@@ -148,8 +196,16 @@ export function renderSidebarGuide(host, model, {navigate, busy = () => false, m
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = label;
-    button.addEventListener('click', () => { if (!busy()) handler(); });
+    const blocked = activeReplay ? activeReplay.busy : busy;
+    button.addEventListener('click', () => { if (!blocked?.()) handler(); });
     return button;
+  }
+  if (replay) {
+    const hint = document.createElement('p');
+    hint.textContent = replay.hint;
+    details.append(hint);
+    if (replay.spot) details.append(action('重温本场', replay.spot));
+    details.append(action('打开任务书', replay.book));
   }
   const target = model?.route?.target;
   if (target) {

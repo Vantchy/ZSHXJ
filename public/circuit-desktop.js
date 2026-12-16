@@ -378,6 +378,8 @@
     clear.title = '清空电路元件和连线（保留必要的输入/输出）';
     actions.replaceChildren(save, run, submit, clear, reset);
     command.append(palette, actions);
+    const replayNote = $(top, '.ce-replay-note');
+    if (replayNote) root.insertBefore(replayNote, layout);
     root.insertBefore(command, layout);
     // submit() restores its old caption after each request; keep the short label.
     const submitCaption = new MutationObserver(() => {

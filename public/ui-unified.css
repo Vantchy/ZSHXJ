@@ -147,7 +147,23 @@ body, body :where(*) {
   height: 20px !important;
   margin-left: clamp(5px,.7vw,12px) !important;
 }
-#app:is(.page--room,.page--map) .room-topbar > .room-navigation-path,
+#app:is(.page--room,.page--map) .room-topbar > .room-topbar-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.2vw, 16px);
+  height: var(--ui-header-height);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+#app:is(.page--room,.page--map) .room-topbar-scroll > .room-navigation-path {
+  flex: 1 0 auto !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  overflow: visible !important;
+}
 #app:is(.page--room,.page--map) .room-topbar > .room-place-name {
   flex: 1 1 auto !important;
   min-width: 0 !important;
@@ -156,8 +172,9 @@ body, body :where(*) {
 }
 #app:is(.page--room,.page--map) .room-topbar > .room-wallet {
   margin-left: 0 !important;
-  flex: 0 1 auto !important;
-  min-width: 0 !important;
+  flex: 0 0 auto !important;
+  max-width: none !important;
+  overflow: visible !important;
   white-space: nowrap !important;
 }
 #app:is(.page--room,.page--map) .room-topbar > button.room-top-action {
@@ -362,13 +379,8 @@ body, body :where(*) {
     max-width: 27% !important;
     font-size: 13px !important;
   }
-  #app:is(.page--room,.page--map) .room-topbar > .room-navigation-path {
-    scrollbar-width: none;
-  }
-  #app:is(.page--room,.page--map) .room-topbar > .room-wallet {
-    max-width: 38px !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  #app:is(.page--room,.page--map) .room-topbar-scroll .topbar-entry {
+    padding-inline: 4px;
   }
   #app.ce-desktop-v2 .ce-v2-level-trigger {
     font-size: 13px !important;

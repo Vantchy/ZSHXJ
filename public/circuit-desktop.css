@@ -596,3 +596,9 @@ body:has(#app.ce-desktop-v2.circuit-level-page) { overflow: hidden; }
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+#app .ce-replay-note {
+  flex:0 0 auto; padding:8px 16px; color:#51310e; background:#fff1cb;
+  border-bottom:1px solid #b38339; font:600 14px/1.45 system-ui; text-align:center;
+}
+#app.ce-desktop-v2 > .ce-replay-note {padding-top:16px;}
