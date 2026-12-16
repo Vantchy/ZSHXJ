@@ -6,7 +6,7 @@ import {changeQuestStatus} from '../public/task-model.js';
 import {completedSceneReviewEntries} from '../public/story-review-model.js';
 
 export const chapter = JSON.parse(execFileSync('python', ['-c',
-  'import json; from chapters import BY_ID; print(json.dumps(BY_ID["ch1"]))'], {encoding:'utf8'}));
+  'import json; from backend.chapters import BY_ID; print(json.dumps(BY_ID["ch1"]))'], {encoding:'utf8'}));
 const story = JSON.parse(fs.readFileSync(new URL('../public/story/ch1.json', import.meta.url), 'utf8'));
 Object.assign(chapter, {questTargets:story.questTargets, dialogues:story.dialogues});
 

@@ -12,14 +12,14 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-import database as db
-from chapters import BY_ID, CHAPTERS, STORY_ROUTES
-from location_model import (
+from backend import database as db
+from backend.chapters import BY_ID, CHAPTERS, STORY_ROUTES
+from backend.location_model import (
     public_location_entries, validate_location_definitions,
     validate_location_state, validate_location_transition,
 )
-from server import create_server
-from story_route_rules import validate_story_routes
+from backend.server import create_server
+from backend.story_route_rules import validate_story_routes
 
 
 def two_place_chapter():

@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
-from chapters import CHAPTERS, BY_ID
-from quest_model import blank_progress, normalize_progress, validate_quest_state, validate_chapter_definitions
+from backend.chapters import CHAPTERS, BY_ID
+from backend.quest_model import blank_progress, normalize_progress, validate_quest_state, validate_chapter_definitions
 from tools.reset_test_db import reset
-from level_content import installed_specs
+from backend.level_content import installed_specs
 
 
 class QuestModelTests(unittest.TestCase):
@@ -37,8 +37,8 @@ class QuestModelTests(unittest.TestCase):
             validate_quest_state(BY_ID['ch1'],{'tasks':{'main':progress,'side':{}}})
 
     def test_official_pass_allows_forward_only_main_transition(self):
-        import database as db
-        from server import create_server
+        from backend import database as db
+        from backend.server import create_server
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/'official.sqlite3'
             server=create_server('127.0.0.1',0,path)

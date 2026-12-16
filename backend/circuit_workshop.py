@@ -13,7 +13,7 @@
 本目录不删除正式关卡、已有账号成绩或剧情任务。
 """
 
-import level_content as content
+from backend import level_content as content
 
 VOLUMES = (
     ("transistors", "第一卷·丑时旧学舍", "旧学舍夜制与非", (

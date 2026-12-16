@@ -6,17 +6,17 @@ import hashlib
 import json
 from pathlib import Path
 import sys
-from chapters import BY_ID
+from backend.chapters import BY_ID
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from story_board_rules import valid_board_answers
-from story_step_evidence import validate_ordered_evidence
+from backend.story_board_rules import valid_board_answers
+from backend.story_step_evidence import validate_ordered_evidence
 
 
 def quest(start):
-    tree=ast.parse((ROOT/'chapters.py').read_text('utf-8'))
+    tree=ast.parse((ROOT/'backend/chapters.py').read_text('utf-8'))
     definitions=[node for node in tree.body if isinstance(node,ast.FunctionDef) and node.name=='yanwei_quest']
     assert len(definitions)==1
     scope={}

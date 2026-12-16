@@ -7,9 +7,9 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-import circuit_engine as ce
-import circuit_service as service
-import level_content as content
+from backend import circuit_engine as ce
+from backend import circuit_service as service
+from backend import level_content as content
 
 def fixture(name):
     return json.loads((ROOT/"tests"/"circuit_fixtures"/f"{name}.json").read_text())
@@ -210,7 +210,7 @@ class CircuitEngineTest(unittest.TestCase):
     def test_published_content_cannot_change_in_place(self):
         import tempfile
         from unittest.mock import patch
-        import database as db
+        from backend import database as db
         with tempfile.TemporaryDirectory() as temp:
             path=Path(temp)/"immutable.sqlite3"
             db.init(path)
@@ -221,7 +221,7 @@ class CircuitEngineTest(unittest.TestCase):
             tampered["hiddenVectors"][0]["expect"]["Y"]=0
             other=[x for x in content.installed_specs()
                    if x["id"]!="ch1_cmos_not"]
-            with patch("level_content.installed_specs",return_value=other+[tampered]):
+            with patch("backend.level_content.installed_specs",return_value=other+[tampered]):
                 with self.assertRaisesRegex(RuntimeError,"不可原地修改"):
                     content.publish(path)
             with db.closing(db.connect(path)) as con:

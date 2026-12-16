@@ -1,7 +1,7 @@
 """Empty future chapters and explicit placeholder map/quest definitions."""
 import unittest
-from chapters import CHAPTERS
-from quest_model import validate_chapter_definitions
+from backend.chapters import CHAPTERS
+from backend.quest_model import validate_chapter_definitions
 
 
 class NpcMetadataTests(unittest.TestCase):

@@ -7,9 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import circuit_engine as ce
-import circuit_service as service
-import level_content as content
+from backend import circuit_engine as ce
+from backend import circuit_service as service
+from backend import level_content as content
 
 
 def fixture(name):

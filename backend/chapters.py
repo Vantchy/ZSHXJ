@@ -4,10 +4,10 @@ Stable internal IDs (ch1, gate-road, main) preserve existing room routes,
 server-side circuit results and progress compatibility. UI labels are plain
 placeholders until the team provides authored content.
 """
-from quest_model import validate_chapter_definitions, _apply_optional_story_routes
-from story_model import load_character_registry, validate_story_definitions
-from story_route_rules import load_story_routes
-from location_model import validate_location_definitions
+from backend.quest_model import validate_chapter_definitions, _apply_optional_story_routes
+from backend.story_model import load_character_registry, validate_story_definitions
+from backend.story_route_rules import load_story_routes
+from backend.location_model import validate_location_definitions
 
 
 def test_steps():
@@ -629,6 +629,6 @@ STORY_ROUTES = load_story_routes(CHAPTERS, registry=CHARACTERS)
 BY_ID = {chapter['id']: chapter for chapter in CHAPTERS}
 
 # Official fixed circuit teaching components; no user-generated packages.
-from official_components import activate as _activate_official_components
+from backend.official_components import activate as _activate_official_components
 _activate_official_components()
 

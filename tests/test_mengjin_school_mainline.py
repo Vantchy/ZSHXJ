@@ -11,16 +11,16 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from story_board_rules import valid_board_answers, RULES
-from story_step_evidence import validate_ordered_evidence
+from backend.story_board_rules import valid_board_answers, RULES
+from backend.story_step_evidence import validate_ordered_evidence
 
 
 def school_quests():
-    tree=ast.parse((ROOT/'chapters.py').read_text(encoding='utf-8'))
+    tree=ast.parse((ROOT/'backend/chapters.py').read_text(encoding='utf-8'))
     names={'mengjin_school_upper_quest','mengjin_school_lower_quest'}
     selected=[node for node in tree.body if isinstance(node,ast.FunctionDef) and node.name in names]
     env={}
-    exec(compile(ast.Module(body=selected,type_ignores=[]),str(ROOT/'chapters.py'),'exec'),env)
+    exec(compile(ast.Module(body=selected,type_ignores=[]),str(ROOT/'backend/chapters.py'),'exec'),env)
     return [env['mengjin_school_upper_quest'](),env['mengjin_school_lower_quest']()]
 
 

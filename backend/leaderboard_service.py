@@ -11,8 +11,8 @@ from contextlib import closing
 import json
 import math
 
-import database as db
-import circuit_workshop as workshop
+from backend import database as db
+from backend import circuit_workshop as workshop
 
 
 # The select list uses human-friendly titles rather than the long official

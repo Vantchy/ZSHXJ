@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from check_assets import check  # noqa: E402
-from server import create_server
+from backend.server import create_server
 
 
 class AssetReferenceTests(unittest.TestCase):

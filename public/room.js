@@ -7,7 +7,8 @@ import {createDialogueHint, mainlineFinished, showCompletionCard} from './room-c
 import {splitDialogueText,countReachableDialogueLines} from './dialogue-lines.js?v=dialogue-20261129';
 /* ZSHXJ QUEST NAVIGATION V2 */
 /* 房间交互、任务与对话状态由页面协调；镜头及调查物分别由独立模块负责。 */
-import { createRoomWorld, ROOM_WORLD_WIDTH } from "./room-world.js?v=cast-motion-20261201";
+import { createRoomWorld, ROOM_WORLD_WIDTH } from "./room-world.js?v=zi-video-motion";
+import { JUMP_ENABLED } from "./motion-features.js";
 import {createRoomActors, closestActor, actorForQuest, sceneQuestsAtLocation} from "./room-actors.js";
 import { findRoomObject, createItemInspector } from "./room-interactions.js";
 import { mountNavigationPath } from "./navigation-path.js?v=chapter-ui-5";
@@ -2459,7 +2460,7 @@ function openBagPanel() {
     if (["ArrowLeft", "ArrowRight", "KeyA", "KeyD", "KeyE"].includes(code)) {
       event.preventDefault();
     }
-    if (['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) && movementAllowed()) {
+    if (JUMP_ENABLED && ['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) && movementAllowed()) {
       if (['KeyW','ArrowUp'].includes(code)) {
         event.preventDefault();
         if (!event.repeat && jumpElapsed >= JUMP_DURATION) {

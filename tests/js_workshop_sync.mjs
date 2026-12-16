@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import {execFileSync} from 'node:child_process';
 import {normalizeQuestCollection, changeQuestStatus} from '../public/task-model.js';
 import {isWorkshopQuest, workshopProgressWithPass, workshopStage} from '../public/workshop-quest.js';
-const chapter=JSON.parse(execFileSync('python',['-c',"import json;from chapters import BY_ID;print(json.dumps(BY_ID['ch1']))"],{encoding:'utf8'}));
+const chapter=JSON.parse(execFileSync('python',['-c',"import json;from backend.chapters import BY_ID;print(json.dumps(BY_ID['ch1']))"],{encoding:'utf8'}));
 const source=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 const syncSource=source.slice(source.indexOf('async function syncFirstCircuitQuestCompletion'),source.indexOf('async function showLevel('));
 let writes=0;

@@ -14,8 +14,8 @@ from contextlib import closing
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import database as db
-from server import create_server
+from backend import database as db
+from backend.server import create_server
 
 
 class ManagementIntegrationTest(unittest.TestCase):
@@ -418,7 +418,7 @@ class ManagementIntegrationTest(unittest.TestCase):
                 con.commit()
 
     def test_02c_xlsx_scientific_student_numbers(self):
-        from roster import parse_roster, normalize_excel_integer
+        from backend.roster import parse_roster, normalize_excel_integer
         from zipfile import ZipFile
 
         self.assertEqual(normalize_excel_integer("8.100000001E+09"), "8100000001")
@@ -929,7 +929,7 @@ class ManagementIntegrationTest(unittest.TestCase):
         self.assertEqual(by_time["pagination"]["total"],0)
 
     def test_10b_utc_audit_filter_converts_beijing_days(self):
-        import management
+        from backend import management
         from datetime import datetime, timedelta, timezone
         # A timestamp after Beijing midnight is still the previous UTC day.
         self.assertEqual(
@@ -999,7 +999,7 @@ class ManagementIntegrationTest(unittest.TestCase):
                 self.assertEqual(upgraded.execute("SELECT COUNT(*) FROM progress").fetchone()[0], 1)
 
     def test_10d_csv_formula_guard_and_static_mime(self):
-        from roster import make_csv
+        from backend.roster import make_csv
         injected=make_csv(
             ["student_name","student_no","attempts"],
             [["=HYPERLINK(1)", "0000000001", "@cmd"]],

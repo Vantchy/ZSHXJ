@@ -10,7 +10,7 @@ import {
   api, hasToken, setToken, clearToken, getAuthSnapshot, isAuthSnapshotCurrent,
   downloadCsv, asBase64,
 } from "./api.js";
-import { createRoom } from "./room.js?v=scene-continuous-20261210";
+import { createRoom } from "./room.js?v=zi-video-motion";
 import { createPannableMap } from "./map-viewport.js?v=cinnabar-caption-clearance";
 import { mountActiveStoryLocators } from "./story-location-marker.js?v=cinnabar";
 import { mapStagePreview } from "./map-stage-preview.js";

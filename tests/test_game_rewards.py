@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
-import database as db
-from chapters import BY_ID
-from quest_model import blank_progress
+from backend import database as db
+from backend.chapters import BY_ID
+from backend.quest_model import blank_progress
 
 
 class GameRewardTests(unittest.TestCase):

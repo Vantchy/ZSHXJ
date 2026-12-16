@@ -6,11 +6,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import database as db
-from chapters import BY_ID, CHAPTERS, STORY_ROUTES
-from quest_model import blank_progress, validate_chapter_definitions
-from server import create_server
-from story_route_rules import validate_story_routes
+from backend import database as db
+from backend.chapters import BY_ID, CHAPTERS, STORY_ROUTES
+from backend.quest_model import blank_progress, validate_chapter_definitions
+from backend.server import create_server
+from backend.story_route_rules import validate_story_routes
 
 
 def diviner_definition():

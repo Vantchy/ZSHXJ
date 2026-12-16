@@ -10,12 +10,12 @@ import uuid
 from pathlib import Path
 from unittest.mock import patch
 
-import circuit_service
-import database as db
-import level_content
-from chapters import BY_ID
-from quest_model import blank_progress
-from server import create_server
+from backend import circuit_service
+from backend import database as db
+from backend import level_content
+from backend.chapters import BY_ID
+from backend.quest_model import blank_progress
+from backend.server import create_server
 
 ROOT = Path(__file__).resolve().parents[1]
 LEVEL_ID = 'ch1_binary_decoder'
@@ -55,7 +55,7 @@ class BinaryDecoderContentTests(unittest.TestCase):
         old_specs = [spec for spec in specs if spec['id'] != LEVEL_ID]
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'upgrade.sqlite3'
-            with patch('level_content.installed_specs', return_value=old_specs):
+            with patch('backend.level_content.installed_specs', return_value=old_specs):
                 service = create_server('127.0.0.1', 0, path)
                 service.server_close()
             user = db.create_user(path, 'existing_student', 'Password123', '旧学生', role='student')

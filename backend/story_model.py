@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-REGISTRY_FILE = Path(__file__).resolve().parent / "public" / "story" / "characters.json"
+REGISTRY_FILE = Path(__file__).resolve().parents[1] / "public" / "story" / "characters.json"
 
 # IDs and material filenames use lowercase ASCII slugs. This also excludes
 # path traversal, queries, URLs, spaces, backslashes and percent-encoded paths.

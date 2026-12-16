@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
-from chapters import BY_ID
-from story_route_rules import validate_story_routes
+from backend.chapters import BY_ID
+from backend.story_route_rules import validate_story_routes
 import json
 
 class MengjinDayNightTests(unittest.TestCase):

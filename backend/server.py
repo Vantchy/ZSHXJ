@@ -16,19 +16,19 @@ from pathlib import Path
 from contextlib import closing
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from chapters import BY_ID, CHAPTERS, STORY_ROUTES
-import database as db
-import management as m
-from roster import make_csv, parse_roster
-import circuit_engine as ce
-import circuit_service as circuits
-import circuit_results as cr
-import leaderboard_service as leaderboard
-import level_content as lc
-from quest_model import validate_quest_state
-from location_model import public_location_entries, validate_location_state
+from backend.chapters import BY_ID, CHAPTERS, STORY_ROUTES
+from backend import database as db
+from backend import management as m
+from backend.roster import make_csv, parse_roster
+from backend import circuit_engine as ce
+from backend import circuit_service as circuits
+from backend import circuit_results as cr
+from backend import leaderboard_service as leaderboard
+from backend import level_content as lc
+from backend.quest_model import validate_quest_state
+from backend.location_model import public_location_entries, validate_location_state
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / "public"
 DEFAULT_DB = ROOT / "game.sqlite3"
 MAX_BODY_BYTES = 8 * 1024 * 1024

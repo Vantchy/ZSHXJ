@@ -9,8 +9,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import database as db
-from server import create_server
+from backend import database as db
+from backend.server import create_server
 
 
 class A5AuthFlowTest(unittest.TestCase):

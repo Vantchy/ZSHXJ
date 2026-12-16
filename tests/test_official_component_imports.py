@@ -12,7 +12,7 @@ class OfficialComponentImports(unittest.TestCase):
             with self.subTest(entry=entry):
                 result = subprocess.run([
                     sys.executable, '-c',
-                    f'import {entry}; import level_content, circuit_service; '
+                    f'import backend.{entry}; from backend import level_content, circuit_service; '
                     'assert level_content._official_components_active; '
                     'assert circuit_service._official_components_active'
                 ], cwd=root, capture_output=True, text=True)

@@ -10,10 +10,10 @@ import secrets
 import sqlite3
 from contextlib import closing
 
-import database as db
-from chapters import CHAPTERS, BY_ID
-from roster import make_csv
-import circuit_results as circuit_record
+from backend import database as db
+from backend.chapters import CHAPTERS, BY_ID
+from backend.roster import make_csv
+from backend import circuit_results as circuit_record
 
 
 class ManagementError(Exception):

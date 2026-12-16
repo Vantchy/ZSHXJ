@@ -61,7 +61,7 @@ globalThis.requestAnimationFrame = () => 1;
 globalThis.cancelAnimationFrame = () => {};
 
 const story=JSON.parse(fs.readFileSync(new URL('../public/story/ch1.json',import.meta.url)));
-const chapter=JSON.parse(execFileSync('python',['-c',"import json;from chapters import BY_ID;print(json.dumps(BY_ID['ch1']))"],{encoding:'utf8'}));
+const chapter=JSON.parse(execFileSync('python',['-c',"import json;from backend.chapters import BY_ID;print(json.dumps(BY_ID['ch1']))"],{encoding:'utf8'}));
 chapter.questTargets=story.questTargets; chapter.dialogues=story.dialogues;
 const quest=chapter.quests.side.find(q=>q.id==='binary-decoder');
 const characters=Object.fromEntries(story.characters.map(c=>[c.id,c]));

@@ -4,7 +4,7 @@ The teaching-board answer checker itself authorizes strict {boardId,skipped:true
 for real teaching boards. A circuit level cannot use that mechanism.
 """
 from __future__ import annotations
-from story_board_rules import valid_board_answers
+from backend.story_board_rules import valid_board_answers
 
 def validate_ordered_evidence(
     definition: dict | None,

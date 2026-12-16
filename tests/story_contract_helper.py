@@ -3,9 +3,9 @@ import copy
 import json
 from pathlib import Path
 
-from chapters import BY_ID, STORY_ROUTES
-from story_board_rules import REVIEWED_QUIZ, valid_board_answers
-from story_step_evidence import validate_ordered_evidence
+from backend.chapters import BY_ID, STORY_ROUTES
+from backend.story_board_rules import REVIEWED_QUIZ, valid_board_answers
+from backend.story_step_evidence import validate_ordered_evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 

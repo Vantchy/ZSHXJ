@@ -6,6 +6,7 @@ import {JUMP_ENABLED} from './motion-features.js';
  */
 import {createHaiJumpRig} from './hai-jump-rig.js?v=cast-motion-20261201';
 import {createHaiWalkRig} from './hai-walk-rig.js?v=chou-natural-20261213';
+import {createVideoMotion} from './hai-video-motion.js?v=zi';
 export const ROOM_WORLD_WIDTH = 1024;
 export const ROOM_NPC_X = 583;
 export const ROOM_OBJECT_X = 960;
@@ -108,7 +109,12 @@ export function createRoomWorld({stage, background, npcName, npcPlacements = nul
   sideIdleLayer?.setAttribute('aria-hidden', 'true');
   haiJumpLayer?.setAttribute('aria-hidden', 'true');
   const haiJumpRig = haiJumpLayer ? createHaiJumpRig(haiJumpLayer, playerArt.role) : null;
-  const haiWalkRig = playerArt && walkLayer ? createHaiWalkRig(walkLayer, playerArt.role) : null;
+  const groundRig = playerArt && walkLayer ? createHaiWalkRig(walkLayer, playerArt.role) : null;
+  const haiWalkRig = groundRig
+    ? createVideoMotion(walkLayer, groundRig, playerArt.role, idleUrl => {
+      player.style.setProperty('--actor-side-idle', `url("${idleUrl}")`);
+    })
+    : null;
   if (haiWalkRig) {
     // Inline override also applies when the alternative map stylesheet is active.
     walkLayer.style.background = 'none';

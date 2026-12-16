@@ -13,11 +13,11 @@ from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-import database as db
-import level_content as content
-import circuit_engine as ce
-from server import create_server
-from chapters import BY_ID
+from backend import database as db
+from backend import level_content as content
+from backend import circuit_engine as ce
+from backend.server import create_server
+from backend.chapters import BY_ID
 
 
 def fixture(name):
@@ -854,11 +854,11 @@ class CircuitHttpFlow(unittest.TestCase):
         code,_=self.save_level("ch1_cmos_nand",fixture("cmos_nand"),actor="rollback")
         self.assertEqual(code,200)
         attempt=self.begin("ch1_cmos_nand",actor="rollback")
-        from circuit_service import _unlocked as original
+        from backend.circuit_service import _unlocked as original
         def inject(con,user_id,spec,graph,defs):
             original(con,user_id,spec,graph,defs)
             raise RuntimeError("simulated crash after component insert, before score")
-        with patch("circuit_service._unlocked",side_effect=inject):
+        with patch("backend.circuit_service._unlocked",side_effect=inject):
             code,error=self.grade("ch1_cmos_nand",attempt,fixture("cmos_nand"),
                                   actor="rollback")
         self.assertEqual(code,500,error)

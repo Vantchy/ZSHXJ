@@ -10,12 +10,12 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from story_board_rules import valid_board_answers
-from story_step_evidence import validate_ordered_evidence
+from backend.story_board_rules import valid_board_answers
+from backend.story_step_evidence import validate_ordered_evidence
 
 
 def taosi_quest():
-    tree=ast.parse((ROOT/'chapters.py').read_text('utf-8'))
+    tree=ast.parse((ROOT/'backend/chapters.py').read_text('utf-8'))
     selected=[node for node in tree.body if isinstance(node,ast.FunctionDef) and node.name=='taosi_quest']
     context={}
     exec(compile(ast.Module(body=selected,type_ignores=[]),'chapters.py','exec'),context)
@@ -84,7 +84,7 @@ class TestTaosiMainline(unittest.TestCase):
         self.assertFalse(valid_board_answers('taosi-direction-board', {**direction,'edges':['D>C','B>C','C>D']}))
 
     def test_backend_one_solo_owner_constraint_and_art(self):
-        from chapters import BY_ID
+        from backend.chapters import BY_ID
         loc = next(loc for loc in BY_ID['ch1']['locations'] if loc['id'] == 'taosi-old-academy')
         self.assertTrue(loc['soloNarration'])
         self.assertEqual(loc['entryPrerequisites'], ['mengjin-school-lower'])

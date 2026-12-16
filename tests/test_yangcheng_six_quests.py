@@ -16,7 +16,7 @@ EXPECTED={
 }
 
 def get_authoring_scope():
-    tree=ast.parse((ROOT/'chapters.py').read_text('utf-8'))
+    tree=ast.parse((ROOT/'backend/chapters.py').read_text('utf-8'))
     target=[]
     for node in tree.body:
         if isinstance(node,ast.FunctionDef) and node.name=='yangcheng_army_quest':

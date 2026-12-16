@@ -9,12 +9,12 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from story_board_rules import valid_board_answers
-from story_step_evidence import validate_ordered_evidence
+from backend.story_board_rules import valid_board_answers
+from backend.story_step_evidence import validate_ordered_evidence
 
 
 def quest():
-    tree=ast.parse((ROOT/'chapters.py').read_text('utf-8'))
+    tree=ast.parse((ROOT/'backend/chapters.py').read_text('utf-8'))
     definitions=[node for node in tree.body if isinstance(node,ast.FunctionDef) and node.name=='taosi_chou_handoff_quest']
     assert len(definitions)==1
     scope={}
@@ -32,7 +32,7 @@ class TestTaosiChouHandoff(unittest.TestCase):
         self.assertEqual(quest()['prerequisites'], ['yanwei-night-five-six'])
 
     def test_chapters_registry_contains_every_story_location(self):
-        from chapters import BY_ID
+        from backend.chapters import BY_ID
         chapter = BY_ID['ch1']
         locations = {loc['id']: loc for loc in chapter['locations']}
         self.assertTrue({loc['id'] for loc in self.story['locations']} <= locations.keys())

@@ -8,10 +8,10 @@ import json
 import re
 from pathlib import Path
 
-import circuit_engine as engine
-import database as db
+from backend import circuit_engine as engine
+from backend import database as db
 
-LEVELS_DIR = Path(__file__).resolve().parent / "levels"
+LEVELS_DIR = Path(__file__).resolve().parents[1] / "levels"
 CHAPTER_STATE_VERSION = 2
 LEVEL_ID = re.compile(r"^ch[1-4]_[a-z][a-z0-9_]{2,39}$")
 
@@ -351,5 +351,5 @@ def validate_circuit_save(con,user_id,chapter_id,state):
         engine._read_state(simstate)
 
 # Also support callers that import level_content before chapters/database.
-from official_components import activate as _activate_official_components
+from backend.official_components import activate as _activate_official_components
 _activate_official_components()

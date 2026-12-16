@@ -1,7 +1,9 @@
 import {createHaiWalkRig} from './hai-walk-rig.js?v=inward-20261206';
+import {createVideoMotion} from './hai-video-motion.js?v=zi';
 const old=document.querySelector('#old'), modern=document.querySelector('#new');
 old.style.backgroundImage='url(/assets/room/actors/hai-walk-calibrated.webp)';
-const rig=createHaiWalkRig(modern);
+let videoReady=false;
+const rig=createVideoMotion(modern,createHaiWalkRig(modern),'hai',()=>{videoReady=true;});
 let run=false, paused=false, elapsed=0, last=0, direction=-1;
 document.querySelector('#walk').onclick=()=>{run=false;};
 document.querySelector('#run').onclick=()=>{run=true;};

@@ -7,11 +7,11 @@ import secrets
 import sqlite3
 import time
 from contextlib import closing
-from chapters import BY_ID
-from shop_catalog import SHOP_ITEMS
-from quest_model import validate_quest_state, TRANSITIONS
-from location_model import validate_location_transition
-from story_step_evidence import validate_ordered_evidence
+from backend.chapters import BY_ID
+from backend.shop_catalog import SHOP_ITEMS
+from backend.quest_model import validate_quest_state, TRANSITIONS
+from backend.location_model import validate_location_transition
+from backend.story_step_evidence import validate_ordered_evidence
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 

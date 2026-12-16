@@ -146,7 +146,7 @@ def _install_story_package_policy() -> None:
     *same* factory as the existing official_components.py; never mint custom
     user packages from student designs.
     """
-    import official_components as policy
+    from backend import official_components as policy
     if getattr(policy, '_zshxj_story_nand_enabled', False):
         return
     import hashlib
@@ -155,7 +155,7 @@ def _install_story_package_policy() -> None:
     original = policy.official_packages
     symbol = 'cmos_nand'
     type_id = f'pkg:{symbol}@{policy.FIXED_VERSION}'
-    spec_path = Path(__file__).resolve().parent / 'levels' / 'ch1_cmos_nand_v1.json'
+    spec_path = Path(__file__).resolve().parents[1] / 'levels' / 'ch1_cmos_nand_v1.json'
 
     def with_story_gate(con, user_id):
         result = original(con, user_id)

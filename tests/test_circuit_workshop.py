@@ -13,15 +13,15 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import circuit_engine as engine
-import circuit_results
-import circuit_service as service
-import circuit_workshop as workshop
-import database as db
-import level_content as content
-from chapters import BY_ID
-from quest_model import blank_progress
-from server import make_handler
+from backend import circuit_engine as engine
+from backend import circuit_results
+from backend import circuit_service as service
+from backend import circuit_workshop as workshop
+from backend import database as db
+from backend import level_content as content
+from backend.chapters import BY_ID
+from backend.quest_model import blank_progress
+from backend.server import make_handler
 
 
 class CircuitWorkshopTests(unittest.TestCase):

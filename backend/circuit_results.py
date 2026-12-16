@@ -9,8 +9,8 @@ import json
 import math
 from contextlib import closing
 
-import database as db
-from chapters import BY_ID
+from backend import database as db
+from backend.chapters import BY_ID
 
 # 已发布首批关卡的最简元件数。后续关卡在配置中定义 minimalComponentCount。
 BUILTIN_MINIMAL_COUNTS = {
@@ -410,7 +410,7 @@ def teacher(path, actor, class_id=None, search="", page=1,
             "SELECT COUNT(*) " + relation, args
         ).fetchone()[0]
         if all_rows and total > 10000:
-            from circuit_engine import CircuitError
+            from backend.circuit_engine import CircuitError
 
             raise CircuitError("EXPORT_LIMIT", "一次最多导出10000条", 413)
         query = f"""SELECT u.id, u.username, u.student_no,

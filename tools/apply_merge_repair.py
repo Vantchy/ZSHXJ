@@ -237,12 +237,12 @@ def locate_root(explicit: str | None) -> Path:
     if explicit:
         return Path(explicit).expanduser().resolve()
     script_root = Path(__file__).resolve().parent.parent
-    if (script_root / "server.py").is_file():
+    if (script_root / "backend/server.py").is_file():
         return script_root
     return Path.cwd().resolve()
 
 def check_install(root: Path) -> dict:
-    if not (root/"server.py").exists() or not (root/"public"/"app.js").exists():
+    if not (root/"backend/server.py").exists() or not (root/"public"/"app.js").exists():
         raise UnsupportedSource(f"不是 ZSHXJ 项目根目录：{root}（请把压缩包解压到含 server.py 的目录）")
     for path in FILES:
         if not (root/path).is_file():
