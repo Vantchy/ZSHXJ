@@ -139,6 +139,12 @@ export function createDialoguePlayer({
     setSpeed(value) { if(![1,1.5,2,3].includes(Number(value))) return false;speed=Number(value);plan();emit();return true; },
     pause() {auto=false;paused=true;clearTimer();emit();},
     resume() {paused=false;plan();emit();},
+    resumeLatest() {
+      if (disposed || paused || historyIndex >= history.length - 1) return false;
+      historyIndex = history.length - 1;
+      restoreHistory();
+      return true;
+    },
     skipToEnd() {
       if(disposed || paused || historyIndex<history.length-1) return false;
       let node=current; const visited=new Set(), path=[];

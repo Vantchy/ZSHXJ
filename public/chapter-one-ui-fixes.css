@@ -788,3 +788,10 @@
 @media (max-width: 500px) {
   #app.page--map .room-map-taskbar .sidebar-guide-side-list { max-height: 12vh; }
 }
+
+#app.page--room .npc-dialogue-body:has(> .story-review-badge) {
+  display:flex; flex-direction:column; gap:4px;
+}
+#app.page--room .npc-dialogue-body:has(> .story-review-badge) .npc-dialogue-line {
+  min-height:0; flex:1 1 auto; overflow-y:auto;
+}

@@ -28,7 +28,7 @@ import {visibleTaskEntries, selectVisibleTaskKey} from './story-task-presentatio
 import {questBookPlainTitle,questBookDisplayTitle,questBookDescription,questBookCurrentKey,renderQuestBookGroups} from './quest-book-display.js?v=chapter-ui-7';
 import {syncFlowOfficialPass} from './quest-flow.js';
 import {currentMain, isOptional} from './zshxj-mainline-hud.js?v=1';
-import {sidebarGuideModel, renderSidebarGuide, sidebarSideGuides} from './sidebar-guide.js';
+import {replayGuide, sidebarGuideModel, renderSidebarGuide, sidebarSideGuides} from './sidebar-guide.js';
 import {resolveQuestDestination} from './quest-navigation.js';
 import {reviewScenesAtSpot} from './story-spot-review.js';
 import {makeQuestReturnContext, readQuestReturnContext,
@@ -225,7 +225,7 @@ function textField(parent, title, type = "text", required = true) {
   return field;
 }
 function page(title, skin = "general") {
-  closeGlossaryPopover();
+  if (typeof closeGlossaryPopover === 'function') closeGlossaryPopover();
   viewGeneration += 1;
   navigationGeneration += 1; // invalidate pending routes when page truly changes
   cleanupPlugin();
@@ -1091,12 +1091,21 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   topbar.className = 'room-topbar';
   const brand = button('铸算 · 华夏纪', topbar, showHome);
   brand.className = 'room-brand';
-  mountNavigationPath(topbar, type, (destination) => {
+  const scroll = el('div', undefined, topbar);
+  scroll.className = 'room-topbar-scroll';
+  scroll.addEventListener('wheel', (event) => {
+    if (event.ctrlKey || event.deltaX || !event.deltaY || scroll.scrollWidth <= scroll.clientWidth) return;
+    const before = scroll.scrollLeft;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroll.clientWidth : 1;
+    scroll.scrollLeft += event.deltaY * unit;
+    if (scroll.scrollLeft !== before) event.preventDefault();
+  }, {passive: false});
+  mountNavigationPath(scroll, type, (destination) => {
     if (destination === 'world') cloudDescend(showMap, {
       enter: {el: () => document.querySelector('.map-camera-scene')},
     });
   }, {chapterLabel:regionName?.replace(/（.*）$/, '') || '小地图'});
-  const mapEntries = el('nav', undefined, topbar);
+  const mapEntries = el('nav', undefined, scroll);
   mapEntries.className = 'topbar-entries';
   mapEntries.setAttribute('aria-label', '功能入口');
   button('成就', mapEntries, () => showPlaceholder('成就', reopen || showHome)).className = 'topbar-entry';
@@ -1195,14 +1204,16 @@ function mountMapScene({type, source, width, height, marker, markers, back, back
   function refreshMapGuide(state, entries) {
     const current = mapGuideEntry(state, entries);
     const sides = sidebarSideGuides(hudChapter, state, entries);
-    const sideKey = JSON.stringify(sides);
+    const replay = replayGuide(hudChapter, state, current);
+    const sideKey = JSON.stringify([sides, replay]);
     if (type !== 'world' && current === renderedEntry && sideKey === renderedSides) return;
     renderedEntry = current;
     renderedSides = sideKey;
-    mapTaskTitle.textContent = current ? questBookPlainTitle(current.quest) : '暂无进行中的任务';
+    mapTaskTitle.textContent = current ? questBookPlainTitle(current.quest) : replay?.title || '暂无进行中的任务';
     mapTaskHint.textContent = current ? sceneHint(hudChapter,current.quest,current.progress) : '';
     const model = sidebarGuideModel(hudChapter, state, current);
     renderSidebarGuide(mapGuide, model, {
+      replay:replay && {...replay, book:openMapTaskPanel},
       navigate:navigateMapGuide, busy:() => guideBusy, sides,
     });
     taskLocationId = model?.route?.locationId || current?.quest.locationId;
@@ -1625,7 +1636,11 @@ function showChapterMap(chapterId, regionId = 'mengjin') {
   });
 
 }
-async function showRoom(chapterId, locationId = null, resumeContext = null) {
+async function showRoom(chapterId, locationId = null, resumeContext = null, replaySession = null) {
+  const intent = typeof pendingRoomReview !== 'undefined' && pendingRoomReview;
+  if (intent && intent.chapterId === chapterId && intent.locationId === locationId && !intent.sidebar && intent.mode) {
+    replaySession ??= {origin:null, questId:intent.questId};
+  }
   const roomSession = getAuthSnapshot();
   // Register a pending room route, leaving the current visible page active.
   const navigation = beginNavigation();
@@ -1649,7 +1664,7 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
   // A purely narrative preview never polls or advances legacy circuit
   // results. Old sample grading is reconciled in its own playable room.
   const previewEntry = chapter.locations?.find(item => item.id === requestedLocationId)?.roomType === 'story-preview';
-  if (!previewEntry) {
+  if (!previewEntry && !replaySession) {
     try { await syncFirstCircuitQuestCompletion(chapterId); }
     catch (error) { console.warn('任务成绩暂未同步：', error); }
   }
@@ -1661,7 +1676,18 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
     ? chapter.locations?.find(item => item.id === requestedLocationId)
     : chapter.locations?.[0];
   if (!location) throw new Error(`目标场景不存在：${requestedLocationId || '默认房间'}`);
-  enterRoomLocation(state, location, {legacyLocationId:chapter.locations?.[0]?.id});
+  // Only a dialogue started in a normal room owns a temporary session.
+  let localReplay = null;
+  if (replaySession && resumeContext?.reviewQuestId) replaySession.questId = resumeContext.reviewQuestId;
+  function beginReplay(questId) {
+    localReplay = null;
+    replaySession ??= {origin:location.id, x:state.position?.x};
+    if (questId) replaySession.questId = questId;
+    return replaySession;
+  }
+  if (replaySession) state.locationId = location.id;
+  else enterRoomLocation(state, location, {legacyLocationId:chapter.locations?.[0]?.id});
+  if (Number.isFinite(resumeContext?.restoreX)) state.position = {x:resumeContext.restoreX};
   const roomChapter = {...chapter, npc:location.npc || chapter.npc,
     npcLine:location.npcLine ?? chapter.npcLine, room:location.roomTitle || location.name};
   function reconcileMountedRoomTasks() {
@@ -1677,7 +1703,7 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
   }
   async function exitRoomTo(destination, {instant = false} = {}) {
     if (!stillOnView(roomView, roomSession)) return;
-    if (!instant) {
+    if (!instant && !replaySession) {
       state.flags ??= {};
       state.flags.completedLocations ??= [];
       if (location.roomType !== 'story-preview' &&
@@ -1687,8 +1713,10 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       }
     }
     const navigate = async () => {
-      captureRoomLocationPosition(state, location.id);
-      await saveChapter(chapterId, state, "exit_room", roomSession);
+      if (!replaySession) {
+        captureRoomLocationPosition(state, location.id);
+        await saveChapter(chapterId, state, "exit_room", roomSession);
+      }
       if (!stillOnView(roomView, roomSession)) return;
       await loadGame();
       if (!stillOnView(roomView, roomSession)) return;
@@ -1711,7 +1739,9 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
   // 云雾转场后直接进入目标房间，不经过地图（与地图上点「前往」一致）。
   async function travelRoomTo(targetLocationId, reviewIntent = null) {
     if (!stillOnView(roomView, roomSession)) return;
-    if (!reviewIntent?.sidebar) {
+    const reviewing = reviewIntent?.mode && !reviewIntent.sidebar;
+    if (reviewing) beginReplay(reviewIntent.questId);
+    if (!reviewIntent?.sidebar && !replaySession) {
       state.flags ??= {};
       state.flags.completedLocations ??= [];
       if (location.roomType !== 'story-preview' &&
@@ -1721,15 +1751,17 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
       }
     }
     const navigate = async () => {
-      captureRoomLocationPosition(state, location.id);
-      await saveChapter(chapterId, state, "exit_room", roomSession);
+      if (!replaySession) {
+        captureRoomLocationPosition(state, location.id);
+        await saveChapter(chapterId, state, "exit_room", roomSession);
+      }
       if (!stillOnView(roomView, roomSession)) return;
       await loadGame();
       if (!stillOnView(roomView, roomSession)) return;
       pendingRoomReview = reviewIntent
         ? {chapterId, locationId: targetLocationId, ...reviewIntent} : null;
       const intent = pendingRoomReview;
-      try { await showRoom(chapterId, targetLocationId); }
+      try { await showRoom(chapterId, targetLocationId, null, reviewing ? replaySession : null); }
       finally {
         if (intent && pendingRoomReview === intent) pendingRoomReview = null;
       }
@@ -1745,8 +1777,24 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
   roomDispose = createRoom({
     playerId: typeof me === "undefined" ? null : (me?.id || me?.username),
     returnContext:resumeContext,
+    replayQuestId:() => replaySession?.questId || null,
+    onBeginReplay:questId => {
+      if (!replaySession) localReplay = beginReplay(questId);
+      else if (questId) replaySession.questId = questId;
+    },
+    onEndLocalReplay:() => {
+      if (localReplay && replaySession === localReplay) replaySession = null;
+      localReplay = null;
+    },
+    isReplaying:() => Boolean(replaySession),
+    onExitReplay:() => {
+      if (!replaySession || !stillOnView(roomView, roomSession)) return;
+      const {origin,x} = replaySession;
+      return origin ? showRoom(chapterId, origin, {restoreX:x}) : exitRoomTo('chapter');
+    },
     host, chapter: roomChapter, state, location, characters, wallet: gameProfile.balance || 0, inventory: gameProfile.inventory?.[chapterId] || [],
     onSave: async (checkpoint) => {
+      if (replaySession) return {profile:gameProfile};
       if (!stillOnView(roomView, roomSession)) throw new StaleOperationError();
       captureRoomLocationPosition(state, location.id);
       const result = await saveChapter(chapterId, state, checkpoint, roomSession);
@@ -1777,7 +1825,7 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
     },
     onHome: showHome,
     onSettings: () => (typeof openQuickSettingsModal === "function" ? openQuickSettingsModal() : undefined),
-    onOpenWorkshop: () => showWorkshop(() => showRoom(chapterId, location.id)),
+    onOpenWorkshop: () => showWorkshop(() => showRoom(chapterId, location.id, null, replaySession)),
     onRevisitCircuit: async levelId => {
       if (!stillOnView(roomView, roomSession)) return;
       if (!chapter.levels?.some(item => item.id === levelId)) {
@@ -1790,27 +1838,27 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
           item.completed === true && item.assessmentType === 'circuit_server')) {
         throw new Error('此账号还没有该电路的正式通关成绩');
       }
-      captureRoomLocationPosition(state, location.id);
-      await saveChapter(chapterId, state, 'before_verified_circuit_replay', roomSession);
+      beginReplay();
       if (!stillOnView(roomView, roomSession)) return;
       await cloudDescend(() => {
         if (stillOnView(roomView, roomSession)) {
-          return showLevel(chapterId, levelId, {storyReviewLocationId:location.id});
+          return showLevel(chapterId, levelId, {storyReviewLocationId:location.id, storyReplay:true, replaySession});
         }
       }, {durationMs:480});
     },
-    onAchievements: () => showPlaceholder("成就", () => showRoom(chapterId, location.id)),
-    onShop: () => openGameShop(() => showRoom(chapterId, location.id)),
+    onAchievements: () => showPlaceholder("成就", () => showRoom(chapterId, location.id, null, replaySession)),
+    onShop: () => openGameShop(() => showRoom(chapterId, location.id, null, replaySession)),
     onLeaderboard: async () => {
       // The room already saved checkpoint room_open_ranking behind its quest
       // transaction barrier. A second unsynchronized whole-chapter PUT here
       // could capture another task's optimistic state while profile GET waits.
       if (!stillOnView(roomView, roomSession)) return;
-      showLeaderboard(() => showRoom(chapterId, location.id));
+      showLeaderboard(() => showRoom(chapterId, location.id, null, replaySession));
     },
     // The room's circuit entrance leads directly to this chapter's first formal
     // circuit. Keep the level-selection page implemented for later reuse.
     onStartLevel: async () => {
+      if (replaySession) throw new Error('请先退出重温，再进入正式关卡。');
       if (!stillOnView(roomView, roomSession)) return;
       const firstLevelId = chapter.levels?.[0]?.id;
       if (!firstLevelId) throw new Error("本章暂无可进入的正式电路关卡");
@@ -1848,24 +1896,11 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
           throw new Error('此电路不属于当前已交付的场景，无法重温。');
         }
 
-        // 复用原编辑器的返回房间机制。此处既不加载历史电路快照，
-        // 也不要求关卡仍是“当前步骤”，更不改写任务完成证据。
-        const previousReturn = state.questReturn;
-        state.questReturn = makeQuestReturnContext({
-          chapterId, locationId:location.id, levelId:replayStep.targetId,
-          questId:replayScene.questId, stepId:replayStep.stepId,
-          playerX:state.position?.x,
-        });
-        try {
-          captureRoomLocationPosition(state,location.id);
-          await saveChapter(chapterId,state,'before_completed_scene_circuit_replay',roomSession);
-        } catch (error) {
-          state.questReturn = previousReturn;
-          throw error;
-        }
-        if (!stillOnView(roomView,roomSession)) return;
+        beginReplay(review.questId);
         return cloudDescend(() => {
-          if (stillOnView(roomView, roomSession)) return showLevel(chapterId,replayStep.targetId);
+          if (stillOnView(roomView, roomSession)) return showLevel(chapterId,replayStep.targetId,{
+            storyReplay:true, storyReviewLocationId:location.id, replaySession, reviewQuestId:review.questId,
+          });
         }, {durationMs: 480});
       }
 
@@ -1880,7 +1915,7 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
           questId:review.questId,
           ...(review.catalogBoardId ? {catalogBoardId:review.catalogBoardId} :
             {catalogEntryId:review.catalogEntryId}),
-        });
+        }, beginReplay(review.questId));
       }, {durationMs: 530});
     },
     onGoToLevel: async (levelId, navigation = {}) => {
@@ -1917,7 +1952,14 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
             !currentTarget && !authorizedReplay) {
           throw new Error('当前任务、步骤、地点与关卡入口不匹配');
         }
+        if (authorizedReplay) {
+          return showLevel(chapterId,levelId,{
+            storyReplay:true, storyReviewLocationId:location.id, replaySession:beginReplay(quest.id),
+            reviewQuestId:progress.status === 'submitted' ? quest.id : null,
+          });
+        }
       }
+      if (replaySession || navigation.replay) throw new Error('请先退出重温，再进入正式关卡。');
       // Persist the route in the existing chapter JSON before opening editor.
       // No extra database, and no user-supplied quest progress is trusted here.
       const previousReturn = state.questReturn;
@@ -1957,7 +1999,8 @@ async function showRoom(chapterId, locationId = null, resumeContext = null) {
     if (intent.sidebar) roomDispose?.openSidebarQuest?.(intent.questId);
     else roomDispose?.openQuestReview?.(intent.questId, intent.mode);
   }
-  if (!saved.has(chapterId)) {
+  if (resumeContext?.reviewQuestId) roomDispose?.openQuestReview?.(resumeContext.reviewQuestId, "list");
+  if (!replaySession && !saved.has(chapterId)) {
     try {
       captureRoomLocationPosition(state, location.id);
       await saveChapter(chapterId, state, "first_room_enter", roomSession);
@@ -2041,6 +2084,7 @@ async function syncFirstCircuitQuestCompletion(chapterId, resultRows = null) {
 
 async function showLevel(chapterId, selectedLevelId, {
   workshopReturn = null, workshopVolumeId = null, storyReviewLocationId = null,
+  storyReplay = false, replaySession = null, reviewQuestId = null,
   workshopAlreadyCompleted = false, questGuideReturn = null,
 } = {}) {
   // These are ephemeral per-editor return hints, never authorization flags.
@@ -2048,7 +2092,7 @@ async function showLevel(chapterId, selectedLevelId, {
   const fromScoreReview = typeof storyReviewLocationId === 'string' &&
     storyReviewLocationId.length > 0;
   const routeOptions = {workshopReturn, workshopVolumeId, storyReviewLocationId,
-    workshopAlreadyCompleted, questGuideReturn};
+    storyReplay, replaySession, reviewQuestId, workshopAlreadyCompleted, questGuideReturn};
   const levelSession = getAuthSnapshot();
   // Do not retire the current room before the level GET actually succeeds.
   const navigation = beginNavigation();
@@ -2084,11 +2128,11 @@ async function showLevel(chapterId, selectedLevelId, {
   activePlugin = lifetime;
   let lastSaved = JSON.stringify(levelState);
   let exitingLevel = false;
-  const module = await import("./circuit-editor.js?v=dry-run-20261203");
+  const module = await import("./circuit-editor.js");
   if (activePlugin !== lifetime || lifetime.controller.signal.aborted ||
       !stillOnView(levelView, levelSession)) return;
   const ctx = Object.freeze({
-    container: host,
+    container: host, storyReplay,
     chapter: Object.freeze({ id: chapter.id, title: chapter.title, region: chapter.region }),
     level: Object.freeze({ ...spec, lineage: selectedLevel?.lineage || "器派" }),
     returnLabel: fromWorkshop ? '返回机关工坊'
@@ -2140,6 +2184,7 @@ async function showLevel(chapterId, selectedLevelId, {
     },
     saveProgress: async (state, checkpoint) => {
       if (!stillOnView(levelView, levelSession)) throw new StaleOperationError();
+      if (storyReplay) return;
       const snapshot = JSON.stringify(state);
       const record = await saveChapter(chapterId, state, checkpoint, levelSession);
       if (!stillOnView(levelView, levelSession)) throw new StaleOperationError();
@@ -2155,7 +2200,7 @@ async function showLevel(chapterId, selectedLevelId, {
         await loadGame();
         if (!stillOnView(levelView, levelSession)) return;
         // Navigation remains available if task-status synchronization temporarily fails.
-        try { await syncFirstCircuitQuestCompletion(chapterId); }
+        try { if (!storyReplay) await syncFirstCircuitQuestCompletion(chapterId); }
         catch (error) { console.warn("电路任务进度暂未同步：", error); }
         if (activePlugin !== lifetime ||
             !stillOnView(levelView, levelSession)) return;
@@ -2166,7 +2211,7 @@ async function showLevel(chapterId, selectedLevelId, {
             if (activePlugin !== lifetime || !stillOnView(levelView, levelSession)) return;
             return fromWorkshop ? showWorkshop(workshopReturn, workshopVolumeId,
                 workshopAlreadyCompleted ? null : selectedLevelId, selectedLevelId)
-              : showRoom(chapterId, storyReviewLocationId);
+              : showRoom(chapterId, storyReviewLocationId, {reviewQuestId}, replaySession);
           }, {durationMs: 500});
         } else {
           // No changes to the existing, tested NPC room return path.
@@ -2196,7 +2241,7 @@ async function showLevel(chapterId, selectedLevelId, {
       return;
     }
     lifetime.dispose = disposer;
-    const objective = host.querySelector('.ce-objective');
+    const objective = host.querySelector?.('.ce-objective');
     if (objective) renderGlossaryText(objective, objective.textContent);
     if (returned && typeof returned.canLeave === "function") {
       lifetime.canLeave = returned.canLeave;
@@ -2210,7 +2255,7 @@ async function showLevel(chapterId, selectedLevelId, {
       button(fromWorkshop ? "返回机关工坊" : "返回房间", root,
         () => fromWorkshop ? showWorkshop(workshopReturn, workshopVolumeId,
              null, selectedLevelId)
-          : fromScoreReview ? showRoom(chapterId, storyReviewLocationId)
+          : fromScoreReview ? showRoom(chapterId, storyReviewLocationId, {reviewQuestId}, replaySession)
           : showRoom(chapterId, levelState.locationId));
     }
     throw error;
