@@ -180,12 +180,6 @@ body:has(#app.page--workshop-page) {
   color:#715138;font:600 16px/1.5 var(--font-heading);
 }
 #app.page--home > button.home-workshop-entry {color:#f1d8ae}
-#app.page--home > button.home-workshop-entry::after {
-  content:"器艺";display:inline-block;
-  margin-left:10px;padding-left:11px;
-  border-left:1px solid rgba(248,222,177,.57);
-  color:#e8c494;font:500 10px/1.35 var(--font-heading);
-}
 @media(max-width:760px){
   body:has(#app.page--workshop-page){background-attachment:scroll}
   #app.page--workshop-page .wk-bar{gap:10px;padding:0 11px}

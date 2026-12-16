@@ -2258,6 +2258,17 @@ body:has(#app.page--map) { overflow:hidden; }
   transition:background-color .18s ease;
 }
 
+#app.page--map.map--chapter .scene-gate--chapter-entry[data-cursor-unavailable="true"] .scene-gate__dot::after {
+  background:rgba(96,92,86,.9);
+}
+
+/* 未涉及地点：朱砂圆点直接去色，保留颗粒与高光，只变灰 */
+#app.page--map:is(.map--world,.map--chapter) .scene-gate.is-locked-dot .scene-gate__ink,
+#app.page--map.map--chapter .scene-gate--chapter-entry[data-cursor-unavailable="true"] .scene-gate__ink {
+  filter:grayscale(1) brightness(1.12) contrast(.92);
+  opacity:.82;
+}
+
 #app.page--map.map--world .scene-gate--world-location .scene-gate__label {
   display:block;
   color:inherit;

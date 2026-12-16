@@ -547,7 +547,7 @@ function showHome() {
         showMap();
         return root.querySelector('.map-viewport');
       }));
-    button("电路工坊", root, () => showWorkshop()).className = "home-workshop-entry";
+    button("工坊", root, () => showWorkshop()).className = "home-workshop-entry";
     button("成绩", root, showMyScores);
     button("成就", root, () => showPlaceholder("成就"));
   }
@@ -1024,7 +1024,7 @@ function showCredits(returnTo) {
      '重绘地图、侧边指引栏与支线指引、铜钱商店与行囊、塞壬配乐、关卡与章节结算、剧情名词注释。'],
     ['技术组第三组（万欣琪、夏羽仪）：',
      '游戏框架与后端、第一章内容落地、对话与任务系统、电路编辑器、界面统一与地图转场、NPC 立绘接入、合并与部署。'],
-    ['剧情组（王筱童、叶一平、郭梦皓）：',
+    ['剧情组：',
      '第一章《春风不度玉门关》剧情文本、人物设定、NPC 立绘素材。'],
     ['指导老师：', '魏钧宇。'],
   ]) {
@@ -1453,6 +1453,16 @@ function showMap() {
   const currentRegion = activeChapterOneRegionId();
   const chapter = chapters.find(item => item.id === 'ch1');
   const state = chapterState('ch1');
+  // 任务涉及过的地区：有任务已接取/完成，或前置已满足可以开始。
+  const involvedRegions = new Set([currentRegion]);
+  for (const quest of [chapter?.quests?.main, ...(chapter?.quests?.side || [])].filter(Boolean)) {
+    const status = (quest.type === 'main' ? state?.tasks?.main
+      : state?.tasks?.side?.[quest.id])?.status;
+    if ((status && status !== 'not-accepted')
+        || questPrerequisitesSatisfied(chapter, state, quest)) {
+      involvedRegions.add(regionIdForChapterOneLocation(quest.locationId));
+    }
+  }
   const worldMarkers = mapStyle.sites.map(site => {
     const region = getChapterOneRegion(site.id);
     let preview = null;
@@ -1465,10 +1475,11 @@ function showMap() {
         preview = stages.find(stage => !stage.locked) || stages[0];
       }
     }
+    const involved = involvedRegions.has(site.id);
     return {
       ...site,
       visual: 'circle-label',
-      className: 'scene-gate--world-location',
+      className: 'scene-gate--world-location' + (involved ? '' : ' is-locked-dot'),
       currentLocator: site.id === currentRegion,
       cursorUnavailable: !region,
       preview,
