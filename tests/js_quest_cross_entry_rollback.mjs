@@ -1,3 +1,4 @@
+import {roomTestElement} from './room-dom-helper.mjs';
 /** Real room + real player + sample JSON; DOM only is stubbed. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -53,7 +54,7 @@ class Element {
 const listeners = {};
 const speakers = [];
 let clock=1000; Date.now=()=>clock;
-globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => roomTestElement(new Element(tag))};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},
@@ -165,6 +166,7 @@ function setup({failFirst=true}={}) {
 // original PUT fails -> rollback -> auto-save PUT.
 let c=setup({failFirst:true});
 await c.click('与 NPC 交互');
+for(let i=0;i<30&&!c.find('接取任务');i++)await c.click('继续');
 const accepting=c.click('接取任务');
 await tick();
 assert.equal(c.sent.length,1);
@@ -206,6 +208,7 @@ c.dispose();
 // Exits must also wait for rollback before observing/saving chapter state.
 c=setup({failFirst:true});
 await c.click('与 NPC 交互');
+for(let i=0;i<30&&!c.find('接取任务');i++)await c.click('继续');
 const failure=c.click('接取任务');
 await tick();
 c.escape();
@@ -223,6 +226,7 @@ c.dispose();
 // runs afterwards and preserves the legitimate update.
 c=setup({failFirst:false});
 await c.click('与 NPC 交互');
+for(let i=0;i<30&&!c.find('接取任务');i++)await c.click('继续');
 const success=c.click('接取任务');
 await tick();
 c.escape();

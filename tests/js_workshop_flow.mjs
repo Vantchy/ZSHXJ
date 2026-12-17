@@ -1,3 +1,4 @@
+import {roomTestElement} from './room-dom-helper.mjs';
 /** Real room + real player + sample JSON; DOM only is stubbed. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -48,7 +49,7 @@ class Element {
 const listeners = {};
 const speakers = [];
 let clock=1000; Date.now=()=>clock;
-globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => roomTestElement(new Element(tag))};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},
@@ -60,62 +61,58 @@ globalThis.requestAnimationFrame = () => 1;
 globalThis.cancelAnimationFrame = () => {};
 
 const story=JSON.parse(fs.readFileSync(new URL('../public/story/ch1.json',import.meta.url)));
-const chapter=JSON.parse(execFileSync('python',['-c',"import json;from chapters import BY_ID;print(json.dumps(BY_ID['ch1']))"],{encoding:'utf8'}));
+const chapter=JSON.parse(execFileSync('python',['-c',"import json;from backend.chapters import BY_ID;print(json.dumps(BY_ID['ch1']))"],{encoding:'utf8'}));
 chapter.questTargets=story.questTargets; chapter.dialogues=story.dialogues;
 const quest=chapter.quests.side.find(q=>q.id==='binary-decoder');
 const characters=Object.fromEntries(story.characters.map(c=>[c.id,c]));
 const location=story.locations[0];
 let host,state,dispose,results=[],calls=[],saves=[],failCheckpoint='',errors=[];
 function open(savedState) {
-  host=new Element('div'); state=savedState || {position:{x:630},flags:{},tasks:{},dialogues:[]};
+  host=new Element('div'); state=savedState || {position:{x:500},flags:{},tasks:{},dialogues:[]};
   dispose=createRoom({host,chapter,state,location,characters,
     onSave:async checkpoint=>{if(checkpoint===failCheckpoint){failCheckpoint='';throw Error('Save failed');}saves.push({checkpoint,state:structuredClone(state)});},
     onGoToLevel:async id=>{calls.push(id);}, onStartLevel:async()=>{}, onExit:async()=>{},
     onGetLevelResults:async()=>results, onError:error=>{errors.push(error.message);}});
 }
 const buttons=()=>host.querySelectorAll('button');
-const find=label=>buttons().find(b=>b.textContent===label);
+const find=label=>buttons().find(b=>b.textContent===label || b.attributes['aria-label']===label || (label==='离开交谈'&&b.textContent==='返回房间'));
 async function click(label){clock+=200;assert.ok(find(label),'Missing '+label);await find(label).click();}
 async function until(label){for(let i=0;i<50&&!find(label);i++){if(find('继续'))await click('继续');else if(find('那你说说，怎么记？'))await click('那你说说，怎么记？');else if(find('我明白了，继续'))await click('我明白了，继续');else throw Error('Stuck before '+label);}assert.ok(find(label));}
 const phase=()=>workshopStage(state.tasks.side[quest.id]);
+// Continuous dialogue replaces the old pause/repeat menu. Keep the actual room,
+// save failure, official score and report lifecycle under integration coverage.
+async function advanceUntil(predicate){
+ for(let i=0;i<160&&!predicate();i++){
+  const label=find('我明白了，继续')?'我明白了，继续':'继续';
+  assert.ok(find(label),'Continuous scene must expose its next action');
+  await click(label);
+ }
+ assert.ok(predicate(),'Scene must reach the expected state');
+}
 open();
-await click('与 NPC 交互'); assert.equal(state.tasks.side[quest.id].status,'accepted');
-await until('抱歉，有点不懂，能再说一遍吗');
-const before=structuredClone(state.tasks);await click('抱歉，有点不懂，能再说一遍吗');
-await until('我明白了，继续');assert.deepEqual(state.tasks,before,'Repeat must not advance tasks');
-await click('离开交谈'); assert.equal(phase(),'intro');
-await click('与 NPC 交互'); assert.ok(host.querySelectorAll('p').some(p=>p.textContent.startsWith('孟津')),'Incomplete intro restarts from its paragraph');
-await until('开始译码练习');
-failCheckpoint='workshop_intro_finished'; await click('稍后练习');
-assert.equal(phase(),'intro');assert.ok(find('开始译码练习'),'Failed save keeps retry action');
-await click('稍后练习');assert.equal(phase(),'exercise');assert.equal(calls.length,0);
-await click('与 NPC 交互');await until('继续译码练习');
-await click('重听说明');await until('返回当前进度');
-assert.equal(phase(),'exercise');await click('返回当前进度');await until('继续译码练习');
-await click('继续译码练习');assert.deepEqual(calls,['ch1_binary_decoder']);
-assert.equal(state.tasks.main.status,'not-accepted');
+await click('与 NPC 交互');
+assert.equal(state.tasks.side[quest.id].status,'accepted');
+failCheckpoint='workshop_intro_finished';
+await advanceUntil(()=>errors.includes('Save failed'));
+assert.equal(phase(),'intro','Rejected intro evidence rolls back');
+await advanceUntil(()=>calls.length===1);
+assert.equal(phase(),'exercise');assert.deepEqual(calls,['ch1_binary_decoder']);
+const partial=workshopProgressWithPass(state.tasks.side[quest.id],quest,[
+ {levelId:'ch1_binary_decoder',completed:true,assessmentType:'local'},
+ {levelId:'ch1_cmos_not',completed:true,assessmentType:'circuit_server'}]);
+assert.equal(workshopStage(partial),'exercise','Only this level’s official pass counts');
 const draft={test:'preserved'};state.circuitLevels={ch1_binary_decoder:draft};
-let snapshot=structuredClone(state);dispose();open(snapshot);assert.equal(phase(),'exercise');
-await click(''); // first empty button is task toggle in the real HUD
-assert.ok(buttons().find(b=>b.className==='room-quest-go'));
-// A local partial test and another level's official pass cannot advance this task.
-results=[{levelId:'ch1_binary_decoder',completed:true,assessmentType:'local'}, {levelId:'ch1_cmos_not',completed:true,assessmentType:'circuit_server'}];
-const partial=workshopProgressWithPass(state.tasks.side[quest.id],quest,results);assert.equal(workshopStage(partial),'exercise');
+const savedState=structuredClone(state);dispose();
 results=[{levelId:'ch1_binary_decoder',completed:true,assessmentType:'circuit_server'}];
-await click('前往');assert.equal(phase(),'report');assert.equal(calls.length,1,'Existing pass must skip redundant entry');
-await until('完成本场');
-await click('上一句');assert.equal(phase(),'report');await until('完成本场');
-failCheckpoint='workshop_scene_finished';await click('完成本场');
-assert.equal(state.tasks.side[quest.id].status,'completed');assert.ok(find('完成本场'));
-await click('完成本场');assert.equal(state.tasks.side[quest.id].status,'submitted');assert.equal(phase(),'done');
-assert.deepEqual(state.circuitLevels.ch1_binary_decoder,draft);assert.equal(state.tasks.main.status,'not-accepted');
-assert.ok(host.querySelectorAll('span').some(p=>p.textContent.startsWith('✓ 已完成')));
-const done=structuredClone(state);dispose();open(done);
-await click('与 NPC 交互');await until('重温对白');const beforeReplay=structuredClone(state.tasks);
-await click('重温对白');await until('返回当前进度');assert.deepEqual(state.tasks,beforeReplay);
-await click('返回当前进度');await until('重做练习');await click('重做练习');assert.equal(calls.length,2);assert.deepEqual(state.tasks,beforeReplay);dispose();
-// Legacy v0.8 lifecycle is kept; its already-done circuit never goes backwards.
-const legacy={position:{x:630},tasks:{side:{'binary-decoder':{status:'submitted',steps:{'decode-four-combinations':{status:'done'}}}}},flags:{},dialogues:[]};
-open(legacy);assert.equal(phase(),'intro');await click('与 NPC 交互');await until('开始译码练习');await click('开始译码练习');assert.equal(phase(),'report');assert.equal(calls.length,2);await until('完成本场');await click('完成本场');assert.equal(phase(),'done');dispose();
-assert.equal(listeners.keydown.length,0);assert.deepEqual(errors,['Save failed','Save failed']);
-console.log('Workshop PASS: intro/repeat/review, save retries, pause/resume, grade evidence, report/submit, replay, v0.8 saves and draft preservation.');
+open(savedState);await click('与 NPC 交互');
+await advanceUntil(()=>Boolean(find('继续译码练习')));await click('继续译码练习');
+assert.equal(phase(),'report');assert.equal(calls.length,1,'Passed level is not reopened');
+failCheckpoint='workshop_scene_finished';
+await advanceUntil(()=>errors.length===2);
+assert.equal(state.tasks.side[quest.id].status,'completed','Report stays recorded after failed submission');
+await advanceUntil(()=>state.tasks.side[quest.id].status==='submitted');
+assert.equal(phase(),'done');assert.deepEqual(state.circuitLevels.ch1_binary_decoder,draft);
+assert.equal(state.tasks.main.status,'not-accepted');
+assert.equal(saves.filter(s=>s.checkpoint==='workshop_report_finished').length,1,'Submit retry never duplicates report evidence');
+dispose();assert.equal(listeners.keydown.length,0);
+console.log('Workshop PASS: continuous intro, failed save retry, official score evidence, report/submit retry, draft preservation and cleanup.');

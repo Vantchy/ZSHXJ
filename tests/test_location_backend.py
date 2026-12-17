@@ -12,14 +12,14 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-import database as db
-from chapters import BY_ID, CHAPTERS, STORY_ROUTES
-from location_model import (
+from backend import database as db
+from backend.chapters import BY_ID, CHAPTERS, STORY_ROUTES
+from backend.location_model import (
     public_location_entries, validate_location_definitions,
     validate_location_state, validate_location_transition,
 )
-from server import create_server
-from story_route_rules import validate_story_routes
+from backend.server import create_server
+from backend.story_route_rules import validate_story_routes
 
 
 def two_place_chapter():
@@ -29,7 +29,7 @@ def two_place_chapter():
     chapter['locations'] = chapter['locations'][:1]
     chapter['locations'].append({
         'id':'forge-square', 'name':'测试冶铸坊', 'roomTitle':'测试冶铸坊',
-        'npc':'测试人物', 'background':'/assets/scenes/chapter-city-map.png',
+        'npc':'测试人物', 'background':'/assets/scenes/chapter-city-map.webp',
         'mapPoint':{'x':0.65,'y':0.36}, 'spawnX':480,
         'entryPrerequisites':['side-test'],
         'characterPlacements':[{'characterId':'fixture-person','x':320}],
@@ -44,7 +44,7 @@ class LocationDefinitionRules(unittest.TestCase):
         self.assertEqual([loc['id'] for loc in current[:2]],['gate-road','mengjin-jade-courtyard'])
         self.assertIn('taosi-old-academy-night',{loc['id'] for loc in current})
         self.assertIn('yangcheng-camp-seal',{loc['id'] for loc in current})
-        self.assertEqual(current[0]['background'],'/assets/scenes/workshop-background.png')
+        self.assertEqual(current[0]['background'],'/assets/scenes/workshop-background.webp')
         self.assertEqual(current[0]['mapPoint'],{'x':0.498,'y':0.458})
         self.assertEqual(current[0]['spawnX'],180)
         self.assertEqual(BY_ID['ch2']['locations'],[])
@@ -57,7 +57,7 @@ class LocationDefinitionRules(unittest.TestCase):
         self.assertEqual(len(places),2)
         self.assertTrue(places[0]['canEnter'])
         self.assertFalse(places[1]['canEnter'])
-        self.assertEqual(places[1]['background'],'/assets/scenes/chapter-city-map.png')
+        self.assertEqual(places[1]['background'],'/assets/scenes/chapter-city-map.webp')
         self.assertEqual(places[1]['resumeX'],480)
         self.assertEqual(places[1]['blockedBy'],['side-test'])
         self.assertEqual(places[1]['characterPlacements'][0]['characterId'],'fixture-person')
@@ -67,7 +67,7 @@ class LocationDefinitionRules(unittest.TestCase):
         scene=public_location_entries(BY_ID['ch1'],{},story)[0]
         self.assertEqual(scene['npc'],'玉匠垂')
         self.assertEqual(scene['characterId'],'artisan-chui')
-        self.assertEqual(scene['background'],'/assets/scenes/workshop-background.png')
+        self.assertEqual(scene['background'],'/assets/scenes/workshop-background.webp')
         for field,bad,reason in (
             ('background','/assets/scenes/another.webp','不能覆盖背景'),
             ('mapPoint',{'x':0.5,'y':0.5},'不能覆盖背景'),
@@ -236,12 +236,12 @@ class LocationHttpAndDatabaseTests(unittest.TestCase):
         self.assertEqual([x['id'] for x in result['locations'][:2]],['gate-road','mengjin-jade-courtyard'])
         self.assertGreater(len(result['locations']),2)
         self.assertEqual(result['locations'][0]['background'],
-                         '/assets/scenes/workshop-background.png')
+                         '/assets/scenes/workshop-background.webp')
         self.assertTrue(result['locations'][0]['canEnter'])
         self.assertEqual(result['locations'][0]['npc'],'玉匠垂')
         self.assertEqual(result['locations'][0]['characterId'],'artisan-chui')
         self.assertEqual(result['locations'][0]['resumeX'],180)
-        self.assertEqual(result['locations'][1]['background'], '/assets/scenes/mengjin-jade-workshop.png')
+        self.assertEqual(result['locations'][1]['background'], '/assets/scenes/mengjin-jade-workshop.webp')
         self.assertEqual(result['locations'][1]['resumeX'],914)
         self.assertTrue(result['locations'][1]['canEnter'])
         code,result=self.request('GET','/api/chapters/ch1/locations',token=self.token_teacher)

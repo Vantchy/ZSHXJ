@@ -1,8 +1,9 @@
+import {chouGait} from './chou-gait.js';
 import db from './vendor/dragonbones/dragonBones-core.js';
 import {paintedFistSkin} from './cast-fist-skin.js?v=hand-back-20261206';
 import {castPoint} from './cast-motion-profiles.js';
 import {ZI_JOINTS,makeZiParts} from './zi-motion-skin.js';
-import {CHOU_LEG_JOINTS,repairChouParts} from './chou-motion-skin.js';
+import {CHOU_LEG_JOINTS,repairChouParts,drawSlimChou} from './chou-motion-skin.js';
 import {YIN_JOINTS,repairYinParts} from './yin-motion-skin.js';
 import {MAO_JOINTS,repairMaoParts} from './mao-motion-skin.js';
 import {haiMovingJumpPose} from './hai-moving-jump.js';
@@ -33,9 +34,15 @@ export function createHaiSkeleton(role='hai') {
         const legs={farLeg:[217,486],nearLeg:[217,486],farShin:[217,588],nearShin:[217,588],farFoot:[217,654],nearFoot:[217,654]};
         if(legs[name])return legs[name];
       }
-      // Retarget the painted wide frontal stance onto two adjacent side-view
-      // tracks. Each entire chain shifts together; skin pivots stay in art space.
-      if(role==='chou' && /^(near|far)(Leg|Shin|Foot)$/.test(name))return [p[0]+(name.startsWith('far')?47:-47),p[1]];
+      if(role==='mao') {
+        const x=name.startsWith('far')?238:248;
+        const y=name.endsWith('Leg')?480:name.endsWith('Shin')?585:685;
+        if(/^(near|far)(Leg|Shin|Foot)$/.test(name))return [x,y];
+      }
+      // Retain some of the painted idle stance at the hips: a 36px gap avoids
+      // snapping both thighs onto one track when movement begins. Shift whole
+      // chains together so the knees and shoes keep their existing alignment.
+      if(role==='chou' && /^(near|far)(Leg|Shin|Foot)$/.test(name))return [p[0]+(name.startsWith('far')?32:-32),p[1]];
       return p;
     };
     const mapped=point(item[0]);
@@ -74,15 +81,48 @@ export function createHaiSkeleton(role='hai') {
     for(const name of Object.keys(angles)) angles[name]+=(running.angles[name]-angles[name])*blend;
     if(jump) Object.assign(angles,jump.angles);
     if(role==='mao' && !jump) {
-      // The rear sleeve stays close to the dress instead of cutting through it.
-      angles.farArm*=.6;
-      // A floor-length skirt hides the legs: keep slippers close to its hem,
-      // rather than exposing long shin-to-ankle chains during running.
-      const stride=.2+.08*blend;
-      angles.farLeg=wave*stride;angles.nearLeg=-wave*stride;
-      angles.farShin=0;angles.nearShin=0;
+      // The IK foot path below advances with cos(phase). Match that cadence
+      // with opposite-side arm swing; the generic sine swing lags by 1/4 cycle.
+      // Positive shoulder rotation moves a hanging hand left, opposite the
+      // near foot's positive x reach. Keep the rear sleeve's arc restrained.
+      const walkingArms={nearArm:.36*Math.cos(phase),farArm:-.28*Math.cos(phase),
+        nearForearm:-.10+.045*Math.sin(phase),farForearm:-.10-.045*Math.sin(phase)};
+      for(const [name,angle] of Object.entries(walkingArms))
+        angles[name]=angle+(running.angles[name]-angle)*blend;
+      // Solve each hip/knee chain from an alternating foot path. Stance stays
+      // on the floor; recovery lifts the foot and bends the knee backwards.
+      for(const [side,offset] of [['near',0],['far',Math.PI]]) {
+        const cycle=phase+offset, swing=Math.max(0,Math.sin(cycle));
+        const runHip=running.angles[`${side}Leg`],runKnee=running.angles[`${side}Shin`];
+        // The skin faces left: positive x is the rearward stride. Allow the
+        // rear shoe to reach the hem (with a small margin), while keeping the
+        // forward toe inside the narrower front of the skirt.
+        const authoredX=-105*Math.sin(runHip)-100*Math.sin(runHip+runKnee);
+        // Leave room for the rotating heel as well as the ankle's reach.
+        const runX=authoredX*(authoredX>0?.55:.14);
+        // Lift just enough for the longer reach to remain within the leg's
+        // physical length; otherwise IK would clamp and flatten the stride.
+        const runY=Math.min(196-(205-105*Math.cos(runHip)-100*Math.cos(runHip+runKnee))*.12,
+          Math.sqrt(204*204-runX*runX));
+        const walkX=36*Math.cos(cycle);
+        const dx=walkX+(runX-walkX)*blend;
+        // A low, rounded recovery arc avoids lifting high and dropping sharply.
+        const walkY=196-7*swing*swing;
+        const dy=walkY+(runY-walkY)*blend;
+        const length=Math.hypot(dx,dy),thigh=105,shin=100;
+        const knee=-Math.acos(Math.max(-1,Math.min(1,(length*length-thigh*thigh-shin*shin)/(2*thigh*shin))));
+        const hip=Math.atan2(-dx,dy)+Math.acos(Math.max(-1,Math.min(1,(thigh*thigh+length*length-shin*shin)/(2*thigh*length))));
+        angles[`${side}Leg`]=hip;angles[`${side}Shin`]=knee;
+        // Contact/compression keeps the sole flat. Release the ankle correction
+        // smoothly during recovery, then level the shoe again before landing.
+        const runCycle=((cycle/(2*Math.PI))%1+1)%1;
+        const release=runCycle<=.25?0:Math.sin((runCycle-.25)/.75*Math.PI)**2;
+        const walkingAnkle=-(hip+knee)*(1-.35*swing)+.025*swing;
+        const runningAnkle=-(hip+knee)*(1-release);
+        angles[`${side}Foot`]=walkingAnkle+(runningAnkle-walkingAnkle)*blend;
+      }
     }
-    if((role==='yin'||role==='mao') && !jump) {
+    if(role==='yin' && !jump) {
       // Follow the shin in walking, with only a small ankle roll. Blend in a
       // restrained run correction to prevent the front toe snapping backwards.
       for(const side of ['near','far']) {
@@ -92,15 +132,8 @@ export function createHaiSkeleton(role='hai') {
         angles[`${side}Foot`]=roll+(limited-shin)*blend;
       }
     }
-    if(role==='chou' && !jump) {
-      if(run<.001) {
-        angles.farLeg=wave*.21;angles.nearLeg=-wave*.21;
-        angles.farShin=-Math.max(0,-wave)*.23;
-        angles.nearShin=-Math.max(0,wave)*.23;
-      }
-      angles.farFoot=.04*Math.sin(phase);
-      angles.nearFoot=-.04*Math.sin(phase);
-    }
+    const chou=role==='chou' && !jump?chouGait(phase,blend,armature):null;
+    if(chou)Object.assign(angles,chou.angles);
     for(const [name,angle] of Object.entries(angles)) {
       const bone=armature.getBone(name);
       bone.offset.rotation=angle;
@@ -108,6 +141,7 @@ export function createHaiSkeleton(role='hai') {
     }
     const walkRise=-Math.abs(Math.sin(phase))*2;
     armature.getBone('root').offset.y=walkRise+(running.rise-walkRise)*blend;
+    if(chou) armature.getBone('root').offset.y=chou.rise;
     if(jump) armature.getBone('root').offset.y=jump.rise;
     armature.getBone('root').invalidUpdate();
     armature.advanceTime(0);
@@ -202,9 +236,12 @@ export function createHaiWalkRig(parent,role='hai') {
   canvas.style.cssText='display:block;width:100%;height:100%';parent.append(canvas);
   const ctx=canvas.getContext('2d');
   if(!ctx)return {update(){},dispose(){}};
+  const chouFrame=role==='chou'?document.createElement('canvas'):null;
+  if(chouFrame){chouFrame.width=520;chouFrame.height=695;}
   const skeleton=createHaiSkeleton(role), image=new Image(), fistTexture=new Image();
   let parts=null, dead=false, phase=0, runBlend=0, jumpPose=null;
   let lastJumpProgress=1, takeoff=null;
+  let chouEnergy=0;
   let jumpStartedAt=0;
   let landingFrom=null, landingElapsed=1;
   function applyPaintedFists(){
@@ -224,6 +261,14 @@ export function createHaiWalkRig(parent,role='hai') {
   function draw(){
     if(!parts||dead)return;
     const armature=skeleton.pose(phase,runBlend,jumpPose);
+    if(role==='chou' && !jumpPose){
+      // Ease out the current step rather than snapping to a new phase.
+      for(const bone of armature.getBones()){
+        bone.offset.rotation*=chouEnergy;bone.invalidUpdate();
+      }
+      armature.getBone('root').offset.y*=chouEnergy;
+      armature.advanceTime(0);
+    }
     if(!jumpPose && landingFrom && landingElapsed<.1) {
       const t=Math.min(1,landingElapsed/.1), blend=t*t*(3-2*t);
       for(const bone of armature.getBones()) {
@@ -263,7 +308,11 @@ export function createHaiWalkRig(parent,role='hai') {
         // Continuous strips spread the waist bend through the robe, avoiding
         // a hard cut at the belt. Shoulder and arm bones follow the upper torso.
         const lower=armature.getBone('waist').globalTransformMatrix;
-        const upperAngle=Math.atan2(m.b,m.a), lowerAngle=Math.atan2(lower.b,lower.a);
+        const upperAngle=Math.atan2(m.b,m.a);
+        // Mao's skirt hangs nearly upright while the torso keeps its running lean.
+        // Blend the correction with running so walking and transitions stay smooth.
+        const skirtLean=role==='mao' && !jumpPose?1-.85*runBlend:1;
+        const lowerAngle=Math.atan2(lower.b,lower.a)*skirtLean;
         // Only the waist needs strips; head/chest and lower robe are rigid.
         const bands=[[0,325]];
         for(let y=325;y<430;y+=7)bands.push([y,Math.min(7,430-y)]);
@@ -274,7 +323,9 @@ export function createHaiWalkRig(parent,role='hai') {
           const angle=lowerAngle+(upperAngle-lowerAngle)*smooth;
           const c=Math.cos(angle),s=Math.sin(angle);
           ctx.save();ctx.setTransform(c,s,-s,c,m.tx,m.ty);
-          const overlap=Math.min(height+.5,695-y);
+          // Rotated waist strips need extra coverage at their side edges.
+          // The more upright Mao skirt otherwise exposes slivers of background.
+          const overlap=Math.min(height+(role==='mao'?5:.5),695-y);
           ctx.drawImage(part.image,0,y,520,overlap,-part.pivot[0],y-part.pivot[1],520,overlap);
           ctx.restore();
         }
@@ -295,6 +346,11 @@ export function createHaiWalkRig(parent,role='hai') {
       } else ctx.drawImage(part.image,-part.pivot[0],-part.pivot[1]);
       ctx.restore();
     }
+    if(chouFrame){
+      const copy=chouFrame.getContext('2d');
+      copy.clearRect(0,0,520,695);copy.drawImage(canvas,0,0);
+      ctx.clearRect(0,0,520,695);drawSlimChou(ctx,chouFrame);
+    }
   }
   return {
     update(distance, sprinting, delta){
@@ -307,6 +363,11 @@ export function createHaiWalkRig(parent,role='hai') {
       // Distance, not frame time, drives footfalls. Keep phase when changing speed.
       runBlend+=(Number(sprinting)-runBlend)*(1-Math.exp(-10*Math.min(delta,.06)));
       phase+=Math.abs(distance)*Math.PI*2/(84+16*runBlend);
+      if(role==='chou'){
+        const dt=Math.max(0,Math.min(delta,.06));
+        const target=Math.abs(distance)>.0001?1:0;
+        chouEnergy+=(target-chouEnergy)*(1-Math.exp(-(target?13:9)*dt));
+      }
       motion.phase=phase;motion.run=runBlend;
       draw();
     },

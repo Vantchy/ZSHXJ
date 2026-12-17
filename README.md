@@ -11,7 +11,7 @@
 第一次运行前，先创建一个管理员账号。在仓库根目录执行：
 
 ```bash
-python server.py --init-admin
+python -m backend.server --init-admin
 ```
 
 命令会依次提示输入账号、显示名和密码，密码输入时不显示字符是正常现象。创建教师账号的方法相同，把参数换成 `--init-teacher`。
@@ -19,10 +19,10 @@ python server.py --init-admin
 然后启动服务：
 
 ```bash
-python server.py
+python -m backend.server
 ```
 
-服务默认监听 `http://127.0.0.1:8765/`，数据库是仓库根目录下的 `game.sqlite3`。需要改地址、端口或数据库位置时，使用 `--host`、`--port`、`--db` 参数。
+服务默认监听 `http://127.0.0.1:8878/`，数据库是仓库根目录下的 `game.sqlite3`。8877 为废弃预览地址，后续游戏与动作预览统一使用 8878。需要改地址、端口或数据库位置时，使用 `--host`、`--port`、`--db` 参数。
 
 如果已经有一份准备好的数据库文件，把它命名为 `game.sqlite3` 放到仓库根目录后直接启动即可，其中的账号和数据会原样使用。
 
@@ -40,18 +40,18 @@ python server.py
 
 | 路径 | 职责 |
 |---|---|
-| `server.py` | 服务入口与全部 HTTP 接口，零依赖，单文件启动 |
-| `database.py` | 数据层：账号、会话、进度、成绩、钱包等全部表结构与读写 |
-| `chapters.py` | 章节注册表：章节、地点、任务和关卡清单的定义数据 |
-| `quest_model.py` | 任务数据模型的定义与校验 |
+| `backend/server.py` | 服务入口与全部 HTTP 接口，零依赖，单文件启动 |
+| `backend/database.py` | 数据层：账号、会话、进度、成绩、钱包等全部表结构与读写 |
+| `backend/chapters.py` | 章节注册表：章节、地点、任务和关卡清单的定义数据 |
+| `backend/quest_model.py` | 任务数据模型的定义与校验 |
 | `schemas/` | 任务数据模型的 JSON Schema |
-| `level_content.py` | 关卡文件的加载、版本锁定与已发布版本校验 |
+| `backend/level_content.py` | 关卡文件的加载、版本锁定与已发布版本校验 |
 | `levels/` | 关卡数据文件，每关一个 JSON，含公开题面与隐藏测试 |
-| `circuit_engine.py` | 电路仿真引擎：晶体管级导通求解与门级传播 |
-| `circuit_service.py` | 正式关卡的取题、试算、尝试发放与提交判定 |
-| `circuit_results.py` | 成绩汇总：学生个人成绩与教师端结果的计算 |
-| `management.py` | 教学管理业务层：班级、账号、权限与操作日志 |
-| `roster.py` | 学生名册解析，支持 CSV、TSV、XLSX |
+| `backend/circuit_engine.py` | 电路仿真引擎：晶体管级导通求解与门级传播 |
+| `backend/circuit_service.py` | 正式关卡的取题、试算、尝试发放与提交判定 |
+| `backend/circuit_results.py` | 成绩汇总：学生个人成绩与教师端结果的计算 |
+| `backend/management.py` | 教学管理业务层：班级、账号、权限与操作日志 |
+| `backend/roster.py` | 学生名册解析，支持 CSV、TSV、XLSX |
 | `public/` | 前端页面与脚本，含字体、场景图等全部静态资源 |
 | `examples/` | 名册模板与示例文件 |
 | `tests/` | Python 单元与接口测试、Node 前端冒烟测试 |
@@ -61,7 +61,7 @@ python server.py
 
 这一部分是框架的核心交付，后续每一章的内容都通过同一套接口接入，接入时不需要修改服务主体代码。
 
-章节在 `chapters.py` 的注册表中声明。每个章节条目包含章节编号、标题、地点、NPC、任务和关卡清单，其中任务按 `quest_model.py` 定义的数据模型书写，并通过 `schemas/quest-model.schema.json` 的格式校验。任务包含步骤、完成条件和奖励，完成条件可以指向正式关卡的服务端成绩。尚未开发的章节把 `implemented` 标为假，接口会明确拒绝在这类章节里开始正式关卡。
+章节在 `backend/chapters.py` 的注册表中声明。每个章节条目包含章节编号、标题、地点、NPC、任务和关卡清单，其中任务按 `backend/quest_model.py` 定义的数据模型书写，并通过 `schemas/quest-model.schema.json` 的格式校验。任务包含步骤、完成条件和奖励，完成条件可以指向正式关卡的服务端成绩。尚未开发的章节把 `implemented` 标为假，接口会明确拒绝在这类章节里开始正式关卡。
 
 玩家进度以章节为单位统一存档。每个学生每一章有一份 JSON 状态，包含任务进度和本章全部电路图，通过同一个进度接口读写。保存时必须带上当前版本号，两个页面同时修改同一份存档时，后保存的一方会收到冲突提示，不会互相覆盖。单章存档上限为 4 MiB。
 

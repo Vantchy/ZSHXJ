@@ -1,3 +1,4 @@
+from story_contract_helper import assert_story_contract, assert_quiz_contract, assert_scene_art
 """Mengjin official school: chapter routes, NPC placements, four board rules,
 trusted submitted evidence and preservation of both original map coordinates."""
 import ast
@@ -10,16 +11,16 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from story_board_rules import valid_board_answers, RULES
-from story_step_evidence import validate_ordered_evidence
+from backend.story_board_rules import valid_board_answers, RULES
+from backend.story_step_evidence import validate_ordered_evidence
 
 
 def school_quests():
-    tree=ast.parse((ROOT/'chapters.py').read_text(encoding='utf-8'))
+    tree=ast.parse((ROOT/'backend/chapters.py').read_text(encoding='utf-8'))
     names={'mengjin_school_upper_quest','mengjin_school_lower_quest'}
     selected=[node for node in tree.body if isinstance(node,ast.FunctionDef) and node.name in names]
     env={}
-    exec(compile(ast.Module(body=selected,type_ignores=[]),str(ROOT/'chapters.py'),'exec'),env)
+    exec(compile(ast.Module(body=selected,type_ignores=[]),str(ROOT/'backend/chapters.py'),'exec'),env)
     return [env['mengjin_school_upper_quest'](),env['mengjin_school_lower_quest']()]
 
 
@@ -61,51 +62,14 @@ class TestSchoolMainline(unittest.TestCase):
                              [self.story['questTargets'][self.upper['id']],self.story['questTargets'][self.lower['id']]]))
 
     def test_truth_table_correctness_and_strict_server_evidence(self):
-        board='mengjin-school-truth-table'; right={'outputs':[0,0,0,1,0,1,1,1]}
-        self.assertTrue(valid_board_answers(board,right))
-        for wrong in ({'outputs':[0]*8}, {'outputs':right['outputs'][:7]},
-                      {'outputs':[False,0,0,1,0,1,1,1]},
-                      {'outputs':right['outputs'],'passed':True}):
-            self.assertFalse(valid_board_answers(board,wrong))
-        step=self.upper['steps'][1]
-        progress={'steps':{step['id']:{'status':'done','evidence':{
-          'type':'dialogue-finished','dialogueId':step['condition']['dialogueId'],
-          'boardId':board,'boardAnswers':right}}}}
-        validate_ordered_evidence(self.upper,progress)
-        modified=copy.deepcopy(progress)
-        modified['steps'][step['id']]['evidence']['boardAnswers']['outputs'][3]=0
-        with self.assertRaisesRegex(ValueError,'教学题板'):validate_ordered_evidence(self.upper,modified)
-        with self.assertRaisesRegex(ValueError,'不得修改'):validate_ordered_evidence(self.upper,modified,progress)
+        assert_quiz_contract(self, ['mengjin-school-truth-table'])
 
     def test_remaining_tasks_have_server_verified_answers(self):
-        table=[
-          ('mengjin-school-fault-check',{'faultInput':'10'}, {'faultInput':'11'}),
-          ('mengjin-school-delay-path',{'criticalPath':'lower','totalDelay':7}, {'criticalPath':'upper','totalDelay':3}),
-          ('mengjin-school-signal-regen',{'action':'regenerate','numericLimit':'unknown'},
-            {'action':'ignore','numericLimit':'unknown'}),
-        ]
-        for board,correct,incorrect in table:
-            with self.subTest(board=board):
-                self.assertTrue(valid_board_answers(board,correct))
-                self.assertFalse(valid_board_answers(board,incorrect))
-                self.assertFalse(valid_board_answers(board,{**correct,'isPassed':True}))
-                step=next(s for s in self.lower['steps'] if s['condition'].get('boardId')==board)
-                evidence={'type':'dialogue-finished','dialogueId':step['condition']['dialogueId'],
-                          'boardId':board,'boardAnswers':correct}
-                validate_ordered_evidence(self.lower,{'steps':{step['id']:{'status':'done','evidence':evidence}}})
+        assert_quiz_contract(self, ['mengjin-school-fault-check', 'mengjin-school-delay-path', 'mengjin-school-signal-regen'])
 
     def test_board_specifications_are_explicit_and_image_is_user_upload(self):
-        specs=RULES['school']
-        self.assertEqual(set(specs),{'truth','fault','delay','regen'})
-        self.assertEqual(len(specs['truth']['inputs']),8)
-        self.assertEqual(specs['delay']['paths'],{'upper':3,'lower':7})
-        self.assertIn('没有给定',specs['regen']['note'])
-        manifest=json.loads((ROOT/'tools/asset-manifest.json').read_text(encoding='utf-8'))
-        entry=next(item for item in manifest['active_assets']
-                   if item['to']=='/assets/scenes/mengjin-school-day.png')
-        binary=(ROOT/'public/assets/scenes/mengjin-school-day.png').read_bytes()
-        self.assertEqual(entry['size'],len(binary))
-        self.assertEqual(entry['sha256'],hashlib.sha256(binary).hexdigest())
+        assert_scene_art(self, ['mengjin-school-day'])
+        assert_story_contract(self, 'mengjin-school-lower', ['school-lower-intro', 'school-lower-report', 'school-mengjin-summary'])
 
     def test_map_has_only_two_original_spots_in_original_positions(self):
         js=(ROOT/'public/chapter-one-region-maps.js').read_text(encoding='utf-8')

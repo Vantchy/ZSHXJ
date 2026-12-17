@@ -7,12 +7,12 @@ import secrets
 from contextlib import closing
 from datetime import datetime, timezone
 
-import circuit_engine as engine
-import database as db
-import level_content as content
-import circuit_results as results
-import circuit_workshop as workshop
-from chapters import BY_ID
+from backend import circuit_engine as engine
+from backend import database as db
+from backend import level_content as content
+from backend import circuit_results as results
+from backend import circuit_workshop as workshop
+from backend.chapters import BY_ID
 
 
 def _utc_now():
@@ -564,3 +564,7 @@ def submit(path,user_id,level_id,body):
         stored=con.execute(
             "SELECT * FROM scores WHERE id=?",(cursor.lastrowid,)).fetchone()
         return _submission_payload(con,user_id,spec,stored,True)
+
+# Finish official component wiring when this module is the import entry point.
+from backend.official_components import activate as _activate_official_components
+_activate_official_components()

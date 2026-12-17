@@ -7,11 +7,11 @@ import secrets
 import sqlite3
 import time
 from contextlib import closing
-from chapters import BY_ID
-from shop_catalog import SHOP_ITEMS
-from quest_model import validate_quest_state, TRANSITIONS
-from location_model import validate_location_transition
-from story_step_evidence import validate_ordered_evidence
+from backend.chapters import BY_ID
+from backend.shop_catalog import SHOP_ITEMS
+from backend.quest_model import validate_quest_state, TRANSITIONS
+from backend.location_model import validate_location_transition
+from backend.story_step_evidence import validate_ordered_evidence
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -385,14 +385,7 @@ def list_classes(path, current):
             rows = con.execute(
                 "SELECT id,name FROM classes WHERE id=?", (current["classId"],)
             ).fetchall()
-        result = []
-    for row in rows:
-        item = dict(row)
-        stamp = datetime.fromisoformat(item["created_at"])
-        item["created_at"] = stamp.astimezone(
-            timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
-        result.append(item)
-    return result
+        return [dict(row) for row in rows]
 
 
 def unpack_progress(row):

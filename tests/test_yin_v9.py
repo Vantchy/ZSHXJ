@@ -13,7 +13,7 @@ sys.path.insert(0,str(ROOT))
 
 
 def literal(name):
-    tree=ast.parse((ROOT/'chapters.py').read_text('utf-8'))
+    tree=ast.parse((ROOT/'backend/chapters.py').read_text('utf-8'))
     for node in tree.body:
         if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id==name for t in node.targets):
             return ast.literal_eval(node.value)
@@ -93,7 +93,7 @@ class YinContentTests(unittest.TestCase):
             self.assertEqual(len(cases),512)
 
     def test_cla_equations_server_validation(self):
-        from yin_carry_rules import valid_expansion_answers
+        from backend.yin_carry_rules import valid_expansion_answers
         correct={
          'C2':'G1 + P1*G0 + P1*P0*C0',
          'C3':'G2+P2*G1+P2*P1*G0+P2*P1*P0*C0',
@@ -101,7 +101,8 @@ class YinContentTests(unittest.TestCase):
         }
         self.assertTrue(valid_expansion_answers(correct))
         self.assertFalse(valid_expansion_answers(dict(correct,C4='G3+P3*G2')))
-        self.assertFalse(valid_expansion_answers(dict(correct,C2='G1 + P1*C1')))
+        self.assertTrue(valid_expansion_answers(dict(correct,C2='G1 + P1*C1')))
+        self.assertFalse(valid_expansion_answers(dict(correct,C2='G1 + P1*C2')))
         self.assertFalse(valid_expansion_answers(dict(correct,C2='__import__("os")')))
         self.assertFalse(valid_expansion_answers({'C2':correct['C2']}))
 

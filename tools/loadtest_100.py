@@ -29,7 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # 本文件位于 tools/，仓库根目录是上一级
 sys.path.insert(0, str(ROOT))
-import database as db  # noqa: E402
+from backend import database as db  # noqa: E402
 
 PASSWORD = "LoadTest123"
 LEVEL = "ch1_cmos_not"
@@ -134,7 +134,7 @@ def main():
     print(f"已创建 {args.users} 个压测账号，数据库：{db_path}")
 
     server = subprocess.Popen(
-        [sys.executable, str(ROOT / "server.py"), "--port", str(args.port),
+        [sys.executable, "-m", "backend.server", "--port", str(args.port),
          "--db", db_path],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

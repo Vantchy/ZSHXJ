@@ -10,7 +10,7 @@ from contextlib import closing
 import hashlib
 import json
 
-import circuit_engine as engine
+from backend import circuit_engine as engine
 
 FIXED_VERSION = 9000000
 # Only canonical, reviewed logical functions. No user-authored graph is used.
@@ -252,8 +252,10 @@ _DUPLICATE_BUILTIN = {
 def activate():
     """Called by chapters.py on startup; pure import-time wiring, no installer."""
     import sys
-    import level_content as content
+    from backend import level_content as content
 
+    if not hasattr(content, 'owned'):
+        return  # level_content completes activation after its circular import.
     if not getattr(content, '_official_components_active', False):
         historical_owned = content.owned
         historical_public_spec = content.public_spec
@@ -282,7 +284,7 @@ def activate():
 
     # In the normal server.py boot path, chapters is imported first and all
     # service functions are ready by the time its import below returns.
-    import circuit_service as service
+    from backend import circuit_service as service
     _patch_service(service)
 
 
@@ -292,7 +294,7 @@ def _patch_service(service):
     if not all(hasattr(service, n) for n in ('_unlocked','get_registry','get_component')):
         return  # Handles a circular import when service itself imports chapters.
 
-    import database as db
+    from backend import database as db
 
     def no_student_created_package(con, user_id, spec, graph, defs):
         # Formal grades and teacher records are still saved by submit();

@@ -10,7 +10,7 @@ import json
 import math
 from pathlib import Path
 
-STORY_DIR = Path(__file__).resolve().parent / 'public' / 'story'
+STORY_DIR = Path(__file__).resolve().parents[1] / 'public' / 'story'
 
 
 def _quest_defs(chapter):

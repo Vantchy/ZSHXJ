@@ -9,9 +9,9 @@ This module preserves the normal verified-answer rules of the updated main.
 import json
 from pathlib import Path
 
-RULES = json.loads((Path(__file__).resolve().parent / 'public' /
+RULES = json.loads((Path(__file__).resolve().parents[1] / 'public' /
                     'scene-activities' / 'mengjin-teaching-boards.json').read_text(encoding='utf-8'))
-REVIEWED_QUIZ = json.loads((Path(__file__).resolve().parent / 'public' /
+REVIEWED_QUIZ = json.loads((Path(__file__).resolve().parents[1] / 'public' /
     'scene-activities' / 'revised-teaching-quiz.json').read_text(encoding='utf-8'))
 assert REVIEWED_QUIZ.get('schemaVersion') == 2
 assert len(REVIEWED_QUIZ['boards']) == 14
@@ -206,6 +206,6 @@ def valid_board_answers(board_id, answers):
                 answers['targetOutputs'] == spec['targetOutputs'] and
                 answers.get('missingStructure') == spec['missingStructure'])
     if board_id == RULES.get('yin', {}).get('expansion', {}).get('id'):
-        from yin_carry_rules import valid_expansion_answers
+        from backend.yin_carry_rules import valid_expansion_answers
         return valid_expansion_answers(answers)
     return False

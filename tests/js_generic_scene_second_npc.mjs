@@ -1,3 +1,4 @@
+import {roomTestElement} from './room-dom-helper.mjs';
 /** Real room + real player + sample JSON; DOM only is stubbed. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -47,7 +48,7 @@ class Element {
 const listeners = {};
 const speakers = [];
 let clock=1000; Date.now=()=>clock;
-globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => roomTestElement(new Element(tag))};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},
@@ -102,7 +103,7 @@ const chapter={
   room:'织者房间',npc:'织者',npcLine:'请听我讲述。',implemented:true,
   quests:{main:null,side:[quest]},
   locations:[{id:'weaver-hut',name:'织者房间',npc:'织者',
-     dialogueId:'weaver-start',background:'/assets/scenes/workshop-background.png'}],
+     dialogueId:'weaver-start',background:'/assets/scenes/workshop-background.webp'}],
   levels:[{id:'ch1_half_adder',title:'半加器'}],
   questTargets:{'weaver-numbers':{
     steps:{
@@ -115,7 +116,7 @@ const chapter={
   }},
   dialogues:[
     {id:'weaver-start',lines:[{speaker:{name:'织者'},text:'先记住花纹的顺序。'}],
-     options:[{text:'我已听明白',target:{type:'dialogue',id:'weaver-end'}}]},
+     options:[{text:'我已听明白',target:{type:'dialogue',id:'weaver-end'}},{text:'另一种问法',target:{type:'dialogue',id:'weaver-end'}}]},
     {id:'weaver-end',lines:[{speaker:{name:'织者'},text:'接下来开始推演。'}]},
     {id:'weaver-practice',lines:[{speaker:{name:'织者'},text:'试着搭出半加器。'}]},
     {id:'weaver-report',lines:[{speaker:{name:'织者'},text:'你已经完成推演。'}]},
@@ -123,27 +124,30 @@ const chapter={
   ],
 };
 const location=chapter.locations[0], characters={};
-let host,state,dispose,results=[],entered=[],writes=[],errors=[],failCheckpoint='';
+let host,state,dispose,results=[],entered=[],writes=[],errors=[],failCheckpoint='';const reviews=[];
 function open(savedState=null){
   host=new Element('div');
-  state=savedState || {position:{x:630},flags:{},tasks:{},dialogues:[]};
+  state=savedState || {position:{x:500},flags:{},tasks:{},dialogues:[]};
   dispose=createRoom({host,chapter,location,state,characters,
     onSave:async checkpoint=>{
       if(checkpoint===failCheckpoint){failCheckpoint='';throw Error('controlled save failure');}
       writes.push({checkpoint,state:structuredClone(state)});
     },
-    onGetLevelResults:async()=>results,
+    onGetLevelResults:async()=>results,onVisitStoryAct:async route=>reviews.push(route),
     onGoToLevel:async(id,nav)=>entered.push({id,nav}),
     onStartLevel:async()=>{},
     onExit:async()=>{},onError:error=>errors.push(error.message),
   });
 }
 const buttons=()=>host.querySelectorAll('button');
-const find=label=>buttons().find(button=>button.textContent===label);
+const find=label=>buttons().find(button=>button.textContent===label || button.attributes['aria-label']===label || (label==='汇报结果'&&button.textContent==='继续'));
 async function click(label){
   clock+=200;
-  assert.ok(find(label),`Missing action "${label}"`);
+  for(let i=0;i<20&&!find(label)&&find('继续');i++)await find('继续').click();
+  assert.ok(find(label),`Missing action ${label}: ${buttons().map(b=>b.textContent).join('|')}`);
+  const beforeStatus=state.tasks.side[quest.id].status;
   await find(label).click();
+  if(label==='汇报结果'&&state.tasks.side[quest.id].status===beforeStatus&&find('继续')){clock+=200;await find('继续').click();}
 }
 function activeStep(){
   return quest.steps.find(step=>state.tasks.side[quest.id].steps[step.id].status!=='done');
@@ -157,8 +161,7 @@ await click('与 NPC 交互');
 assert.equal(state.tasks.side[quest.id].status,'accepted');
 assert.equal(writes[0].checkpoint,'quest_weaver-numbers_accept');
 await click('我已听明白');
-assert.ok(find('稍后推演'));
-await click('稍后推演');
+await click('继续');
 assert.equal(activeStep().id,'build-pattern');
 assert.equal(writes.at(-1).checkpoint,'quest_dialogue_weaver-numbers_hear-weaver_finished');
 await click('与 NPC 交互');
@@ -175,13 +178,13 @@ await click(''); // existing task HUD opens task book
 assert.ok(find('前往'));
 await click('前往');
 assert.equal(activeStep().id,'return-weaver');
-assert.ok(find('汇报结果'));
+assert.ok(find('汇报结果'),buttons().map(b=>b.textContent).join('|'));
 assert.equal(writes.at(-1).checkpoint,'quest_weaver-numbers_officialPass');
 // A failed second write must preserve completed progress and let retry submit.
 failCheckpoint='quest_weaver-numbers_submit';
 await click('汇报结果');
 assert.equal(state.tasks.side[quest.id].status,'completed');
-assert.ok(find('汇报结果'));
+assert.ok(find('汇报结果'),buttons().map(b=>b.textContent).join('|'));
 await click('汇报结果');
 assert.equal(state.tasks.side[quest.id].status,'submitted');
 assert.equal(activeStep(),undefined);
@@ -189,15 +192,13 @@ assert.ok(errors.includes('controlled save failure'));
 const complete=structuredClone(state.tasks);
 dispose();open(structuredClone(state));
 await click('与 NPC 交互');
-await click('重温织者讲解');
-await click('我已听明白');
-assert.ok(find('回到当前步骤'));
-assert.deepEqual(state.tasks,complete,'Review never rewrites quest evidence');
-await click('回到当前步骤');
-await click('重新挑战');
-assert.equal(entered.length,2);
-assert.equal(entered[1].nav.replay,true);
-assert.deepEqual(state.tasks,complete,'Replay never resets a completed quest');
+await click('听织者讲解对白');
+assert.equal(reviews.at(-1).catalogEntryId,'weaver-start');
+assert.deepEqual(state.tasks,complete,'Review selection never rewrites quest evidence');
+await click('制作半加器关卡');
+assert.equal(reviews.at(-1).catalogLevelId,'ch1_half_adder');
+assert.deepEqual(state.tasks,complete,'Level replay selection never resets completed progress');
+
 dispose();
 assert.equal(listeners.keydown.length,0);
 console.log('Independent scene PASS: other quest/step/dialogue/level IDs use identical NPC, score, rollback, report, review and replay controller.');

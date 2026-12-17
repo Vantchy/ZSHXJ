@@ -81,7 +81,8 @@ export function changeQuestStatus(progress, status) {
   ), status, updatedAt:now};
   if (status === 'accepted') {
     next.acceptedAt = now;
-    const first = Object.values(next.steps).find(item => item.status === 'pending');
+    const first = Object.values(next.steps).some(item => item.status === 'current')
+      ? null : Object.values(next.steps).find(item => item.status === 'pending');
     if (first) first.status = 'current';
   }
   if (status === 'completed') next.completedAt = now;

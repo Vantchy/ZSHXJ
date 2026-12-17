@@ -18,7 +18,7 @@ const sites = [
 ];
 const context = {
   WORLD_MAP_SITES: sites,
-  getMapStyle: () => ({sites, worldArtwork:'/assets/scenes/world-map-grand.png', chapterArtwork:r=>r?.imageUrl}),
+  getMapStyle: () => ({sites, worldArtwork:'/assets/scenes/world-map-grand.webp', chapterArtwork:r=>r?.imageUrl}),
   activeChapterOneRegionId: () => 'mengjin',
   chapters: [{id:'ch1'}], chapterState:()=>({}),
   resolveMengjinDefaultLocation:()=> 'mengjin-jade-courtyard',
@@ -45,7 +45,7 @@ const context = {
 vm.runInNewContext(source + '\nglobalThis.mountWorld=showMap;', context);
 context.mountWorld();
 assert.equal(mounted.length, 1);
-assert.equal(mounted[0].source, '/assets/scenes/world-map-grand.png');
+assert.equal(mounted[0].source, '/assets/scenes/world-map-grand.webp');
 assert.deepEqual(mounted[0].markers.map(item=>item.id), sites.map(item=>item.id));
 
 function trigger() {

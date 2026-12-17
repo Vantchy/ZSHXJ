@@ -1,3 +1,4 @@
+import {roomTestElement} from './room-dom-helper.mjs';
 import {enterRoomLocation,captureRoomLocationPosition} from '../public/room-location-position.js';
 import {sceneConfig} from '../public/quest-scene.js';
 /** Real room + real player + sample JSON; DOM only is stubbed. */
@@ -54,7 +55,7 @@ class Element {
 const listeners = {};
 const speakers = [];
 let clock=1000; Date.now=()=>clock;
-globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => roomTestElement(new Element(tag))};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},
@@ -88,7 +89,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 /**
  * Real app room + score reconciler + level request, real room task UI and save
  * queue. A previously earned official pass moves an ordered level step to done,
- * then the level GET fails 503 while its original room remains on screen.
+ * then a retry reconciles the still-visible room without reopening a passed level.
  */
 const warmup={id:'warmup',type:'side',title:'前置',chapterId:'ch1',
   locationId:'school',prerequisites:[],steps:[],
@@ -104,7 +105,7 @@ const quest={id:'diviner-study',type:'side',title:'贞人习题',chapterId:'ch1'
 chapter.quests={main:null,side:[warmup,quest]};
 chapter.locations=[{id:'school',name:'学舍',npc:'贞人'}];
 chapter.levels=[{id:'ch1_half_adder',title:'半加器'}];
-chapter.questTargets={'diviner-study':{steps:{
+chapter.questTargets={'diviner-study':{scene:{},steps:{
   'hear-diviner':{type:'dialogue',id:'diviner-start'},
   'make-adder':{type:'level',id:'ch1_half_adder'},
   'report-diviner':{type:'dialogue',id:'diviner-report'},
@@ -231,15 +232,16 @@ assert.ok(go,'Quest level navigation is displayed');
 assert.equal(go.disabled,false);
 await go.click(); // errors get reported by room perform, not thrown to caller
 assert.equal(scoreGETs,2);
-assert.equal(levelGETs,1);
-assert.ok(errors.includes('HTTP 503'));
+assert.equal(levelGETs,0,'An existing official pass must not reopen its editor');
+assert.equal(errors.includes('HTTP 503'),false);
 assert.equal(saved.get('ch1').state.tasks.side[quest.id].steps['make-adder'].status,'done');
 assert.equal(mountedState.tasks.side[quest.id].steps['make-adder'].status,'done',
-  'Visible room state must catch up with official committed score before GET 503');
+  'Visible room state must catch up with the official committed score');
 assert.equal(mountedState.tasks.side[quest.id].steps['report-diviner'].status,'current');
 assert.equal(mountedState.circuitLevels.ch1_half_adder.graph.components[0].id,'latest-draft');
 
 // A subsequent movement and exit cannot send the old `current` step.
+for(const handler of listeners.keydown||[])handler({code:'Escape',preventDefault(){}});
 const right=find('向右');
 assert.ok(right);
 await right.click();
@@ -259,4 +261,4 @@ assert.equal(exitCount,1);
 assert.equal(saved.get('ch1').state.tasks.side[quest.id].steps['make-adder'].status,'done');
 assert.equal(saved.get('ch1').state.position.x,mountedState.position.x);
 assert.equal(saved.get('ch1').state.questReturn.locationId,'school');
-console.log('Score/503 race PASS: official pass advances saved AND still-visible room, movement and exit cannot revert completed step; draft and return context survive.');
+console.log('Score recovery PASS: official pass advances saved AND still-visible room, movement and exit cannot revert completed step; draft and return context survive.');

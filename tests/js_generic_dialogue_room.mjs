@@ -1,3 +1,4 @@
+import {roomTestElement} from './room-dom-helper.mjs';
 /** Real room + real player + sample JSON; DOM only is stubbed. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -49,7 +50,7 @@ class Element {
 const listeners = {};
 const speakers = [];
 let clock=1000; Date.now=()=>clock;
-globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => roomTestElement(new Element(tag))};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},
@@ -77,14 +78,14 @@ const chapter={id:'ch1',order:1,canEnter:true,implemented:true,
   npc:'贞人',npcLine:'请问有何事？',room:'学舍',locations:[location],
   quests:{main:null,side:[earlier,quest]},
   levels:[{id:'ch1_half_adder',title:'半加器'}],
-  questTargets:{'diviner-study':{scene:{hints:{'hear-diviner':'听说明','make-adder':'搭半加器','report-diviner':'向贞人回报',done:'已完成'}},steps:{
+  questTargets:{'diviner-study':{scene:{autoAccept:true,actions:{'hear-diviner':[{label:'结束对话',action:'complete'}],'report-diviner':[{label:'结束对话',action:'complete'}]},hints:{'hear-diviner':'听说明','make-adder':'搭半加器','report-diviner':'向贞人回报',done:'已完成'}},steps:{
     'hear-diviner':{type:'dialogue',id:'diviner-start',title:'与贞人交谈'},
     'make-adder':{type:'level',id:'ch1_half_adder',title:'完成半加器'},
     'report-diviner':{type:'dialogue',id:'diviner-report',title:'向贞人回报'},
   }}},
   dialogues:[
     {id:'diviner-start',lines:[{speaker:{name:'贞人'},text:'先听我讲讲。'}],
-      options:[{text:'继续说明',target:{type:'dialogue',id:'diviner-end'}}]},
+      options:[{text:'继续说明',target:{type:'dialogue',id:'diviner-end'}},{text:'另一种问法',target:{type:'dialogue',id:'diviner-end'}}]},
     {id:'diviner-end',lines:[{speaker:{name:'贞人'},text:'讲解结束了。'}]},
     {id:'diviner-report',lines:[{speaker:{name:'贞人'},text:'做得好。'}]},
   ],
@@ -93,7 +94,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 let host,state,dispose,errors=[],saves=[],levels=[],failCheckpoint='';
 function create(initial){
   host=new Element('div');
-  state=initial || {position:{x:630},flags:{},tasks:{side:{warmup:{status:'submitted'}}},
+  state=initial || {position:{x:500},flags:{},tasks:{side:{warmup:{status:'submitted'}}},
     dialogues:[]};
   saves=[];errors=[];levels=[];failCheckpoint='';
   dispose=createRoom({host,chapter,state,location,characters:{},
@@ -114,6 +115,7 @@ async function click(label){
   const button=find(label);
   assert.ok(button,`Missing ${label}; available: ${buttons().map(b=>b.textContent).join('|')}`);
   await button.click();
+
 }
 const progress=()=>state.tasks.side['diviner-study'];
 const phase=()=>quest.steps.find(step=>progress().steps[step.id]?.status!=='done')?.id||'done';
@@ -126,8 +128,8 @@ async function taskBook(){
 create();
 await taskBook();
 await click('贞人习题');
-assert.ok(find('接取并前往'));
-await click('接取并前往');
+assert.ok(find('前往'));
+await click('前往');
 assert.equal(progress().status,'accepted');
 assert.equal(phase(),'hear-diviner');
 assert.ok(find('继续说明'));
@@ -186,10 +188,9 @@ assert.deepEqual(progress(),before);
 dispose();
 
 // Unmet prerequisite: NPC cannot accept and task book does not allow entry.
-create({position:{x:630},flags:{},dialogues:[],tasks:{side:{warmup:{status:'not-accepted'}}}});
+create({position:{x:500},flags:{},dialogues:[],tasks:{side:{warmup:{status:'not-accepted'}}}});
 await taskBook();
-await click('贞人习题');
-assert.ok(find('前往').disabled);
+assert.equal(buttons().some(b=>b.dataset?.questId===quest.id),false,'Locked quest is hidden until prerequisites are met');
 await host.querySelector('.room-taskbar-toggle').click(); // task bar toggles back
 await click('与 NPC 交互');
 assert.equal(Boolean(find('接取贞人习题')),false);

@@ -4,8 +4,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from quest_model import validate_quest_state, blank_progress
-from story_step_evidence import validate_ordered_evidence
+from backend.quest_model import validate_quest_state, blank_progress
+from backend.story_step_evidence import validate_ordered_evidence
 
 WORKSHOP = {
     'id':'binary-decoder','type':'side','chapterId':'ch1',
@@ -172,8 +172,8 @@ class DatabaseEvidenceCompatibility(unittest.TestCase):
     """Exercise the real atomic save and its revision/rollback guarantees."""
 
     def setUp(self):
-        import database as db
-        from server import create_server
+        from backend import database as db
+        from backend.server import create_server
         self.db = db
         self.tmp = tempfile.TemporaryDirectory()
         self.path = Path(self.tmp.name) / 'compat.sqlite3'
@@ -181,7 +181,7 @@ class DatabaseEvidenceCompatibility(unittest.TestCase):
         server.server_close()
         user = db.create_user(self.path, 'compat_student', 'Password123', '旧存档用户')
         self.user_id = user['id']
-        from chapters import BY_ID
+        from backend.chapters import BY_ID
         self.quest = next(q for q in BY_ID['ch1']['quests']['side']
                           if q['id'] == 'binary-decoder')
         self.main = blank_progress(BY_ID['ch1']['quests']['main'])

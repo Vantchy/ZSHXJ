@@ -4,24 +4,25 @@ import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
-from chapters import CHAPTERS, BY_ID
-from quest_model import blank_progress, normalize_progress, validate_quest_state, validate_chapter_definitions
+from backend.chapters import CHAPTERS, BY_ID
+from backend.quest_model import blank_progress, normalize_progress, validate_quest_state, validate_chapter_definitions
 from tools.reset_test_db import reset
+from backend.level_content import installed_specs
 
 
 class QuestModelTests(unittest.TestCase):
     def test_fixture_content_is_unambiguous(self):
         validate_chapter_definitions(CHAPTERS)
         chapter = BY_ID['ch1']
-        self.assertEqual([x['name'] for x in chapter['locations']], ['地图','孟津·玉匠铺'])
+        self.assertEqual([x['name'] for x in chapter['locations'][:2]], ['地图','孟津·玉匠铺'])
         quests=[chapter['quests']['main'], *chapter['quests']['side']]
-        self.assertEqual([q['title'] for q in quests], ['主线任务','支线任务','玉匠铺·两纹记数'])
+        self.assertEqual([q['title'] for q in quests[:3]], ['主线任务','支线任务','玉匠铺·两纹记数'])
         for quest in quests[:2]:
             self.assertEqual([x['title'] for x in quest['steps']], ['步骤一','步骤二'])
             self.assertEqual(quest['description'], '')
             self.assertEqual(quest['rewards'], [])
             self.assertEqual(quest['prerequisites'], [])
-        self.assertEqual([q['completion']['mode'] for q in quests], ['official-circuit','test-only','official-circuit'])
+        self.assertEqual([q['completion']['mode'] for q in quests[:3]], ['official-circuit','test-only','official-circuit'])
         self.assertEqual(quests[2]['completion']['levelIds'], ['ch1_binary_decoder'])
         self.assertNotIn('ch1_binary_decoder', quests[0]['completion']['levelIds'])
 
@@ -36,8 +37,8 @@ class QuestModelTests(unittest.TestCase):
             validate_quest_state(BY_ID['ch1'],{'tasks':{'main':progress,'side':{}}})
 
     def test_official_pass_allows_forward_only_main_transition(self):
-        import database as db
-        from server import create_server
+        from backend import database as db
+        from backend.server import create_server
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/'official.sqlite3'
             server=create_server('127.0.0.1',0,path)
@@ -78,7 +79,7 @@ class QuestModelTests(unittest.TestCase):
             with closing(sqlite3.connect(path)) as con:
                 self.assertEqual(con.execute('SELECT count(*) FROM users').fetchone()[0], 0)
                 self.assertEqual(con.execute('SELECT count(*) FROM progress').fetchone()[0], 0)
-                self.assertEqual(con.execute('SELECT count(*) FROM circuit_level_snapshots').fetchone()[0], 5)
+                self.assertEqual(con.execute('SELECT count(*) FROM circuit_level_snapshots').fetchone()[0], len(installed_specs()))
             with self.assertRaises(FileExistsError):
                 reset(path)
 

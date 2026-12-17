@@ -16,7 +16,7 @@ EXPECTED={
 }
 
 def get_authoring_scope():
-    tree=ast.parse((ROOT/'chapters.py').read_text('utf-8'))
+    tree=ast.parse((ROOT/'backend/chapters.py').read_text('utf-8'))
     target=[]
     for node in tree.body:
         if isinstance(node,ast.FunctionDef) and node.name=='yangcheng_army_quest':
@@ -91,10 +91,8 @@ class YangchengStoryTests(unittest.TestCase):
             self.assertTrue(spec['efficientAtMost']>=1)
 
     def test_background_files_are_original_uploads(self):
-        for file in ('yangcheng-valley-day.png','yangcheng-camp-day.png','yangcheng-watch-night.png'):
-            p=ROOT/'public/assets/scenes'/file
-            self.assertTrue(p.is_file())
-            self.assertGreater(p.stat().st_size,3000000)
+        from story_contract_helper import assert_scene_art
+        assert_scene_art(self, ['yangcheng-valley-day','yangcheng-camp-day','yangcheng-watch-night'])
 
 if __name__=='__main__':unittest.main()
 

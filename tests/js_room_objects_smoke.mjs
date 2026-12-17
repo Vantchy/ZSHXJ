@@ -1,3 +1,4 @@
+import {roomTestElement} from './room-dom-helper.mjs';
 /* Item inspection and clay-mold idempotence; no browser/npm dependency. */
 import assert from "node:assert/strict";
 import { createItemInspector, findRoomObject } from "../public/room-interactions.js";
@@ -54,7 +55,7 @@ class Element {
   }
 }
 const listeners = {};
-globalThis.document = { getElementById: () => null,activeElement:null,createElement:tag=>new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null,addEventListener(){},removeEventListener(){},createElement:tag=>roomTestElement(new Element(tag))};
 globalThis.window = {
   addEventListener(type,cb) {(listeners[type] ??= []).push(cb);},
   removeEventListener(type,cb) {listeners[type]=(listeners[type]||[]).filter(x=>x!==cb);},
@@ -138,7 +139,7 @@ const stopBag=createRoom({host:bagHost,chapter:{id:'ch1',room:'地图',npc:'人�
   inventory:[{id:'qa-item',name:'物品一',note:'测试物品说明'}],
   onSave:async()=>({}),onStartLevel:async()=>{},onExit:async()=>{},onError:e=>{throw e;}});
 const shortcut=bagHost.querySelectorAll('button').find(b=>
-  b.textContent==='行囊');
+  b.className.includes('topbar-entry--bag'));
 assert.ok(shortcut,'Bag shortcut missing');
 await shortcut.click();await tick();
 const itemButton=bagHost.querySelectorAll('button').find(b=>b.textContent==='物品一');
@@ -156,6 +157,8 @@ const stopMany=createRoom({host:manyHost,chapter:{id:'ch1',room:'地图',npc:'�
   quests:{main:null,side:[]}},state:manyState,location:{id:'gate-road'},
   inventory:items,onSave:async()=>({}),onStartLevel:async()=>{},
   onExit:async()=>{},onError:e=>{throw e;}});
+await manyHost.querySelectorAll('button').find(b=>b.className.includes('topbar-entry--bag')).click();
+await tick();
 const gridButton=manyHost.querySelectorAll('button').find(b=>b.textContent==='物品17');
 assert.ok(gridButton,'All 17 actual items must be in the bag grid');
 stopMany();

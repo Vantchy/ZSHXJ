@@ -6,11 +6,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import database as db
-from chapters import BY_ID, CHAPTERS, STORY_ROUTES
-from quest_model import blank_progress, validate_chapter_definitions
-from server import create_server
-from story_route_rules import validate_story_routes
+from backend import database as db
+from backend.chapters import BY_ID, CHAPTERS, STORY_ROUTES
+from backend.quest_model import blank_progress, validate_chapter_definitions
+from backend.server import create_server
+from backend.story_route_rules import validate_story_routes
 
 
 def diviner_definition():
@@ -70,7 +70,7 @@ class AuthoredRouteValidation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'前置条件'):
             validate_chapter_definitions((chapter,))
         chapter['quests']['side'][-1]['prerequisites'] = ['binary-decoder']
-        chapter['quests']['side'][-2]['prerequisites'] = ['diviner-study']
+        next(q for q in chapter['quests']['side'] if q['id'] == 'binary-decoder')['prerequisites'] = ['diviner-study']
         with self.assertRaisesRegex(ValueError,'循环'):
             validate_chapter_definitions((chapter,))
 

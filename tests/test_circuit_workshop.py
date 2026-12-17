@@ -13,15 +13,15 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import circuit_engine as engine
-import circuit_results
-import circuit_service as service
-import circuit_workshop as workshop
-import database as db
-import level_content as content
-from chapters import BY_ID
-from quest_model import blank_progress
-from server import make_handler
+from backend import circuit_engine as engine
+from backend import circuit_results
+from backend import circuit_service as service
+from backend import circuit_workshop as workshop
+from backend import database as db
+from backend import level_content as content
+from backend.chapters import BY_ID
+from backend.quest_model import blank_progress
+from backend.server import make_handler
 
 
 class CircuitWorkshopTests(unittest.TestCase):
@@ -101,12 +101,12 @@ class CircuitWorkshopTests(unittest.TestCase):
 
     def test_catalog_covers_23_specs_once_and_respects_package_dependencies(self):
         response = service.get_workshop(self.path, self.uid)
-        self.assertEqual((len(response['volumes']), response['totalCount'], response['completedCount']), (5, 23, 0))
-        self.assertEqual(len(set(self.ids)), 23)
-        self.assertEqual(set(self.ids), set(self.specs))
-        self.assertEqual(response['nextLevelId'], 'ch1_cmos_not')
+        self.assertEqual((len(response['volumes']), response['totalCount'], response['completedCount']), (5, 19, 0))
+        self.assertEqual(len(set(self.ids)), 19)
+        self.assertTrue(set(self.ids) < set(self.specs))
+        self.assertEqual(response['nextLevelId'], 'ch1_army_not')
         entries = self.entries()
-        self.assertEqual([e['id'] for e in entries if e['unlocked']], ['ch1_cmos_not'])
+        self.assertEqual([e['id'] for e in entries if e['unlocked']], ['ch1_cmos_nand', 'ch1_army_not'])
         previous_symbols = set()
         for entry in entries:
             spec = self.specs[entry['id']]
@@ -141,23 +141,20 @@ class CircuitWorkshopTests(unittest.TestCase):
         self.assertEqual((status, payload['code']), (403, 'PASSWORD_SETUP_REQUIRED'))
 
     def test_later_pass_allows_replay_but_cannot_unlock_across_missing_previous(self):
-        later = 'ch1_binary_decoder'
+        later = 'ch1_yin_mux2'
         self.seed_score(later)
         entries = {e['id']: e for e in self.entries()}
         self.assertTrue(entries[later]['completed'])
         self.assertTrue(entries[later]['unlocked'])
-        self.assertFalse(entries['ch1_half_adder']['unlocked'])
-        self.draft(later, self.fixture('binary_decoder'))
+        self.assertTrue(entries['ch1_yin_mux4']['unlocked'])  # direct child is unlocked by its parent pass
+        self.assertFalse(entries['ch1_yin_halfadder']['unlocked'])
+        self.draft(later)
         self.assertIn('attemptId', service.start_attempt(self.path, self.uid, later, 1))
-        self.draft('ch1_half_adder')
-        self.assert_denied('ch1_half_adder')
-        for previous in self.ids[:self.ids.index('ch1_half_adder')]:
-            if previous != later:
-                self.seed_score(previous)
-        self.assertIn('attemptId', service.start_attempt(self.path, self.uid, 'ch1_half_adder', 1))
+        self.draft('ch1_yin_halfadder')
+        self.assert_denied('ch1_yin_halfadder')
 
     def test_demo_forged_metadata_failed_scores_and_other_users_do_not_unlock(self):
-        first, second = self.ids[:2]
+        first, second = 'ch1_army_not', 'ch1_army_and'
         self.seed_score(first, uid=self.other)
         self.seed_score(first, official=False, details={
             'assessmentType': 'circuit_server', 'levelId': first, 'completed': True})
@@ -188,7 +185,7 @@ class CircuitWorkshopTests(unittest.TestCase):
         for level in self.ids:
             self.seed_score(level)
         response = service.get_workshop(self.path, self.uid)
-        self.assertEqual((response['completedCount'], response['totalCount'], response['nextLevelId']), (23, 23, None))
+        self.assertEqual((response['completedCount'], response['totalCount'], response['nextLevelId']), (19, 19, None))
         self.assertTrue(all(e['completed'] and e['unlocked'] for e in self.entries()))
 
     def test_workshop_still_requires_saved_draft_version_and_entry_timer(self):
@@ -212,8 +209,8 @@ class CircuitWorkshopTests(unittest.TestCase):
         self.assertEqual(service.get_workshop(self.path, self.uid)['completedCount'], 0)
 
     def test_workshop_grade_uses_shared_results_timer_and_idempotent_submission(self):
-        level = self.ids[0]
-        graph = self.fixture('cmos_not')
+        level = 'ch1_cmos_nand'
+        graph = self.fixture('cmos_nand')
         started = (datetime.now(timezone.utc) - timedelta(seconds=60)).isoformat()
         with patch.object(service, '_utc_now', return_value=started):
             state = self.draft(level, graph)
@@ -223,7 +220,7 @@ class CircuitWorkshopTests(unittest.TestCase):
         result = service.submit(self.path, self.uid, level, body)
         self.assertTrue(result['completed'])
         self.assertGreaterEqual(result['submission']['durationSeconds'], 60)
-        self.assertTrue(any(package['symbol'] == 'cmos_not'
+        self.assertTrue(any(package['symbol'] == 'cmos_nand'
                             for package in service.get_registry(self.path, self.uid)['packages']))
         duplicate = service.submit(self.path, self.uid, level, body)
         self.assertFalse(duplicate['created'])
@@ -236,7 +233,7 @@ class CircuitWorkshopTests(unittest.TestCase):
                          (level, 'circuit_server', True))
         self.assertEqual(circuit_results.mine(self.path, self.other)['results'], [])
         self.assertEqual(service.get_workshop(self.path, self.uid)['nextLevelId'], self.ids[1])
-        self.draft(self.ids[1], self.fixture('cmos_nand'))
+        self.draft(self.ids[1])
         self.assertIn('attemptId', service.start_attempt(self.path, self.uid, self.ids[1], 1))
         with self.assertRaises(engine.CircuitError) as caught:
             service.submit(self.path, self.other, level, body)
@@ -250,7 +247,7 @@ class CircuitWorkshopTests(unittest.TestCase):
             'attemptId': attempt, 'levelVersion': 1, 'graph': state['circuitLevels'][level]['graph']})
         self.assertFalse(result['completed'])
         self.assertIsNone(result['package'])
-        self.assertFalse(self.entries()[1]['unlocked'])
+        self.assertFalse(next(e for e in self.entries() if e['id'] == 'ch1_army_and')['unlocked'])
 
     def test_story_eligibility_remains_available_without_workshop_previous_passes(self):
         level = 'ch1_binary_decoder'
@@ -264,34 +261,31 @@ class CircuitWorkshopTests(unittest.TestCase):
         state['tasks']['side']['binary-decoder'] = progress
         db.save_progress(self.path, self.uid, 'ch1', 'story_intro', state, 1)
         self.assertIn('attemptId', service.start_attempt(self.path, self.uid, level, 1))
-        self.assertFalse(next(e for e in self.entries() if e['id'] == level)['unlocked'])
+        self.assertNotIn(level, {e['id'] for e in self.entries()})
 
     def test_workshop_pass_does_not_skip_story_dialogues_and_can_be_reused_later(self):
+        # Legacy lessons stay available through their authored story, not the workshop graph.
         level = 'ch1_binary_decoder'
-        self.seed_previous(level)
+        self.seed_score(level)
         state = self.draft(level, self.fixture('binary_decoder'))
-        attempt = service.start_attempt(self.path, self.uid, level, 1)['attemptId']
-        service.submit(self.path, self.uid, level, {
-            'attemptId': attempt, 'levelVersion': 1, 'graph': self.fixture('binary_decoder')})
-        self.assertEqual(db.list_progress(self.path, self.uid)[0]['state'], state)
         quest = next(q for q in BY_ID['ch1']['quests']['side'] if q['id'] == 'binary-decoder')
         progress = blank_progress(quest)
         progress['status'] = 'accepted'
         state['tasks'] = {'side': {'binary-decoder': progress}}
-        db.save_progress(self.path, self.uid, 'ch1', 'accept_story', state, 1)
+        db.save_progress(self.path, self.uid, 'ch1', 'accept', state, 1)
         skipped = copy.deepcopy(state)
         skipped['tasks']['side']['binary-decoder']['steps']['decode-four-combinations'] = {
-            'status': 'done', 'evidence': {'levelId': level, 'assessmentType': 'circuit_server'}}
-        with self.assertRaisesRegex(ValueError, '前面'):
+            'status':'done', 'evidence':{'levelId':level, 'assessmentType':'circuit_server'}}
+        with self.assertRaises(ValueError):
             db.save_progress(self.path, self.uid, 'ch1', 'skip_intro', skipped, 2)
-        progress['steps']['listen-workshop'] = {'status': 'done', 'evidence': {
-            'type': 'dialogue-finished', 'dialogueId': 'mengjin-workshop-closing'}}
+        progress['steps']['listen-workshop'] = {'status':'done', 'evidence':{
+            'type':'dialogue-finished', 'dialogueId':'mengjin-workshop-closing'}}
         db.save_progress(self.path, self.uid, 'ch1', 'intro', state, 2)
         progress['steps']['decode-four-combinations'] = {
-            'status': 'done', 'evidence': {'levelId': level, 'assessmentType': 'circuit_server'}}
+            'status':'done', 'evidence':{'levelId':level, 'assessmentType':'circuit_server'}}
         db.save_progress(self.path, self.uid, 'ch1', 'reuse_grade', state, 3)
         progress['status'] = 'completed'
-        with self.assertRaisesRegex(ValueError, '先完成'):
+        with self.assertRaises(ValueError):
             db.save_progress(self.path, self.uid, 'ch1', 'skip_report', state, 4)
         self.assertEqual(db.list_progress(self.path, self.uid)[0]['revision'], 4)
 

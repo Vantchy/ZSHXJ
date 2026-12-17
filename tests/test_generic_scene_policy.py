@@ -2,8 +2,8 @@
 import copy
 import unittest
 
-from chapters import BY_ID, STORY_ROUTES
-from story_route_rules import validate_story_routes
+from backend.chapters import BY_ID, STORY_ROUTES
+from backend.story_route_rules import validate_story_routes
 
 
 class ScenePolicyValidation(unittest.TestCase):
@@ -30,7 +30,7 @@ class ScenePolicyValidation(unittest.TestCase):
         self.assert_bad('自动接取和自动交付')
 
     def test_two_primary_npc_scenes_in_same_room_are_not_silently_ignored(self):
-        another = copy.deepcopy(self.chapter['quests']['side'][-1])
+        another = copy.deepcopy(next(q for q in self.chapter['quests']['side'] if q['id'] == 'binary-decoder'))
         another['id'] = 'other-scene'
         self.chapter['quests']['side'].append(another)
         other_routes = copy.deepcopy(self.route)

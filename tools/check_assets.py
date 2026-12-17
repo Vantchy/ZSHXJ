@@ -19,7 +19,7 @@ def check() -> list[str]:
     errors: list[str] = []
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     source_files = [
-        p for p in [ROOT / "chapters.py", *PUBLIC.rglob("*")]
+        p for p in [ROOT / "backend/chapters.py", *PUBLIC.rglob("*")]
         if p.is_file() and p.suffix.lower() in CODE_EXT
     ]
     combined = "\n".join(p.read_text(encoding="utf-8") for p in source_files)

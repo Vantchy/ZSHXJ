@@ -10,12 +10,12 @@ import uuid
 from pathlib import Path
 from unittest.mock import patch
 
-import circuit_service
-import database as db
-import level_content
-from chapters import BY_ID
-from quest_model import blank_progress
-from server import create_server
+from backend import circuit_service
+from backend import database as db
+from backend import level_content
+from backend.chapters import BY_ID
+from backend.quest_model import blank_progress
+from backend.server import create_server
 
 ROOT = Path(__file__).resolve().parents[1]
 LEVEL_ID = 'ch1_binary_decoder'
@@ -55,7 +55,7 @@ class BinaryDecoderContentTests(unittest.TestCase):
         old_specs = [spec for spec in specs if spec['id'] != LEVEL_ID]
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'upgrade.sqlite3'
-            with patch('level_content.installed_specs', return_value=old_specs):
+            with patch('backend.level_content.installed_specs', return_value=old_specs):
                 service = create_server('127.0.0.1', 0, path)
                 service.server_close()
             user = db.create_user(path, 'existing_student', 'Password123', '旧学生', role='student')
@@ -70,7 +70,7 @@ class BinaryDecoderContentTests(unittest.TestCase):
             self.assertEqual(circuit_service.get_level(path, user['id'], 'ch1_cmos_not')['level']['levelVersion'], 1)
             self.assertEqual(circuit_service.get_level(path, user['id'], LEVEL_ID)['level']['levelVersion'], 1)
             with db.closing(db.connect(path)) as con:
-                self.assertEqual(con.execute('SELECT COUNT(*) FROM circuit_level_snapshots').fetchone()[0], 5)
+                self.assertEqual(con.execute('SELECT COUNT(*) FROM circuit_level_snapshots').fetchone()[0], len(specs))
 
     def test_description_is_public_but_hidden_tests_stay_private(self):
         spec = load('levels/ch1_binary_decoder_v1.json')
@@ -162,7 +162,7 @@ class BinaryDecoderHttpTests(unittest.TestCase):
         body, result = self.submit(self.graph)
         self.assertEqual((result['submission']['passedCount'], result['submission']['totalCount']), (4, 4))
         self.assertTrue(result['submission']['completed'])
-        self.assertEqual(result['package']['symbol'], 'binary_decoder_2to4')
+        self.assertIsNone(result['package'], 'Passing awards reviewed official components, not student-built packages')
         status, duplicate = self.request('POST', '/api/levels/' + LEVEL_ID + '/submit', body)
         self.assertEqual(status, 200); self.assertEqual(duplicate['record']['submissionCount'], 1)
         status, progress = self.request('GET', '/api/progress')

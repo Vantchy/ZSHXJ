@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from check_assets import check  # noqa: E402
-from server import create_server
+from backend.server import create_server
 
 
 class AssetReferenceTests(unittest.TestCase):
@@ -29,7 +29,7 @@ class AssetReferenceTests(unittest.TestCase):
             # of importing itself. It is not an executable ES module import.
             source = re.sub(r'/\*.*?\*/', '', source, flags=re.DOTALL)
             for relative in pattern.findall(source):
-                target = (file.parent / relative).resolve()
+                target = (file.parent / relative.split('?', 1)[0]).resolve()
                 self.assertTrue(target.is_file(), f"Unresolved module import: {file} => {relative}")
                 imports.append(target)
             graph[file.resolve()] = imports

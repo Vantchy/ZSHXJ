@@ -1,3 +1,4 @@
+import {roomTestElement} from './room-dom-helper.mjs';
 /** Real room + real player + sample JSON; DOM only is stubbed. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,17 +10,29 @@ class Element {
   constructor(tag) {
     this.tagName = tag.toUpperCase(); this.children = []; this.handlers = {};
     this.textContent = ''; this.className = ''; this.disabled = false;
-    this.attributes = {}; this.hidden = false;
+    this.attributes = {}; this.dataset = {}; this.hidden = false;
     this.style = {setProperty(){}};
-    this.classList = {contains: name => this.className.split(' ').includes(name)};
+    this.classList = {
+      add: (...names) => names.forEach(name => this.classList.toggle(name,true)),
+      remove: (...names) => names.forEach(name => this.classList.toggle(name,false)),
+      contains: name => this.className.split(' ').includes(name),
+      toggle: (name, force) => {
+        const names=new Set(this.className.split(' ').filter(Boolean));
+        const enabled=force ?? !names.has(name);
+        if(enabled) names.add(name); else names.delete(name);
+        this.className=[...names].join(' ');return enabled;
+      },
+    };
   }
-  append(...children) { for (const child of children) {child.parent = this; this.children.push(child);} }
+  append(...children) { for (const child of children) {child.remove(); child.parent = this; this.children.push(child);} }
   replaceChildren(...children) {this.children.forEach(child => {child.parent = null;}); this.children = []; this.append(...children);}
   remove() {if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); this.parent = null;}
   addEventListener(type, fn) {(this.handlers[type] ??= []).push(fn);}
   removeEventListener(type, fn) {this.handlers[type] = (this.handlers[type] || []).filter(item => item !== fn);}
   setAttribute(name, value) {this.attributes[name] = value;}
+  getAttribute(name) {return this.attributes[name] ?? null;}
   removeAttribute(name) {delete this.attributes[name];}
+  getContext() {return null;}
   focus() {document.activeElement = this;}
   closest(selector) {return selector === 'button' ? (this.tagName === 'BUTTON' ? this : this.parent?.closest(selector)) : null;}
   querySelector(selector) {
@@ -40,6 +53,7 @@ class Element {
     let current = this;
     while (current) {
       for (const fn of [...current.handlers.click || []]) await fn(event);
+      await new Promise(resolve=>setImmediate(resolve));
       current = stopped ? null : current.parent;
     }
   }
@@ -47,7 +61,7 @@ class Element {
 const listeners = {};
 const speakers = [];
 let clock=1000; Date.now=()=>clock;
-globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => roomTestElement(new Element(tag)), createElementNS: (ns, tag) => new Element(tag)};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},
@@ -113,7 +127,7 @@ function dialogues(prefix,name){
 }
 const questA=quest('artisan-task','artisan','ch1_cmos_not','甲匠的逻辑门');
 const questB=quest('weaver-task','weaver','ch1_half_adder','乙织的半加器');
-const location={id:'shared-room',name:'双人作坊',background:'/assets/scenes/workshop-background.png',
+const location={id:'shared-room',name:'双人作坊',background:'/assets/scenes/workshop-background.webp',
   characterPlacements:[
     {characterId:'artisan',x:270,dialogueId:'artisan-intro',questId:'artisan-task'},
     {characterId:'weaver',x:740,dialogueId:'weaver-intro',questId:'weaver-task'},
@@ -157,6 +171,7 @@ assert.equal(actorForQuest(actors,'artisan-task')?.id,'artisan');
 assert.equal(actorForQuest(actors,'weaver-task')?.id,'weaver');
 assert.equal(closestActor(actors,790,145)?.id,'weaver');
 assert.equal(closestActor(actors,105,100),null);
+if (!process.env.NPC_CHAIN_ONLY) {
 let host=new Element('div'),writes=[],errors=[],routes=[],failCheckpoint='';
 const state={position:{x:270},flags:{},tasks:{},dialogues:[]};
 const dispose=createRoom({host,chapter,location,characters,state,
@@ -174,7 +189,8 @@ const buttons=()=>host.querySelectorAll('button');
 const find=label=>buttons().find(b=>b.textContent===label);
 const findNpc=id=>buttons().find(b=>b.attributes['data-npc-id']===id);
 const click=async label=>{
-  const b=find(label);assert.ok(b,`Missing ${label}`);clock+=250;await b.click();
+  for(let i=0;i<4 && !find(label) && find('继续');i++){clock+=250;await find('继续').click();}
+  const b=find(label);assert.ok(b,`Missing ${label}; visible: ${buttons().map(b=>b.textContent).join('|')}; errors: ${errors}`);clock+=250;await b.click();
 };
 const escape=()=>{
   for(const callback of listeners.keydown||[]) callback({code:'Escape',repeat:false,preventDefault(){}});
@@ -186,8 +202,12 @@ assert.ok(host.querySelector('.room-world--multi'),'Multi-NPC world CSS active')
 await findNpc('artisan').click();
 assert.equal(state.tasks.side['artisan-task'].status,'accepted');
 assert.equal(state.tasks.side['weaver-task'].status,'not-accepted');
-await click('artisan明白');
-await click('artisan稍后');
+// Single-path dialogue now continues directly to the authored exercise.
+for(let i=0;i<8 && state.tasks.side['artisan-task'].steps['artisan-listen'].status!=='done';i++){
+  assert.ok(find('继续'),'Continue remains available through the linear dialogue');
+  await click('继续');
+}
+assert.equal(routes.at(-1).questId,'artisan-task','Continuous dialogue enters the correct exercise');
 assert.equal(state.tasks.side['artisan-task'].steps['artisan-listen'].status,'done');
 assert.equal(state.tasks.side['weaver-task'].steps['weaver-listen'].status,'current');
 assert.equal(writes[0].checkpoint,'quest_artisan-task_accept');
@@ -204,8 +224,12 @@ assert.equal(state.tasks.side['artisan-task'].status,'accepted');
 await click('与 NPC 交互');
 assert.equal(state.tasks.side['weaver-task'].status,'accepted');
 assert.ok(errors.includes('controlled multi NPC save failure'));
-await click('weaver明白');
-await click('weaver稍后');
+// Single-path dialogue now continues directly to the authored exercise.
+for(let i=0;i<8 && state.tasks.side['weaver-task'].steps['weaver-listen'].status!=='done';i++){
+  assert.ok(find('继续'),'Continue remains available through the linear dialogue');
+  await click('继续');
+}
+assert.equal(routes.at(-1).questId,'weaver-task','Continuous dialogue enters the correct exercise');
 assert.equal(state.tasks.side['weaver-task'].steps['weaver-listen'].status,'done');
 assert.equal(state.tasks.side['artisan-task'].steps['artisan-listen'].status,'done');
 
@@ -215,14 +239,14 @@ const toggle=buttons().find(b=>b.className==='room-taskbar-toggle');
 assert.ok(toggle);
 await toggle.click();
 let entries=buttons().filter(b=>b.className.includes('room-quest-task'));
-await entries.find(b=>b.textContent==='乙织的半加器').click();
+await entries.find(b=>b.dataset.questId==='weaver-task').click();
 await buttons().find(b=>b.className==='room-quest-go').click();
 assert.equal(routes.at(-1).id,'ch1_half_adder');
 assert.equal(routes.at(-1).questId,'weaver-task');
 assert.equal(routes.at(-1).stepId,'weaver-build');
 await toggle.click();
 entries=buttons().filter(b=>b.className.includes('room-quest-task'));
-await entries.find(b=>b.textContent==='甲匠的逻辑门').click();
+await entries.find(b=>b.dataset.questId==='artisan-task').click();
 await buttons().find(b=>b.className==='room-quest-go').click();
 assert.equal(routes.at(-1).id,'ch1_cmos_not');
 assert.equal(routes.at(-1).questId,'artisan-task');
@@ -287,4 +311,62 @@ assert.equal(secondState.tasks.side['artisan-task'].status,'not-accepted');
 disposeSecond();
 assert.equal(listeners.keydown.length,0);
 
-console.log('Multi NPC room PASS: 3 independent actor buttons/coordinates, E nearest, 2 quest owners and levels, failed save rollback, taskbook and ambient dialogue isolation.');
+}
+// Completing A continues B in-place, without walking to B or opening the book.
+// A failed B acceptance must not roll back the already submitted A.
+for (const rejectNext of [false, true]) {
+  const chainState={position:{x:270},flags:{},tasks:normalizeQuestCollection({},chapter.quests),dialogues:[]};
+  const a=chainState.tasks.side['artisan-task'];
+  a.status='accepted';
+  a.steps['artisan-listen'].status='done';
+  a.steps['artisan-build'].status='done';
+  a.steps['artisan-report'].status='current';
+  const chainHost=new Element('div');
+  const chainErrors=[];
+  const disposeChain=createRoom({host:chainHost,chapter,location,characters,state:chainState,
+    onSave:async checkpoint=>{
+      if(rejectNext && checkpoint==='quest_weaver-task_accept') throw Error('next accept rejected');
+    },
+    onGetLevelResults:async()=>[],onStartLevel:async()=>{},
+    onGoToLevel:async()=>{throw Error('Must not auto-enter a level');},
+    onExit:async()=>{},onError:error=>chainErrors.push(error.message),
+  });
+  const chainButton=label=>chainHost.querySelectorAll('button').find(b=>b.textContent===label);
+  clock+=250;
+  await chainButton('与 NPC 交互').click();
+  const toolbar=chainHost.querySelector('.npc-dialogue-toolbar');
+  assert.ok(toolbar,'Cinematic toolbar mounts with dialogue');
+  assert.equal(chainHost.querySelector('.room-taskbar').hidden,true,'Current task HUD is hidden during dialogue, outside the stage camera');
+  const toolbarButtons=toolbar.querySelectorAll('button');
+  assert.ok(toolbarButtons.some(b=>b.textContent==='对话回顾'),'Top-left icon reuses dialogue recall');
+  assert.ok(toolbarButtons.every(b=>['对话回顾','自动','跳过','继续'].includes(b.textContent)||/x$/.test(b.textContent)),
+    'Toolbar has no eye/hide or exit control');
+  assert.equal(chainHost.querySelectorAll('button').filter(b=>b.textContent==='对话回顾').length,1,'No duplicate recall button');
+  const playbackLabels=toolbarButtons.filter(b=>['继续','自动','跳过'].includes(b.textContent)).map(b=>b.textContent);
+  assert.deepEqual(playbackLabels,['继续','自动','跳过'].filter(label=>playbackLabels.includes(label)),'Playback controls retain continue, auto, skip order at terminal boundaries');
+  assert.equal(toolbarButtons.filter(b=>b.textContent==='继续').length,1,'Continue appears once in the top toolbar');
+  assert.equal(toolbarButtons.find(b=>b.textContent==='继续').getAttribute('data-story-icon'),'next','Continue uses a right arrow');
+  assert.equal(chainHost.querySelectorAll('button').filter(b=>b.textContent==='继续').length,1,'No bottom duplicate continue');
+  for(let i=0;i<4 && chainState.tasks.side['artisan-task'].status!=='submitted' && !chainButton('完成本场') && chainButton('继续');i++){
+    clock+=250;await chainButton('继续').click();
+  }
+  if(chainButton('完成本场')) {clock+=250;await chainButton('完成本场').click();}
+  assert.equal(chainState.tasks.side['artisan-task'].status,'submitted');
+  assert.equal(chainState.position.x,270,'Automatic handoff must not teleport the player');
+  if(rejectNext){
+    assert.equal(chainState.tasks.side['weaver-task'].status,'not-accepted');
+    assert.deepEqual(chainErrors,['next accept rejected']);
+  }else{
+    assert.equal(chainState.tasks.side['weaver-task'].status,'accepted');
+    assert.ok(chainButton('继续'),'Next NPC dialogue opens without a second NPC click or single-option gate');
+    assert.ok(chainButton('自动')&&chainButton('跳过'),'Playback controls remain present at scene segment boundaries');
+    assert.equal(chainHost.querySelector('.room-task-panel')?.hidden ?? true,true);
+    assert.equal(chainState.tasks.side['weaver-task'].steps['weaver-listen'].status,'current',
+      'Handoff must not silently complete the next dialogue');
+  }
+  disposeChain();
+}
+
+console.log(process.env.NPC_CHAIN_ONLY
+  ? 'NPC chain PASS: same-room handoff, no teleport or automatic level entry, next dialogue stays current, failed acceptance preserves completed quest.'
+  : 'Multi NPC room PASS, including same-room automatic dialogue handoff.');

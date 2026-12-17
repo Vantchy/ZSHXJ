@@ -46,3 +46,16 @@ export function repairChouParts(parts,image){
     return {...part,pivot,image:canvas};
   });
 }
+
+// Compress the finished silhouette, keeping the head, joints and painted
+// textures together. The legs narrow slightly more than the jacket.
+export function drawSlimChou(ctx,image){
+  for(let y=0;y<695;y+=2){
+    const smooth=(start,end)=>{
+      const t=Math.max(0,Math.min(1,(y-start)/(end-start)));
+      return t*t*(3-2*t);
+    };
+    const scale=1-.16*smooth(110,220)-.06*smooth(430,530);
+    ctx.drawImage(image,0,y,520,Math.min(2,695-y),254*(1-scale),y,520*scale,Math.min(2,695-y));
+  }
+}

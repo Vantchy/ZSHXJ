@@ -14,7 +14,7 @@ import {normalizeQuestCollection,changeQuestStatus} from '../public/task-model.j
 import {isWorkshopQuest,workshopProgressWithPass,workshopStage} from '../public/workshop-quest.js';
 
 const chapter=JSON.parse(execFileSync('python',['-S','-c',
-  "import json;from chapters import BY_ID;print(json.dumps(BY_ID['ch1']))"],
+  "import json;from backend.chapters import BY_ID;print(json.dumps(BY_ID['ch1']))"],
   {encoding:'utf8'}));
 const app=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 const begin=app.indexOf('async function syncFirstCircuitQuestCompletion(');

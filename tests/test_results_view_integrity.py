@@ -13,7 +13,7 @@ class ResultsViewIntegrityTests(unittest.TestCase):
         self.assertIn('href="/results-visual.css"', html)
         self.assertIn("#app.page--scores", css)
         ranking_css = (PUBLIC / "leaderboard-visual.css").read_text(encoding="utf-8")
-        self.assertIn('href="/leaderboard-visual.css"', html)
+        self.assertRegex(html, r'href="/leaderboard-visual\.css(?:\?[^"]*)?"')
         self.assertIn("#app.page--leaderboard", ranking_css)
         self.assertIn("--ranking-header-height:92px", ranking_css)
         self.assertIn("flex:0 0 var(--ranking-header-height)", ranking_css)
@@ -21,7 +21,7 @@ class ResultsViewIntegrityTests(unittest.TestCase):
         for forbidden in ("page--achievements", "page--settings",
                           "#app.page--placeholder", "/scenes/scores-"):
             self.assertNotIn(forbidden, css, forbidden)
-        self.assertIn("/assets/results/phoenix-background.png", css)
+        self.assertIn("/assets/results/phoenix-background.webp", css)
         self.assertNotIn("/assets/results/parchment-panel.png", css)
         self.assertNotIn("scores-paper-sheet", css)
         self.assertNotIn("scores-paper-content", css)
@@ -55,8 +55,8 @@ class ResultsViewIntegrityTests(unittest.TestCase):
             self.assertNotIn(selector, ranking_css)
         self.assertNotIn("/assets/results/", ranking_css)
         self.assertNotIn(".paper-demo", script := source)
-        self.assertIn("/assets/leaderboard/dragon-background.png", ranking_css)
-        self.assertIn("/assets/leaderboard/phoenix-frame.png", ranking_css)
+        self.assertIn("/assets/leaderboard/dragon-background.webp", ranking_css)
+        self.assertIn("/assets/leaderboard/phoenix-frame.webp", ranking_css)
         self.assertNotIn('el("h3", "关卡记录", content)', source)
         self.assertNotIn('el("h3", "闯关排行", content)', source)
         self.assertNotIn('el("span", "暂无排行数据", meta)', source)
@@ -70,4 +70,4 @@ class ResultsViewIntegrityTests(unittest.TestCase):
         folder = PUBLIC / "assets" / "results"
         # Other developers' older assets may remain in the checkout.
         # Check our new runtime artwork without deleting their originals.
-        self.assertTrue((folder / "phoenix-background.png").is_file())
+        self.assertTrue((folder / "phoenix-background.webp").is_file())

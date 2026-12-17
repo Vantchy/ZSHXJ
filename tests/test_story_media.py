@@ -10,9 +10,9 @@ import sys
 import tempfile
 import unittest
 
-from chapters import CHAPTERS, CHARACTERS
-from quest_model import validate_chapter_definitions
-from story_model import (
+from backend.chapters import CHAPTERS, CHARACTERS
+from backend.quest_model import validate_chapter_definitions
+from backend.story_model import (
     load_character_registry, resolve_location_story, resolve_location_placements,
     validate_character_registry, validate_story_definitions,
 )
@@ -44,7 +44,7 @@ class StoryMediaValidationTests(unittest.TestCase):
         validate_story_definitions((self.chapter,), self.registry)
 
     def test_current_legacy_chapters_pass_without_new_fields(self):
-        self.assertEqual(CHARACTERS, {"characters": []})
+        validate_character_registry(CHARACTERS)
         validate_story_definitions(CHAPTERS, CHARACTERS)
         self.assertNotIn("dialogues", CHAPTERS[0])
         location = CHAPTERS[0]["locations"][0]
@@ -404,22 +404,22 @@ class StoryStartupValidationTests(unittest.TestCase):
                      probe_api: bool = False) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as temp_dir:
             folder = Path(temp_dir)
-            source_chapters = (ROOT / "chapters.py").read_text(encoding="utf-8")
+            source_chapters = (ROOT / "backend/chapters.py").read_text(encoding="utf-8")
             anchor = "validate_chapter_definitions(CHAPTERS)"
             self.assertEqual(source_chapters.count(anchor), 1)
             fixture_setup = """
 import copy as _copy
 import json as _json
 from pathlib import Path as _Path
-_fixture = _json.loads((_Path(__file__).parent / "example.json").read_text(encoding="utf-8"))
+_fixture = _json.loads((_Path(__file__).resolve().parents[1] / "example.json").read_text(encoding="utf-8"))
 CHAPTERS = tuple(_copy.deepcopy(chapter) for chapter in CHAPTERS)
 # The documented synthetic example still has two example locations, but
 # the production story JSON also declares a separate Mengjin preview room.
 # Preserve only that registered production room for the startup route check;
 # do not replace example slot indices or weaken the unknown-place validator.
-_preview_room = next(_copy.deepcopy(loc) for loc in CHAPTERS[0]["locations"]
-                     if loc["id"] == "mengjin-jade-courtyard")
-CHAPTERS[0]["locations"] = _fixture["locations"] + [_preview_room]
+_fixture_ids = {loc["id"] for loc in _fixture["locations"]}
+_production_rooms = [_copy.deepcopy(loc) for loc in CHAPTERS[0]["locations"] if loc["id"] not in _fixture_ids]
+CHAPTERS[0]["locations"] = _fixture["locations"] + _production_rooms
 CHAPTERS[0]["dialogues"] = _fixture["dialogues"]
 _modes = {
     "cg": {"opening-cg"},
@@ -469,14 +469,15 @@ if _example_kind == "two-talkers":
             source_chapters = source_chapters.replace(
                 anchor, fixture_setup + modifier + "\n" + anchor, 1
             )
-            (folder / "chapters.py").write_text(source_chapters, encoding="utf-8")
-            (folder / "story_model.py").write_text(
-                (ROOT / "story_model.py").read_text(encoding="utf-8"), encoding="utf-8"
+            (folder / "backend").mkdir()
+            (folder / "backend/chapters.py").write_text(source_chapters, encoding="utf-8")
+            (folder / "backend/story_model.py").write_text(
+                (ROOT / "backend/story_model.py").read_text(encoding="utf-8"), encoding="utf-8"
             )
             registry_path = folder / "public/story/characters.json"
             registry_path.parent.mkdir(parents=True)
             registry_path.write_text(
-                json.dumps({"characters": EXAMPLE["characters"]}, ensure_ascii=False),
+                json.dumps({"characters": EXAMPLE["characters"] + [c for c in CHARACTERS["characters"] if c["id"] not in {x["id"] for x in EXAMPLE["characters"]}]}, ensure_ascii=False),
                 encoding="utf-8",
             )
             (folder / "example.json").write_text(
@@ -485,7 +486,7 @@ if _example_kind == "two-talkers":
             environment = dict(os.environ)
             environment["PYTHONPATH"] = os.pathsep.join((str(folder), str(ROOT)))
             command = (
-                "from server import create_server; "
+                "from backend.server import create_server; "
                 "import tempfile; from pathlib import Path; "
                 "server = create_server('127.0.0.1', 0, "
                 "str(Path(tempfile.mkdtemp()) / 'startup-check.sqlite3')); "
@@ -498,8 +499,8 @@ import tempfile
 import threading
 import urllib.request
 from pathlib import Path
-import database
-from server import create_server
+from backend import database
+from backend.server import create_server
 
 dbpath = str(Path(tempfile.mkdtemp()) / "transport-check.sqlite3")
 server = create_server("127.0.0.1", 0, dbpath)
@@ -530,6 +531,7 @@ finally:
     server.server_close()
     thread.join(timeout=3)
 """
+            command = "import backend; backend.__path__.insert(0, 'backend');\n" + command
             return subprocess.run(
                 [sys.executable, "-S", "-c", command], cwd=folder, env=environment,
                 capture_output=True, text=True, timeout=20,

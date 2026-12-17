@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-import circuit_engine as engine
-import circuit_service as service
-import level_content
+from backend import circuit_engine as engine
+from backend import circuit_service as service
+from backend import level_content
 
 class LayoutCompatibilityTests(unittest.TestCase):
     def test_visual_paths_do_not_change_simulation_or_grade(self):

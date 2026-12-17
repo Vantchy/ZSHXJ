@@ -4,13 +4,13 @@ import sys
 from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root))
-from chapters import CHAPTERS
+from backend.chapters import CHAPTERS
 by_id = {item['id']: item for item in CHAPTERS}
 ch1 = by_id['ch1']
 places = {place['id']: place for place in ch1['locations']}
 required = ('mengjin-jade-courtyard', 'mengjin-diviner-residence', 'mengjin-school-courtyard', 'taosi-old-academy')
 print('正在检查的项目根目录：', root)
-print('章节文件：', (root / 'chapters.py').resolve())
+print('章节文件：', (root / 'backend/chapters.py').resolve())
 for key in required:
     loc = places.get(key)
     print(('OK' if loc else 'MISSING'), key, (loc or {}).get('background', ''))

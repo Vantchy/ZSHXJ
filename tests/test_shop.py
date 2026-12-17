@@ -9,8 +9,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-import database as db
-from server import create_server
+from backend import database as db
+from backend.server import create_server
 
 
 class ShopTests(unittest.TestCase):

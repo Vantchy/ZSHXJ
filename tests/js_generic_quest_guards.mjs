@@ -152,7 +152,7 @@ assert.equal(writes[0].state.questReturn.stepId,'make-adder');
 // Explicit workshop replay remains available after the complete original
 // quest. It cannot be confused with a new completion or a different level.
 const workshopChapter=JSON.parse(execFileSync('python',['-S','-c',
-  "import json;from chapters import BY_ID;print(json.dumps(BY_ID['ch1']))"],
+  "import json;from backend.chapters import BY_ID;print(json.dumps(BY_ID['ch1']))"],
   {encoding:'utf8'}));
 const authoredStory=JSON.parse(fs.readFileSync(
   new URL('../public/story/ch1.json',import.meta.url),'utf8'));

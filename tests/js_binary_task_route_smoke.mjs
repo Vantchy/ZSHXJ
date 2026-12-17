@@ -1,3 +1,4 @@
+import {roomTestElement} from './room-dom-helper.mjs';
 /** Real room + real player + sample JSON; DOM only is stubbed. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -44,7 +45,7 @@ class Element {
 }
 const listeners = {};
 const speakers = [];
-globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => new Element(tag)};
+globalThis.document = { getElementById: () => null,activeElement:null, createElement: tag => roomTestElement(new Element(tag))};
 globalThis.window = {
   get innerWidth(){return layout.width;},
   addEventListener(type, fn) {(listeners[type] ??= []).push(fn);},
@@ -60,14 +61,14 @@ const spec=JSON.parse(fs.readFileSync(new URL('../levels/ch1_binary_decoder_v1.j
 const host=new Element('div');const calls=[],saved=[];
 const state={position:{x:200},flags:{},tasks:{},dialogues:[]};
 const main={id:'main',type:'main',title:'主线任务',steps:[],completion:{mode:'official-circuit',levelIds:['ch1_cmos_not']}};
-const binary={id:'binary-decoder',type:'side',title:'二进制练习：两位译码',steps:[{id:'decode-four-combinations',title:'通过四种组合'}],prerequisites:[],completion:{mode:'official-circuit',levelIds:[spec.id]}};
-const dispose=createRoom({host,state,location:{id:'gate-road'},
- chapter:{id:'ch1',order:1,npc:'玉匠垂',npcLine:'',questTargets:data.questTargets,levels:[{id:'ch1_cmos_not',title:'非门'},{id:spec.id,title:spec.title}],quests:{main,side:[binary]}},
+const binary={locationId:'routing-room',id:'decoder-routing-fixture',type:'side',title:'二进制练习：两位译码',steps:[{id:'decode-four-combinations',title:'通过四种组合'}],prerequisites:[],completion:{mode:'official-circuit',levelIds:[spec.id]}};
+const dispose=createRoom({host,state,location:{id:'routing-room'},
+ chapter:{id:'ch1',order:1,npc:'玉匠垂',npcLine:'',questTargets:{...data.questTargets,'decoder-routing-fixture':{scene:{},type:'level',id:spec.id}},levels:[{id:'ch1_cmos_not',title:'非门'},{id:spec.id,title:spec.title}],quests:{main,side:[binary]}},
  onSave:async()=>{saved.push(structuredClone(state));},onStartLevel:async()=>{throw Error('Wrong default route');},
  onGoToLevel:async id=>{calls.push(id);},onExit:async()=>{},onError:error=>{throw error;}});
 const buttons=()=>host.querySelectorAll('button');
 await buttons().find(b=>b.className==='room-taskbar-toggle').click();
-await buttons().find(b=>b.className.includes('room-quest-task')&&b.textContent===binary.title).click();
+await buttons().find(b=>b.className.includes('room-quest-task')&&b.dataset.questId===binary.id).click();
 const go=buttons().find(b=>b.className==='room-quest-go');
 assert.equal(go.disabled,false);assert.equal(go.textContent,'接取并前往');
 await go.click();assert.deepEqual(calls,[spec.id]);
@@ -75,4 +76,4 @@ assert.equal(state.tasks.main.status,'not-accepted','Binary entry must not claim
 assert.equal(state.tasks.side[binary.id].status,'accepted');
 assert.equal(saved[0].tasks.side[binary.id].steps['decode-four-combinations'].status,'current');
 dispose();assert.equal(listeners.keydown.length,0);
-console.log('Binary task route PASS: actual chapter target opens the new formal level, independent side-task acceptance, original main untouched, and listener cleanup.');
+console.log('Binary task route PASS: synthetic story target opens its configured formal level, independent side-task acceptance, original main untouched, and listener cleanup.');

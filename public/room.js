@@ -1,15 +1,20 @@
+import {npcArtForLocation, dialogueArtForSpeaker, protagonistId} from './npc-art.js';
+import {createDuoStage} from './dialogue-duo.js?v=duo-20261211-2';
+import {createDialogueStage} from './dialogue-stage.js?v=20261210-1';
 import {renderGlossaryText, closeGlossaryPopover} from './glossary-annotator.js';
 import {showCoinDeltaFloat, syncVisibleWallets} from './wallet-feedback.js';
 import {createDialogueHint, mainlineFinished, showCompletionCard} from './room-completion-card.js';
-import {npcArtForLocation, dialogueArtForSpeaker} from './npc-art.js';
 import {splitDialogueText,countReachableDialogueLines} from './dialogue-lines.js?v=dialogue-20261129';
 /* ZSHXJ QUEST NAVIGATION V2 */
 /* 房间交互、任务与对话状态由页面协调；镜头及调查物分别由独立模块负责。 */
-import { createRoomWorld, ROOM_WORLD_WIDTH } from "./room-world.js?v=cast-motion-20261201";
+import { createRoomWorld, ROOM_WORLD_WIDTH } from "./room-world.js?v=zi-video-motion";
+import { JUMP_ENABLED } from "./motion-features.js";
 import {createRoomActors, closestActor, actorForQuest, sceneQuestsAtLocation} from "./room-actors.js";
 import { findRoomObject, createItemInspector } from "./room-interactions.js";
 import { mountNavigationPath } from "./navigation-path.js?v=chapter-ui-5";
-import { createDialoguePlayer } from "./dialogue-player.js?v=dialogue-controls-20261201-r4";
+import { createDialoguePlayer } from "./dialogue-player.js?v=scene-continuous-20261210";
+import {clearDialogueGold} from './dialogue-gold.js?v=gold-20261210-2';
+import {createNarrationInk} from './narration-ink.js?v=ink-20261210-2';
 import {normalizeQuestCollection, changeQuestStatus, advanceTestStep,
         currentTestStep, questPrerequisitesSatisfied} from "./task-model.js";
 import {prepareQuestDialogueFinish} from './quest-dialogue-event.js';
@@ -207,6 +212,8 @@ export function createRoom({
   stage.className = 'room-stage' + (storyPreview ? ' room-stage--story-preview' : '') +
     (soloNarration ? ' room-stage--solo-narration' : '');
   stage.setAttribute('data-visual-location', location.id);
+  const dialogueStage = createDialogueStage(stage, {locationId:location.id, characters,
+    reducedMotion:Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)});
   if (soloNarration && !document.querySelector('link[data-taosi-scene]')) {
     const css=document.createElement('link');css.rel='stylesheet';
     css.href='/taosi-scene.css?v=1';css.dataset.taosiScene='true';
@@ -239,6 +246,16 @@ export function createRoom({
       return approachActor(actors.find(item => item.id === actorId));
     },
   });
+  // 同一场景里有多个 NPC 时，只有能开启正式对白的那个周身发亮；
+  // 人人可聊或人人没得聊，就不点亮，免得误导。
+  if (actors.length > 1) {
+    const hasDialogue = actors.filter(actor => actor.dialogueId);
+    const questBound = actors.filter(actor => actor.questId);
+    const glow = hasDialogue.length && hasDialogue.length < actors.length
+      ? hasDialogue
+      : questBound.length === 1 ? questBound : [];
+    if (glow.length) scene.setGlowNpc(glow.map(actor => actor.id));
+  }
   if (soloNarration) {
     // Hide synthetic owners; keep their step identity for the task book.
     stage.querySelectorAll('.room-actor--npc').forEach(element=>{
@@ -447,6 +464,7 @@ function openBagPanel() {
   let embedImg = null;
   let embedDim = null;
   let dialogueLayout=null,autoButton=null,skipButton=null;
+  let dialogueToolbar=null,playbackHost=null;
   let currentDialogueEntry=null;
   let recallPanel=null,recallButton=null,recallPlayback=null,recallReturnFocus=null;
   let recallTaskbarWasHidden=false;
@@ -458,15 +476,26 @@ function openBagPanel() {
   function playbackControls(snapshot) {
     if(!autoButton)return;
     autoButton.textContent=snapshot.auto?snapshot.speed.toFixed(1)+'x':'自动';
+    autoButton.setAttribute('data-story-icon','play');
+    if(playbackHost)playbackHost.hidden=snapshot.phase==='choices'||!playbackHost.children.length;
     autoButton.setAttribute('aria-pressed',String(snapshot.auto));
-    autoButton.disabled=snapshot.terminal||snapshot.phase==='choices'||snapshot.phase==='end';
+    autoButton.disabled=snapshot.phase==='choices'||sceneBusy||Boolean(questMutationPending);
     if(skipButton)skipButton.disabled=actionBusy||sceneBusy||Boolean(questMutationPending);
   }
   function mountPlayback(snapshot) {
-    if(snapshot.terminal||snapshot.phase==='choices'||snapshot.phase==='end')return;
-    optionsHost.append(autoButton);
-    skipButton=dialogueAction('跳过',skipDialogue,{duringTyping:true});
-    skipButton.title=canSkipToExercise()?'跳过并进入练习':'跳过整段对白';
+    playbackHost.replaceChildren();
+    const nextButton=optionButtons.find(button=>button.getAttribute('aria-label')==='继续');
+    if(nextButton){
+      nextButton.setAttribute('data-story-icon','next');
+      playbackHost.append(nextButton);
+    }
+    if(snapshot.phase!=='choices') {
+      playbackHost.append(autoButton);
+      skipButton=dialogueAction('跳过',skipDialogue,{duringTyping:true});
+      skipButton.setAttribute('data-story-icon','skip');
+      playbackHost.append(skipButton);
+      skipButton.title=canSkipToExercise()?'跳过并进入练习':'跳过整段对白';
+    }
     playbackControls(snapshot);
   }
   function applyAuto(speed,on) {
@@ -1269,7 +1298,7 @@ function openBagPanel() {
       return;
     }
     headingLabel.textContent = current ? '当前任务' : '任务';
-    taskbar.hidden = Boolean(recallPanel);
+    taskbar.hidden = dialogOpen || Boolean(recallPanel);
     const replay = replayGuide(chapter, state, current);
     taskText.textContent = current ? questBookPlainTitle(current.quest) : replay?.title || '暂无进行中的任务';
     taskHint.textContent = current ? sceneHint(chapter,current.quest,current.progress) : '';
@@ -1424,6 +1453,7 @@ function openBagPanel() {
     taskbar.hidden=recallTaskbarWasHidden;
     dialogue.classList.remove('room-dialogue--recalling');
     if(dialogueLayout){dialogueLayout.hidden=false;dialogueLayout.inert=false;}
+    if(playbackHost){playbackHost.inert=false;playbackHost.removeAttribute('aria-disabled');}
     recallButton?.setAttribute('aria-expanded','false');
     const saved=recallPlayback;recallPlayback=null;
     if(resume&&dialogOpen){
@@ -1440,8 +1470,8 @@ function openBagPanel() {
     recallReturnFocus=null;
   }
   function scriptedRecall() {
-    if(!storyPlayer)return legacyLines.slice(0,legacyIndex+1).map(text=>({
-      name:speakerNode?.textContent||'旁白',text,section:0,current:true,
+    if(!storyPlayer)return legacyLines.slice(0,legacyIndex+1).map((text,lineIndex)=>({
+      name:speakerNode?.textContent||'旁白',text,lineIndex,section:0,current:true,
     }));
     const playback=storyPlayer.getState();
     const history=playback.history.slice(0,playback.historyIndex+1);
@@ -1487,7 +1517,7 @@ function openBagPanel() {
           const name=line.speaker?.name||characters[line.speaker?.characterId]?.name||'旁白';
           for(const text of splitDialogueText(line.text)){
             if(section===current&&paragraph.id===playback.paragraphId&&index>playback.lineIndex)break;
-            entries.push({name,text,section,current:section===current});index++;
+            entries.push({name,text,paragraphId:paragraph.id,lineIndex:index,section,current:section===current});index++;
           }
           if(section===current&&paragraph.id===playback.paragraphId&&index>playback.lineIndex)break;
         }
@@ -1503,27 +1533,52 @@ function openBagPanel() {
     recallTaskbarWasHidden=taskbar.hidden;taskbar.hidden=true;
     recallPlayback=storyPlayer?.getState()||legacySnapshot();
     storyPlayer?.pause();cancelDialogueTimers();keys.clear();resetMotion();
-    dialogueLayout.hidden=true;dialogueLayout.inert=true;
+    dialogueLayout.inert=true;
+    if(playbackHost){playbackHost.inert=true;playbackHost.setAttribute('aria-disabled','true');}
     dialogue.classList.add('room-dialogue--recalling');
     recallButton.setAttribute('aria-expanded','true');
     recallDim=node('div',undefined,stage);
     recallDim.className='npc-dialogue-recall-dim';
-    recallPanel=node('section',undefined,dialogue);
+    recallPanel=node('section',undefined,stage);
     recallPanel.className='npc-dialogue-recall-panel';
     recallPanel.setAttribute('role','dialog');recallPanel.setAttribute('aria-modal','true');
     recallPanel.setAttribute('aria-label','本房间对话回顾');
+    const close=control('关闭回顾',recallPanel,()=>closeRecall());
+    close.className='npc-dialogue-recall-back';close.setAttribute('aria-label','关闭回顾');close.title='返回对话（Esc）';
     const heading=node('div',undefined,recallPanel);heading.className='npc-dialogue-recall-heading';
-    const close=control('关闭回顾',heading,()=>closeRecall());
+    node('h2','剧情回顾',heading);node('span','LOG',heading);
     const list=node('div',undefined,recallPanel);list.className='npc-dialogue-recall-list';list.tabIndex=0;
-    let previousSection,currentStart=null;
-    for(const entry of scriptedRecall()){
+    list.setAttribute('aria-label','已读剧情记录');
+    let previousSection,previousName,currentStart=null;
+    const recallEntries=scriptedRecall();
+    for(const [entryIndex,entry] of recallEntries.entries()){
       if(previousSection!==undefined&&entry.section!==previousSection){
         const divider=node('hr',undefined,list);divider.className='npc-dialogue-recall-divider';
       }
-      previousSection=entry.section;
+      const continued=previousSection===entry.section&&previousName===entry.name;
+      previousSection=entry.section;previousName=entry.name;
       const item=node('article',undefined,list);item.className='npc-dialogue-recall-entry';
       if(entry.current&&!currentStart){currentStart=item;item.classList.add('npc-dialogue-recall-current-start');}
-      node('strong',entry.name,item);node('p',entry.text,item);
+      if(continued){
+        item.classList.add('npc-dialogue-recall-continuation');
+      }else{
+        const marker=control('跳到对白',item,()=>{
+          closeRecall(false);
+          if(storyPlayer){
+            storyPlayer.seekHistory(entryIndex,recallEntries);
+          }else{
+            cancelDialogueTimers();dialogueGeneration++;
+            legacyAuto=false;legacyMenu=false;legacyIndex=entry.lineIndex;
+            lineCharacters=Array.from(legacyLines[legacyIndex]);lineIndex=lineCharacters.length;lineComplete=true;
+            lineNode.textContent=lineCharacters.join('');renderDialogueOptions();
+          }
+          recallButton?.focus?.();
+        });
+        marker.className='npc-dialogue-recall-marker';marker.title='返回这句对白，从这里继续';
+        marker.setAttribute('aria-label',`跳到${entry.name}的对白`);
+        node('strong',`${entry.name}：`,item);
+      }
+      node('p',entry.text,item);
     }
     node('small','显示至当前句，向上滚动查看前段对白',recallPanel);
     close.focus?.();
@@ -1546,18 +1601,31 @@ function openBagPanel() {
   function closeDialogue() {
     closeGlossaryPopover();
     if (!dialogOpen) return;
+    clearDialogueGold(lineNode);
     const wasReview = Boolean(storyContext?.reviewPlan);
     if (wasReview) onEndLocalReplay();
     closeRecall(false);recallButton=null;
+    dialogueToolbar?.remove();dialogueToolbar=null;playbackHost=null;
+    stage.classList.remove('room-stage--cinematic');
+    stage.classList.remove('room-stage--narration');
+    stage.classList.remove('room-stage--duo');
+    duoStage?.dispose();
+    duoStage = null;
+    narrationKey = '';
+    narrationInk?.hide();
     legacyAuto=false;
     storyPlayer?.dispose();
     storyPlayer = null;
+    dialogueStage.clear();
+    embedNode?.remove();
+    embedDim?.remove();
     embedNode = null;
     embedImg = null;
     embedDim = null;
     storyRenderKey = '';
     storyContext = null;
     dialogOpen = false;
+    refreshTaskbar();
     dialogueGeneration += 1; // 使尚未执行的旧定时回调失效。
     cancelDialogueTimers();
     keys.clear();
@@ -1662,7 +1730,7 @@ function openBagPanel() {
     }
   }
 
-  function showSceneConversation({review = false} = {}) {
+  function showSceneConversation({review = false, playback = null} = {}) {
     if (!running || !sceneHere) return;
     const context = sceneDialogueContext(chapter, sceneQuest,
       currentSceneProgress(), {review});
@@ -1670,6 +1738,7 @@ function openBagPanel() {
     closeTaskPanel();
     closeDialogue();
     openDialogue(false, context);
+    if(playback?.auto && storyPlayer){storyPlayer.setSpeed(playback.speed);storyPlayer.setAuto(true);}
   }
 
   async function enterSceneLevel({replay = false} = {}) {
@@ -1734,6 +1803,7 @@ function openBagPanel() {
     if (sceneBusy || !running || !dialogOpen || storyContext?.kind !== 'scene-flow') return;
     const generation = dialogueGeneration;
     const context = storyContext;
+    const playback = storyPlayer?.getState();
     sceneBusy = true;
     try {
       clearTimeout(saveTimer);
@@ -1763,6 +1833,7 @@ function openBagPanel() {
       }
       // All newly finished scene steps use the SAME evidence-producing path
       // as a newly authored quest; only a failed second PUT retries submission.
+      if(action==='complete-and-submit')context.pendingSubmitAction=action;
       if (event) {
         await persistQuestProgress(event.progress, event.updated,
           sceneCheckpoint(chapter, sceneQuest, 'step', event.stepId));
@@ -1781,7 +1852,23 @@ function openBagPanel() {
           progress.status === 'completed' && sceneConfig(chapter, sceneQuest)?.autoSubmit) {
         await persistQuestStatus(progress, 'submitted',
           sceneCheckpoint(chapter, sceneQuest, 'submit'));
-        presentCompletion(sceneQuest);
+        const finishedQuest = sceneQuest;
+        const nextQuest = sceneQuests.find(q => q.id !== finishedQuest.id &&
+          questPrerequisitesSatisfied(chapter, state, q) &&
+          sceneProgress(state, chapter, q)?.status === 'not-accepted' &&
+          q.steps.some(step => step.condition?.type === 'level-completed'));
+        const nextActor = actorForQuest(actors, nextQuest?.id);
+        if (nextActor && sceneConfig(chapter, nextQuest, location.id)?.autoAccept) {
+          closeDialogue();
+          if (setActiveActor(nextActor.id, {allowSubmittedTransition:true})) {
+            await acceptSceneQuest();
+            if (running && !dialogOpen && taskPanel.hidden && dialogueGeneration === generation + 1) {
+              showSceneConversation({playback});
+            }
+            return;
+          }
+        }
+        presentCompletion(finishedQuest);
         return;
       }
       if (!running || !dialogOpen || generation !== dialogueGeneration) return;
@@ -1799,12 +1886,13 @@ function openBagPanel() {
         // Consecutive dialogues with the same NPC play through in one
         // interaction; do not make the player click the NPC again between
         // story beats of the same scene.
-        showSceneConversation();
+        showSceneConversation({playback});
       }
       // Otherwise the taskbar hint already names the next step; the
       // top-right toast stays reserved for coin gains.
     } finally {
       sceneBusy = false;
+      if(dialogOpen)playbackControls(storyPlayer?.getState()||legacySnapshot());
     }
   }
 
@@ -1890,6 +1978,7 @@ function openBagPanel() {
   function finishLegacyText() {
     legacyAuto=false;cancelDialogueTimers();
     legacyMenu=true;optionsHost.replaceChildren();optionButtons=[];
+    playbackHost?.replaceChildren();if(playbackHost)playbackHost.hidden=true;
     questOption(chapter.quests?.main,state.tasks.main,true);
     for(const quest of chapter.quests?.side??[])questOption(quest,state.tasks.side[quest.id],false);
     const canReview = reviewScenesAtSpot(chapter,state,location.id).length > 0;
@@ -1944,26 +2033,41 @@ function openBagPanel() {
     typingTimer = setTimeout(tick, TYPEWRITER_DELAY/(legacyAuto?legacySpeed:1));
   }
   function alignStoryDialogue() {
-    if (!dialogOpen || !storyPlayer || !dialogue.style) return;
-    const width = document.documentElement?.clientWidth || window.innerWidth || stage.getBoundingClientRect().width;
-    if (!Number.isFinite(width) || width <= 0) return;
-    // Narrow screens already put the shortcuts below the dialogue.
-    if (width <= 950) { dialogue.style.left = '50%'; return; }
-    const buttons = commands.getBoundingClientRect();
-    const panelWidth = dialogue.getBoundingClientRect().width;
-    if (!Number.isFinite(panelWidth) || panelWidth <= 0) return;
-    // Center in the SPACE TO THE LEFT of the right-hand shortcuts. When the
-    // shortcuts are hidden, retain their usual reserved strip rather than
-    // jumping back to the center of the whole screen.
-    const measured = buttons.width > 0 && buttons.left > width * .3 && buttons.left < width;
-    if (measured) shortcutReservedWidth = width - buttons.left;
-    const buttonsLeft = measured ? buttons.left
-      : width - (shortcutReservedWidth || Math.min(420, Math.max(280, width * .2)));
-    const freeRight = buttonsLeft - 24;
-    const minimum = panelWidth / 2 + 12;
-    const maximum = width - panelWidth / 2 - 12;
-    const center = Math.max(minimum, Math.min(maximum, freeRight / 2));
-    dialogue.style.left = `${center}px`;
+    // The cinematic panel spans the stage; no right-side shortcut reservation.
+    if(dialogue.style)dialogue.style.left='';
+  }
+  let narrationInk = null;
+  let narrationKey = '';
+  let duoStage = null;
+  // 只认「旁白」这种没有角色的台词，正式角色对话一律不进这套逻辑。
+  function wantsNarration(snapshot) {
+    return Boolean(snapshot) && snapshot.speaker?.name === '旁白' && !snapshot.speaker?.characterId;
+  }
+  function narrationBusy() {
+    return Boolean(narrationInk) && narrationInk.busy &&
+      stage.classList.contains('room-stage--narration');
+  }
+  function syncNarration(snapshot) {
+    const narrating = wantsNarration(snapshot);
+    stage.classList.toggle('room-stage--narration', narrating);
+    if (!narrating) {
+      narrationKey = '';
+      narrationInk?.hide();
+      return;
+    }
+    // 关掉动效偏好的人直接看静态文字，不做书写动画。
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      narrationInk?.hide();
+      return;
+    }
+    if (!narrationInk) {
+      narrationInk = createNarrationInk(stage);
+      window.addEventListener('resize', () => narrationInk?.relayout());
+    }
+    const key = `${snapshot.paragraphId}:${snapshot.lineIndex}`;
+    if (key === narrationKey) return;   // 同一句不重播
+    narrationKey = key;
+    narrationInk.show(snapshot.fullText || snapshot.text || '', {speed: snapshot.auto ? 14 : 7});
   }
   function renderStory(snapshot) {
     playbackControls(snapshot);
@@ -1975,6 +2079,8 @@ function openBagPanel() {
     } else if (oldText !== snapshot.text || !lineNode.querySelector?.('.glossary-term')) {
       renderGlossaryText(lineNode, snapshot.text);
     }
+    syncNarration(snapshot);
+    duoStage?.show(snapshot.speaker);
     // Keep new lines visible; do not fight a reader scrolling an already complete line.
     if (oldText !== snapshot.text && !lineComplete) lineNode.scrollTop = lineNode.scrollHeight;
     // 剧情接口的 embed 媒体：只在带媒体的那一句显示于屏幕中央，
@@ -2000,6 +2106,7 @@ function openBagPanel() {
     dialogue.setAttribute('aria-label', `与${snapshot.speaker.name}对话`);
     lineNode.setAttribute('aria-label', `${snapshot.speaker.name}：${snapshot.fullText}`);
     window.NPCDialogueDisplay?.setSpeaker(dialogueArtForSpeaker(location.id, snapshot.speaker, characters));
+    dialogueStage.show(snapshot.speaker, {media:snapshot.media?.display === 'embed'});
     const restoreFocus=autoButton&&document.activeElement===autoButton?autoButton:null;
     optionsHost.replaceChildren();
     optionButtons = [];
@@ -2007,7 +2114,7 @@ function openBagPanel() {
     focusIndex = 0;
     optionsHost.className = 'npc-dialogue-options npc-dialogue-options--ready';
     if (snapshot.phase === 'end' && storyContext?.kind === 'scene-flow' &&
-        sceneEndActions(chapter, sceneQuest, currentSceneProgress(), storyContext).length > 1) {
+        sceneEndActions(chapter, sceneQuest, currentSceneProgress(), storyContext).filter(a => !/\u7a0d\u540e/.test(a.label || '')).length > 1) {
       sceneEndOptions();
     } else if (snapshot.phase === 'choices') {
       snapshot.options.forEach((option,index)=>dialogueAction(option.text,()=>storyPlayer?.choose(index)));
@@ -2042,11 +2149,16 @@ function openBagPanel() {
       return;
     }
     if(storyContext?.kind==='scene-flow'){
+      if(storyContext.pendingSubmitAction && currentSceneProgress()?.status==='completed'){
+        await finishSceneDialogue(storyContext.pendingSubmitAction);return;
+      }
       const actions=sceneEndActions(chapter,sceneQuest,currentSceneProgress(),storyContext).filter(a=>!/稍后/.test(a.label||''));
       const required=actions.filter(a=>['complete','complete-and-level','complete-and-submit'].includes(a.action));
       if(required.length===1){await finishSceneDialogue(required[0].action);return;}
       if(lineNode)lineNode.textContent='';
-      optionsHost.replaceChildren();optionButtons=[];sceneEndOptions();return;
+      optionsHost.replaceChildren();optionButtons=[];
+      playbackHost?.replaceChildren();if(playbackHost)playbackHost.hidden=true;
+      sceneEndOptions();return;
     }
     storyPlayer?.advance();
   }
@@ -2112,6 +2224,7 @@ function openBagPanel() {
     inventoryBar.hidden = true;
     taskToggle.setAttribute('aria-expanded', 'false');
     dialogOpen = true;
+    taskbar.hidden = true;
     syncHint();
     dialogueGeneration += 1;
     cancelDialogueTimers();
@@ -2175,9 +2288,28 @@ function openBagPanel() {
     }
     const controlsRow = node('div', undefined, body);
     controlsRow.className = 'npc-dialogue-controls-row';
-    recallButton=control('对话回顾',controlsRow,openRecall);
+    stage.classList.add('room-stage--cinematic');
+    // 双人立绘：只要这场对话里有 NPC 参与，就切成「左 NPC / 右主角」的参考图样式。
+    // 主角单独说话（独白、没有 NPC 在场）不加这个类，保持原来的单人居中。
+    const duoEligible = Boolean(activeActor) && !soloNarration && !protagonistId(activeActor);
+    if (duoEligible) {
+      duoStage = createDuoStage(stage, {
+        locationId: location.id, characters, protagonist: roomPlayerName,
+      });
+      duoStage.setNpcFallback(npcArtForLocation(location.id, activeActor, characters)?.full);
+      stage.classList.add('room-stage--duo');
+    }
+    dialogueToolbar?.remove();
+    dialogueToolbar=node('nav',undefined,stage);
+    dialogueToolbar.className='npc-dialogue-toolbar';
+    dialogueToolbar.setAttribute('aria-label','剧情播放控件');
+    recallButton=control('对话回顾',dialogueToolbar,openRecall);
     recallButton.className='npc-dialogue-recall-button';
+    recallButton.setAttribute('aria-label','对话回顾');
+    recallButton.title='对话回顾';
     recallButton.setAttribute('aria-expanded','false');
+    playbackHost=node('div',undefined,dialogueToolbar);
+    playbackHost.className='npc-dialogue-playback-top';
     optionsHost = node('div', undefined, controlsRow);
     optionsHost.className = "npc-dialogue-options";
     optionsHost.setAttribute("aria-label", "对话选项");
@@ -2201,9 +2333,20 @@ function openBagPanel() {
         storyPlayer = createDialoguePlayer({
           dialogues: chapter.dialogues, entryId: paragraphId, characters,
           delay: reducedMotion ? 0 : TYPEWRITER_DELAY,
+          seamless: true,
+          onBoundary: () => {
+            if(running&&dialogOpen&&!recallPanel&&!sceneBusy&&!actionBusy&&!questMutationPending)
+              perform(finishStoryText);
+          },
           onChange: renderStory, onFinish: finishActiveStory,
         });
         storyPlayer.start();
+        // 旁白书写还没走完时，点一下先补完文字，再点才进下一句。
+        const rawAdvance = storyPlayer.advance.bind(storyPlayer);
+        storyPlayer.advance = (...args) => {
+          if (narrationBusy()) { narrationInk.finish(); return true; }
+          return rawAdvance(...args);
+        };
         if (storyContext?.reviewPlan) refreshTaskbar();
         alignStoryDialogue();
         lineNode.focus?.();
@@ -2212,6 +2355,7 @@ function openBagPanel() {
         perform(() => { throw error; });
       }
     } else {
+      dialogueStage.show(activeActor || {name:location.npc});
       renderDialogueOptions();
       if (!lineComplete) startTyping();
     }
@@ -2424,7 +2568,7 @@ function openBagPanel() {
     if (["ArrowLeft", "ArrowRight", "KeyA", "KeyD", "KeyE"].includes(code)) {
       event.preventDefault();
     }
-    if (['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) && movementAllowed()) {
+    if (JUMP_ENABLED && ['\u4ea5','\u5b50','\u4e11','\u5bc5','\u536f'].includes(roomPlayerName) && movementAllowed()) {
       if (['KeyW','ArrowUp'].includes(code)) {
         event.preventDefault();
         if (!event.repeat && jumpElapsed >= JUMP_DURATION) {
@@ -2506,6 +2650,7 @@ function openBagPanel() {
   }
   function dispose() {
     running = false;
+    dialogueStage.dispose();
     closeCompletion?.();
     dialogueHint.dispose();
     stage.inert = false;

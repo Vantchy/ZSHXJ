@@ -196,16 +196,16 @@ assert.equal(elements('.ce-components')[0].querySelectorAll('.ce-junction-dot').
   'Splitting a wire at a confirmed tap must show exactly one junction dot');
 
 
-// Existing sink connection stays intact when another conductor is attached.
+// A branch snaps onto the existing conductor and keeps both original endpoints.
 assert.ok(pin('SUM','in'));
 await svg().dispatch('pointerdown',{target:pin('SUM','in')});
 output=await snapshot();
-assert.equal(output.wires.filter(w=>w.to.comp==='SUM'&&w.to.pin==='in').length,2,
-  'A lamp terminal must retain both incoming wires rather than silently replacing one');
-assert.ok(output.wires.some(w=>w.from.comp==='X'&&w.to.comp==='SUM'));
-assert.ok(electricalDots().includes('SUM:in'),
-  'A terminal with multiple real wires needs a connection marker');
-
+const joint=output.components.find(c=>c.type==='junction'&&c.id!==junction.id);
+assert.ok(joint,'Joining a connected terminal creates a physical branch point');
+assert.ok(output.wires.some(w=>w.from.comp==='X'&&w.to.comp===joint.id));
+assert.ok(output.wires.some(w=>w.from.comp===joint.id&&w.to.comp==='SUM'));
+assert.ok(output.wires.some(w=>[w.from.comp,w.to.comp].includes(junction.id)&&[w.from.comp,w.to.comp].includes(joint.id)));
+assert.equal(output.wires.length,initial.wires.length+3);
 
 // Rotating a gate preserves connected electrical endpoints and manual paths.
 await svg().dispatch('pointerdown',{target:named('data-component','X')});
@@ -213,14 +213,14 @@ await svg().dispatch('pointerup',{target:svg()});
 await button('顺时针旋转 90°（R）').click();
 output=await snapshot();
 assert.equal(output.components.find(c=>c.id==='X').rotation,90);
-assert.equal(output.wires.length,initial.wires.length+2);
+assert.equal(output.wires.length,initial.wires.length+3);
 
 // Explicit Shift-click on a wire is an intentional one-step shortcut.
 const tap2=clickPoint(routeOf(output,2));
 await hitWire(2,tap2,{shiftKey:true});
 output=await snapshot();
-assert.equal(output.components.filter(c=>c.type==='junction').length,2);
-assert.equal(output.wires.length,initial.wires.length+3);
+assert.equal(output.components.filter(c=>c.type==='junction').length,3);
+assert.equal(output.wires.length,initial.wires.length+4);
 
 // Dragging a straight segment adds a tidy dogleg without moving either pin.
 const original=[{x:10,y:40},{x:280,y:40}];
@@ -306,7 +306,7 @@ assert.notEqual(elements('.ce-stage')[0].dataset.mode,'wire',
   'Do not hijack ordinary canvas actions by snapping too far away');
 await svg().dispatch('pointerup',{target:svg(),clientX:188,clientY:158});
 
-// Moving an already wired component hides only its own wires until pointerup.
+// Moving an already wired component previews geometry without changing connectivity.
 await svg().dispatch('contextmenu',{target:svg()}); // clear junction draft
 const beforeMove=await snapshot();
 const connected=beforeMove.wires.filter(w=>w.from.comp==='A'||w.to.comp==='A').length;
@@ -318,8 +318,8 @@ await svg().dispatch('pointerdown',{
 await svg().dispatch('pointermove',{
   target:svg(),clientX:167,clientY:148
 });
-assert.equal(elements('.ce-wire-hit-area').length,beforeMove.wires.length-connected,
-  'Dragging must hide connected lines without rerouting on every mouse move');
+assert.deepEqual((await snapshot()).wires,beforeMove.wires,
+  'Drag preview must not mutate electrical connections before pointerup');
 await svg().dispatch('pointerup',{target:svg(),clientX:167,clientY:148});
 const afterMove=await snapshot();
 assert.equal(elements('.ce-wire-hit-area').length,afterMove.wires.length,
@@ -327,10 +327,10 @@ assert.equal(elements('.ce-wire-hit-area').length,afterMove.wires.length,
 assert.deepEqual(afterMove.wires,beforeMove.wires,
   'Dragging a component must preserve the electrical graph');
 assert.equal(afterMove.components.find(c=>c.id==='A').x,
-  Math.round((beforeMove.components.find(c=>c.id==='A').x+72)/12)*12);
+  beforeMove.components.find(c=>c.id==='A').x+72);
 for(let i=0;i<afterMove.wires.length;i++)
   assert.ok(pathIsOrthogonal(routeOf(afterMove,i)),`Wire ${i} must remain orthogonal`);
 
 editor.dispose();
 assert.equal((listeners.keydown||[]).length,0,'Editor global listeners must be released');
-console.log('Circuit UI smoke passed: precise branches, screen-space snapping, drag-time wire hiding, orthogonal rerouting and cleanup.');
+console.log('Circuit UI smoke passed: precise branches, screen-space snapping, drag preview graph stability, orthogonal rerouting and cleanup.');

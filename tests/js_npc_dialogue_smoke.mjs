@@ -1,3 +1,4 @@
+import {roomTestElement} from './room-dom-helper.mjs';
 /* NPC 对话新增行为回归测试：只使用 Node 标准库，不依赖浏览器/第三方包。 */
 import assert from "node:assert/strict";
 import { createRoom } from "../public/room.js";
@@ -38,7 +39,7 @@ class Element {
 const listeners = {};
 globalThis.document = { getElementById: () => null,
   activeElement: null,
-  createElement: (tag) => new Element(tag),
+  createElement: (tag) => roomTestElement(new Element(tag)),
 };
 globalThis.window = {
   addEventListener(name, fn) { (listeners[name] ??= []).push(fn); },

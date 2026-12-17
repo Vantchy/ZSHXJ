@@ -2,8 +2,8 @@
 import copy
 import unittest
 
-from chapters import BY_ID, STORY_ROUTES
-from story_route_rules import validate_story_routes
+from backend.chapters import BY_ID, STORY_ROUTES
+from backend.story_route_rules import validate_story_routes
 
 
 def fixture():
