@@ -120,6 +120,9 @@ export const mount = async ctx => {
   const host = container;
   host.classList.add("circuit-editor-host");
   const top = $("section","ce-top",host);
+  if (ctx.storyReplay) {
+    $("div","ce-replay-note",top,"重温练习模式 · 已保留原通关成绩与首次完成时间；「运行」可自由调试，再次「提交」不会取消通关、不重复发放铜钱（仅记录练习提交次数）。保存仅本次练习有效。");
+  }
   const heading = $("div","ce-heading",top);
   const titleWrap = $("div","",heading);
   $("p","ce-kicker",titleWrap,`${chapter.title} · ${level.layer === "transistor" ? "晶体管层" : level.layer === "gate" ? "逻辑门层" : "时序逻辑层"}`);
@@ -2287,7 +2290,7 @@ export const mount = async ctx => {
         await saveProgress(progress,"circuit_level_save");
         state.circuitLevels=progress.circuitLevels;
         dirty=changeSerial!==atSerial;
-        status(dirty?"已保存提交时的版本；此后仍有新修改需要再次保存。":"电路图已保存。调试开关值不进入存档。","success");
+        status(ctx.storyReplay ? "电路图仅暂存于本次练习。" : dirty?"已保存提交时的版本；此后仍有新修改需要再次保存。":"电路图已保存。调试开关值不进入存档。","success");
         return true;
       }catch(e){
         status(e.code==="REVISION_CONFLICT"?"存档冲突：另一端已修改进度。为避免覆盖，请返回并刷新后重新进入。":`保存失败：${e.message||"请稍后重试"}`,"error");

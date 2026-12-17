@@ -1,3 +1,4 @@
+import {mountBinaryWorkshop} from './binary-game.js?v=binary-game-20261215';
 /**
  * 铸算·华夏纪 · 电路工坊
  *
@@ -12,6 +13,7 @@
 export function mountWorkshop({
   host, catalog, onOpen, onReturn, onHome=onReturn, wallet=0,
   initialLevelId=null, recentlyPassedLevelId=null,
+  soundEnabled=()=>false,
 }) {
   host.__workshopDispose?.();
 
@@ -406,6 +408,7 @@ export function mountWorkshop({
   }
   let navigationObserver=null;
   function dispose(){
+    binaryTabs.dispose();
     window.removeEventListener('resize',onResize);
     navigationObserver?.disconnect();
     delete host.dataset.workshopBuild;
@@ -425,6 +428,7 @@ export function mountWorkshop({
   viewport.addEventListener('selectstart',event=>event.preventDefault(),true);
   viewport.addEventListener('wheel',onWheel,{passive:false});
   viewport.addEventListener('keydown',onKeyDown);
+  const binaryTabs=mountBinaryWorkshop({host,viewport,soundEnabled});
   window.addEventListener('resize',onResize);
   host.__workshopDispose=dispose;
   // The application reuses #app for every scene; release the camera's

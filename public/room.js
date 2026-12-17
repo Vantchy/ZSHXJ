@@ -23,7 +23,7 @@ import {sceneConfig, sceneProgress, activeSceneStep,
         sceneHint, sceneCheckpoint, sceneDialogueContext, sceneEndActions,
         sceneLevelStep, sceneReviewTarget} from './quest-scene.js';
 import {currentMain, isOptional} from './zshxj-mainline-hud.js?v=1';
-import {sidebarGuideModel, renderSidebarGuide, sidebarSideGuides} from './sidebar-guide.js';
+import {activeReplayGuideModel, replayGuide, sidebarGuideModel, renderSidebarGuide, sidebarSideGuides} from './sidebar-guide.js';
 import {resolveQuestDestination} from './quest-navigation.js';
 import {visibleTaskEntries, selectVisibleTaskKey} from './story-task-presentation.js';
 import {questBookPlainTitle,questBookDisplayTitle,questBookDescription,questBookCurrentKey,renderQuestBookGroups} from './quest-book-display.js?v=chapter-ui-7';
@@ -59,13 +59,26 @@ function taskName(status) {
     submitted: "已交付",
   }[status] || status;
 }
+export function reviewPlan(scene, entryId, fallback = []) {
+  const entries = scene?.entries || [];
+  const lines = entries.filter(e => e.kind === 'dialogue');
+  const ids = lines.some(e => e.targetId === entryId) ? lines.map(e => e.targetId)
+    : fallback.includes(entryId) ? fallback : [entryId];
+  const index = ids.indexOf(entryId);
+  return {scene, previous:ids[index-1], next:ids[index+1],
+    levels:entries.filter(e => e.kind === 'level'),
+    title:lines.find(e => e.targetId === entryId)?.title || scene?.title || '剧情回顾',
+    progress:(index+1) + '/' + ids.length};
+}
+
 export function createRoom({
   returnContext = null, playerId = null,
   host, chapter, state, location = {}, characters = {}, wallet = 0, inventory = [],
   onProfileChange = () => {}, onHome = () => {}, onSettings = () => {},
   onAchievements = () => {}, onShop = () => {}, onLeaderboard = () => {},
   onSave: saveDirect, onStartLevel: startLevelDirect,
-  onVisitStoryAct = null,
+  onVisitStoryAct = null, onBeginReplay = () => {}, onEndLocalReplay = () => {}, onExitReplay = null,
+  isReplaying = () => false, replayQuestId = () => null,
   onGoToLevel: goToLevelDirect = null, onGetLevelResults = async () => [],
   onExit: exitDirect, onWorldMap: worldDirect = exitDirect, onTravelToLocation: travelDirect = null, onError,
 }) {
@@ -137,13 +150,22 @@ export function createRoom({
     await onSave('room_return_home');
     onHome();
   })).className = 'room-brand';
-  mountNavigationPath(topbar, 'room', (destination) => {
+  const scroll = node('div', undefined, topbar);
+  scroll.className = 'room-topbar-scroll';
+  scroll.addEventListener('wheel', (event) => {
+    if (event.ctrlKey || event.deltaX || !event.deltaY || scroll.scrollWidth <= scroll.clientWidth) return;
+    const before = scroll.scrollLeft;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroll.clientWidth : 1;
+    scroll.scrollLeft += event.deltaY * unit;
+    if (scroll.scrollLeft !== before) event.preventDefault();
+  }, {passive: false});
+  mountNavigationPath(scroll, 'room', (destination) => {
     if (destination === 'world') return perform(onWorldMap);
     if (destination === 'chapter') return perform(onExit);
     return undefined;
   }, {chapterLabel: /^(孟津|陶寺|嫣沩|妫汭|阳城|钟村|斟鄩|景亳|西麓山居)[·（\s]/.exec(location.name||'')?.[1] || (chapter.id==='ch1'?'孟津':'小地图')});
   // 顶栏文字入口：成就、排行、行囊、商店，位于铜钱左侧；处理与原底部快捷入口相同。
-  const topbarEntries = node('nav', undefined, topbar);
+  const topbarEntries = node('nav', undefined, scroll);
   topbarEntries.className = 'topbar-entries';
   topbarEntries.setAttribute('aria-label', '功能入口');
   control('成就', topbarEntries, async () => {
@@ -506,7 +528,17 @@ function openBagPanel() {
   async function skipDialogue() {
     if(sceneBusy||questMutationPending)return;
     if(storyPlayer){
-      if(!storyPlayer.skipToEnd()){notify('请先选择分支，循环或历史回看不能跳过。');return;}
+      if (storyPlayer.getState().canGoForward) storyPlayer.resumeLatest();
+      if (!storyPlayer.skipToEnd()) {
+        const message = '此处有分支或循环，请继续对白并选择剧情。';
+        notify(message);
+        if (!optionsHost.querySelector?.('.skip-feedback')) {
+          const feedback = node('span', message, optionsHost);
+          feedback.className = 'skip-feedback';
+          feedback.setAttribute('role','status');
+        }
+        return;
+      }
       if(canSkipToExercise())await finishSceneDialogue('complete-and-level');else await finishStoryText();
     }else{cancelDialogueTimers();legacyAuto=false;legacyIndex=legacyLines.length-1;lineComplete=true;finishLegacyText();}
   }
@@ -693,7 +725,7 @@ function openBagPanel() {
     taskToggle.focus();
     syncHint();
   }
-  function openTaskPanel({requested = false} = {}) {
+  function openTaskPanel({requested = Boolean(selectedSpotReviewQuestId)} = {}) {
     closeDialogue();
     itemInspector.close();
     closeBagPanel();
@@ -865,6 +897,33 @@ function openBagPanel() {
     }, 950);
   }
 
+  function replayBusy() {
+    return !running || sceneBusy || actionBusy || questMutationPending || questNavigationBusy;
+  }
+
+  function selectReplayStep(questId, entry) {
+    if (replayBusy()) return;
+    return perform(async () => {
+      // Use fresh scene entries so a stale button cannot authorize a new route.
+      const fresh = reviewScenesAtSpot(chapter,state,location.id).find(s => s.questId === questId);
+      const allowed = fresh?.entries.find(item => item.stepId === entry.stepId &&
+        item.kind === entry.kind && item.targetId === entry.targetId);
+      const route = reviewEntryRoute(fresh,allowed);
+      if (!route) {notify('本段尚未完成，不能回顾。');return;}
+      questNavigationBusy = true;
+      try {
+        closeTaskPanel();
+        clearTimeout(saveTimer);
+        closeDialogue();
+        if (route.catalogEntryId && route.locationId === location.id) {
+          openDialogue(false, {kind:'catalog-review', questId:route.questId, entryId:route.catalogEntryId});
+        } else {
+          await onVisitStoryAct(route);
+        }
+      } finally {questNavigationBusy = false;}
+    });
+  }
+
   function renderTaskPanel() {
     if (!taskPanel.querySelector) return;
     // Narrative quests remain stored in tasks.side for historical compatibility,
@@ -969,26 +1028,7 @@ function openBagPanel() {
     node('h3', chosenReview ? '已完成内容' : '任务目标', objectives);
     if (chosenReview) {
       for (const entry of chosenReview.entries) {
-        const stepButton=control('',objectives,()=>perform(async()=>{
-          if (!running || questMutationPending || questNavigationBusy ||
-              sceneBusy || actionBusy || typeof onVisitStoryAct!=='function') return;
-          // Recompute after every render: progress can change while the book is open.
-          const fresh=reviewScenesAtSpot(chapter,state,location.id)
-            .find(item=>item.questId===chosenReview.questId);
-          const allowed=fresh?.entries.find(item=>item.stepId===entry.stepId &&
-            item.kind===entry.kind && item.targetId===entry.targetId);
-          const route=reviewEntryRoute(fresh,allowed);
-          if (!route) {notify('本段尚未完成，不能回顾。');return;}
-          questNavigationBusy=true;
-          try {
-            closeTaskPanel();
-            clearTimeout(saveTimer);
-            // Save only normal room position before changing backgrounds;
-            // no story progress, evidence or grade is modified for a review.
-            await onSave('room_spot_review_switch');
-            if (running) await onVisitStoryAct(route);
-          } finally {questNavigationBusy=false;}
-        }));
+        const stepButton=control('',objectives,()=>selectReplayStep(chosenReview.questId,entry));
         stepButton.className='room-quest-review-step';
         node('span',entry.title,stepButton).className='room-quest-objective-text';
         node('small',entry.kind==='level'?'关卡':'对白',stepButton);
@@ -1011,6 +1051,7 @@ function openBagPanel() {
 
     const footer = node('div', undefined, right);
     footer.className = 'room-quest-footer';
+    if (isReplaying() && onExitReplay) control('退出重温',footer,() => perform(onExitReplay));
     if (chosenReview) {
       const back=control('返回任务',footer,()=>{
         selectedSpotReviewQuestId=null;
@@ -1218,18 +1259,48 @@ function openBagPanel() {
     syncHint();
   }
 
+  function activeReviewScene() {
+    if (!storyContext?.reviewPlan && !isReplaying()) return null;
+    const scenes = reviewScenesAtSpot(chapter,state,location.id);
+    for (const id of [storyContext?.questId, replayQuestId(), returnContext?.reviewQuestId, returnContext?.questId]) {
+      const scene = scenes.find(s => s.questId === id);
+      if (scene) return scene;
+    }
+    return null;
+  }
+
+  function guideKey(sides, scene) {
+    return JSON.stringify([sides, scene?.questId, scene?.entries, scene && storyContext?.entryId]);
+  }
+
   let renderedSidebarEntry;
   let renderedSidebarSides;
   function refreshTaskbar(entries = visibleTaskEntries(chapter, state),
                           sides = sidebarSideGuides(chapter, state, entries)) {
-    // The taskbar is a persistent progress readout: what it shows depends
-    // only on the player's overall progress, never on the current room.
     const current = sidebarEntry(entries);
     renderedSidebarEntry = current;
-    renderedSidebarSides = JSON.stringify(sides);
+    const scene = activeReviewScene();
+    renderedSidebarSides = guideKey(sides, scene);
+    const active = activeReplayGuideModel(chapter,state,scene,{currentEntryId:storyContext?.entryId});
+    if (active) {
+      headingLabel.textContent = '重温中';
+      taskbar.hidden = Boolean(recallPanel);
+      taskText.textContent = active.title;
+      taskHint.textContent = '不影响进度与成绩';
+      hintTarget = null;
+      syncHint();
+      if (taskRows.querySelector) renderSidebarGuide(taskRows, null, {activeReplay:{
+        ...active, busy:replayBusy,
+        onSelectStep:entry => selectReplayStep(scene.questId, entry),
+        onList:() => {closeDialogue(); openSpotReviewInTaskBook(scene.questId);},
+        onExit:() => onExitReplay ? perform(onExitReplay) : returnToRoom(),
+      }});
+      return;
+    }
     headingLabel.textContent = current ? '当前任务' : '任务';
-    taskbar.hidden = !current || dialogOpen || Boolean(recallPanel);
-    taskText.textContent = current ? questBookPlainTitle(current.quest) : '';
+    taskbar.hidden = dialogOpen || Boolean(recallPanel);
+    const replay = replayGuide(chapter, state, current);
+    taskText.textContent = current ? questBookPlainTitle(current.quest) : replay?.title || '暂无进行中的任务';
     taskHint.textContent = current ? sceneHint(chapter,current.quest,current.progress) : '';
     const model = sidebarGuideModel(chapter, state, current);
     hintTarget = null;
@@ -1245,6 +1316,8 @@ function openBagPanel() {
     }
     syncHint();
     if (taskRows.querySelector) renderSidebarGuide(taskRows, model, {
+      replay:replay && {...replay, book:() => openTaskPanel({requested:true}),
+        spot:reviewScenesAtSpot(chapter,state,location.id).length ? () => openSpotReviewInTaskBook() : null},
       busy:sidebarBusy,
       navigate:navigateSidebar,
       sides,
@@ -1260,7 +1333,7 @@ function openBagPanel() {
     if (context.chapter !== chapter || context.state !== state) return;
     const sides = sidebarSideGuides(chapter, state, context.entries);
     if (sidebarEntry(context.entries) !== renderedSidebarEntry ||
-        JSON.stringify(sides) !== renderedSidebarSides) {
+        guideKey(sides, activeReviewScene()) !== renderedSidebarSides) {
       refreshTaskbar(context.entries, sides);
     }
   };
@@ -1529,6 +1602,8 @@ function openBagPanel() {
     closeGlossaryPopover();
     if (!dialogOpen) return;
     clearDialogueGold(lineNode);
+    const wasReview = Boolean(storyContext?.reviewPlan);
+    if (wasReview) onEndLocalReplay();
     closeRecall(false);recallButton=null;
     dialogueToolbar?.remove();dialogueToolbar=null;playbackHost=null;
     stage.classList.remove('room-stage--cinematic');
@@ -1566,6 +1641,7 @@ function openBagPanel() {
     window.NPCDialogueDisplay?.clearSpeaker();
     scene.update(state.position.x, false);
     syncHint();
+    if (running && wasReview) refreshTaskbar();
   }
 
   function dialogueAction(label, handler, {duringTyping = false, disabled = false} = {}) {
@@ -1597,6 +1673,7 @@ function openBagPanel() {
   }
 
   async function persistQuestProgress(progress, updated, checkpoint) {
+    if (isReplaying()) throw new Error('请先退出重温，再推进任务。');
     if (questMutationPending) {
       throw new Error('任务正在保存中，请在当前操作结束后重试。');
     }
@@ -1904,9 +1981,14 @@ function openBagPanel() {
     playbackHost?.replaceChildren();if(playbackHost)playbackHost.hidden=true;
     questOption(chapter.quests?.main,state.tasks.main,true);
     for(const quest of chapter.quests?.side??[])questOption(quest,state.tasks.side[quest.id],false);
-    if(!optionButtons.length){returnToRoom();return;}
-    if(lineNode)lineNode.textContent='';
+    const canReview = reviewScenesAtSpot(chapter,state,location.id).length > 0;
+    if(!optionButtons.length && !canReview){returnToRoom();return;}
+    if(lineNode && !canReview)lineNode.textContent='';
     dialogueAction('返回房间',returnToRoom);
+    if (canReview) dialogueAction('重温本场', () => {
+      closeDialogue();
+      openSpotReviewInTaskBook();
+    });
   }
   function renderDialogueOptions() {
     if(!running||!dialogOpen||!optionsHost)return;
@@ -2012,7 +2094,9 @@ function openBagPanel() {
       if (embedDim) embedDim.hidden = !showing;
       dialogue.classList.toggle?.('room-dialogue--showcase', showing);
     }
-    const renderKey = `${snapshot.paragraphId}:${snapshot.lineIndex}:${snapshot.phase}:${snapshot.canGoBack}:${snapshot.canGoForward}`;
+    const controlsPhase = !snapshot.terminal && ['typing','line'].includes(snapshot.phase)
+      ? 'playback' : snapshot.phase;
+    const renderKey = `${snapshot.paragraphId}:${snapshot.lineIndex}:${controlsPhase}:${snapshot.canGoBack}:${snapshot.canGoForward}`;
     if (renderKey === storyRenderKey) return;
     storyRenderKey = renderKey;
     // History navigation only changes the dialogue player's view, never saves a quest.
@@ -2043,19 +2127,27 @@ function openBagPanel() {
     if (snapshot.phase === 'choices') optionButtons[0]?.focus?.();
   }
   async function finishStoryText() {
-    if(storyContext?.kind==='scene-review'){
-      const list=storyContext.reviewPlaylist||[];
-      const nextIndex=(storyContext.reviewIndex??0)+1;
-      if(list[nextIndex]){
-        const questId=storyContext.questId;
+    if (storyContext?.reviewPlan) {
+      const {questId, reviewPlan:plan} = storyContext;
+      optionsHost.replaceChildren();
+      optionButtons = [];
+      focusIndex = -1;
+      optionsHost.className = 'npc-dialogue-options npc-dialogue-options--ready review-actions';
+      const play = entryId => {
+        const kind = storyContext.kind;
         closeDialogue();
-        openDialogue(false,{kind:'scene-review',questId,entryId:list[nextIndex],
-          reviewPlaylist:list,reviewIndex:nextIndex});
-        return;
+        openDialogue(false, {kind, questId, entryId});
+      };
+      if (plan.previous) dialogueAction('上一段剧情', () => play(plan.previous));
+      if (plan.next) dialogueAction('下一段剧情', () => play(plan.next));
+      for (const entry of plan.levels) {
+        const label = plan.levels.length === 1 ? '重温本场电路' : '重温电路 · ' + entry.title;
+        dialogueAction(label, () => onVisitStoryAct(reviewEntryRoute(plan.scene, entry)));
       }
-      returnToRoom();return;
+      dialogueAction('返回重温列表', () => {closeDialogue(); openSpotReviewInTaskBook(questId);});
+      dialogueAction('退出重温', onExitReplay || returnToRoom);
+      return;
     }
-    if(storyContext?.kind==='catalog-review'){returnToRoom();return;}
     if(storyContext?.kind==='scene-flow'){
       if(storyContext.pendingSubmitAction && currentSceneProgress()?.status==='completed'){
         await finishSceneDialogue(storyContext.pendingSubmitAction);return;
@@ -2109,13 +2201,13 @@ function openBagPanel() {
 
   function openDialogue(legacy = false, context = null) {
     storyContext = context;
-    if (context?.kind === 'scene-review' && context.questId &&
-        !Array.isArray(context.reviewPlaylist)) {
-      const quest = [chapter?.quests?.main, ...(chapter?.quests?.side || [])]
-        .find(item => item?.id === context.questId);
-      const playlist = quest ? sceneReviewPlaylist(quest) : [];
-      const index = Math.max(0, playlist.indexOf(context.entryId));
-      storyContext = {...context, reviewPlaylist: playlist, reviewIndex: index};
+    if (['scene-review','catalog-review'].includes(context?.kind)) {
+      clearTimeout(saveTimer);
+      onBeginReplay(context.questId);
+      const scene = reviewScenesAtSpot(chapter,state,location.id).find(s => s.questId === context.questId);
+      const quest = [chapter.quests?.main, ...(chapter.quests?.side || [])].find(q => q?.id === context.questId);
+      const fallback = quest ? sceneReviewPlaylist(quest) : [];
+      storyContext = {...context, reviewPlan:reviewPlan(scene, context.entryId, fallback)};
     }
     const paragraphId = legacy ? null : context?.entryId || activeActor?.dialogueId ||
       (actors.length === 1 ? location.dialogueId : null);
@@ -2181,6 +2273,11 @@ function openBagPanel() {
     speakerNode = speaker;
     const body = node('div', undefined, layout);
     body.className = 'npc-dialogue-body';
+    if (storyContext?.reviewPlan) {
+      const {title, progress} = storyContext.reviewPlan;
+      node('div', '剧情重温中 · 不影响进度与成绩 ｜ ' + title + ' · ' + progress, body)
+        .className = 'story-review-badge';
+    }
     if (!lineComplete || scripted) {
       lineNode = node('p', '', body);
       lineNode.className = 'npc-dialogue-line';
@@ -2250,6 +2347,7 @@ function openBagPanel() {
           if (narrationBusy()) { narrationInk.finish(); return true; }
           return rawAdvance(...args);
         };
+        if (storyContext?.reviewPlan) refreshTaskbar();
         alignStoryDialogue();
         lineNode.focus?.();
       } catch (error) {
@@ -2263,10 +2361,15 @@ function openBagPanel() {
     }
   }
 
+  function reviewActionsOpen() {
+    return Boolean(optionsHost?.classList?.contains('review-actions'));
+  }
+
   function interact(actorId = null, context = null) {
     if (!running || sceneBusy || actionBusy || questMutationPending) return;
     if (dialogOpen) {
       if (storyPlayer) {
+        if (reviewActionsOpen()) return;
         if (storyContext && storyPlayer.getState().phase === 'end') optionButtons[0]?.click();
         else storyPlayer.advance();
         return;
@@ -2311,6 +2414,7 @@ function openBagPanel() {
   }
 
   function onDialogueClick(event) {
+    if (reviewActionsOpen()) return;
     if (!dialogOpen || recallPanel || sceneBusy || actionBusy || questMutationPending) return;
     if(event?.target?.closest?.('button,select,label,input'))return;
     if (storyPlayer) {
@@ -2419,6 +2523,10 @@ function openBagPanel() {
         if (sceneBusy || actionBusy || questMutationPending) return;
         if (['KeyE', 'Space', 'Enter'].includes(code)) {
           const focused = optionButtons.includes(document.activeElement) ? document.activeElement : null;
+          if (reviewActionsOpen()) {
+            if (focused && !focused.disabled) focused.click();
+            return;
+          }
           if (phase === 'choices' || (phase === 'end' && storyContext) || (code !== 'KeyE' && focused)) {
             const target = focused && !focused.disabled ? focused : optionButtons.find(button => !button.disabled);
             target?.click();
@@ -2584,6 +2692,7 @@ function openBagPanel() {
       return;
     }
     openSpotReviewInTaskBook(questId);
+    refreshTaskbar();
   };
   return dispose;
 }

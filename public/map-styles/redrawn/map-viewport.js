@@ -1,6 +1,8 @@
 import {mapContentRect, mapMarkerPercent, mapCameraLayout} from '../../map-camera-geometry.js';
 import {mountTerrainHighlights} from './map-terrain.js?v=map-visual-combined-1';
 import {mountMapDetail} from './map-art-detail.js?v=map-focus-1';
+import {mountMapFx} from './map-fx-renderer.js?v=river-fx-14';
+import {mountMapCloudFx} from './map-cloud-fx.js?v=cloud-fx-5';
 /**
  * Full-bleed map camera. One image coordinate system owns both artwork and
  * hotspots. Mouse/touch drag and arrow keys alter only the camera offset.
@@ -96,6 +98,16 @@ export function createPannableMap({host, imageUrl, width, height,
     });
   }
   scene.append(art);
+  // World-map-only WebGL layer. It shares the artwork's core coordinates,
+  // moves with the camera scene, and never receives pointer input.
+  const mapFx = artInCore && contentBounds
+    ? mountMapFx({scene, width, height, contentBounds})
+    : null;
+  // Atmospheric veils are anchored to the same map core. Drawn below the
+  // river layer and site buttons; never intercept player input.
+  const mapCloudFx = artInCore && contentBounds
+    ? mountMapCloudFx({scene, width, height, contentBounds})
+    : null;
   for (const marker of markers) {
     const trigger = document.createElement('button');
     trigger.type = 'button';
@@ -205,6 +217,8 @@ export function createPannableMap({host, imageUrl, width, height,
     if (animationFrame !== null) cancelAnimationFrame(animationFrame);
     animationFrame = null;
     previousFrameTime = null;
+    mapFx?.resume('keyboard');
+    mapCloudFx?.resume('keyboard');
   }
   function animateKeyboardPan(timestamp) {
     animationFrame = null;
@@ -237,6 +251,8 @@ export function createPannableMap({host, imageUrl, width, height,
     heldKeys.add(event.code);
     if (animationFrame === null) {
       previousFrameTime = null;
+      mapFx?.suspend('keyboard');
+      mapCloudFx?.suspend('keyboard');
       animationFrame = requestAnimationFrame(animateKeyboardPan);
     }
   }
@@ -278,6 +294,8 @@ export function createPannableMap({host, imageUrl, width, height,
     window.removeEventListener('pointercancel', onPointerCancel);
     if(active.fallbackMove)window.removeEventListener('pointermove', onPointerMove);
     release(active.id);
+    mapFx?.resume('drag');
+    mapCloudFx?.resume('drag');
     if(!cancelled && active.moved)suppressDragClick=true;
   }
   function onWindowBlur() {
@@ -323,6 +341,8 @@ export function createPannableMap({host, imageUrl, width, height,
       active.moved=true;
       viewport.classList.add('is-panning');
       terrain?.suspend();
+      mapFx?.suspend('drag');
+      mapCloudFx?.suspend('drag');
       if(active.fromButton){
         // A landmark remains clickable unless it becomes an intentional drag.
         active.captured=capture(active.id);
@@ -396,6 +416,8 @@ export function createPannableMap({host, imageUrl, width, height,
       observer?.disconnect();
       terrain?.dispose();
       mapDetail?.dispose();
+      mapFx?.dispose();
+    mapCloudFx?.dispose();
       if (terrainHighlights) viewport.removeEventListener('focusin', keepFocusedMarkerVisible);
       viewport.removeEventListener('dragstart', onNativeDragStart, true);
       viewport.removeEventListener('selectstart', onNativeSelectStart, true);

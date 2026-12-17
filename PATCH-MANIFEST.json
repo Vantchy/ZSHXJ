@@ -1,0 +1,46 @@
+{
+  "patch": "ZSHXJ Cloud FX V5",
+  "baseline": "Cloud FX V4 + River FX V14",
+  "cloud_banks": {
+    "previous": 22,
+    "added": 14,
+    "total": 36
+  },
+  "default_strength": 1.3,
+  "new_coverage": [
+    "north villages",
+    "central village belts",
+    "eastern fields",
+    "coastal hamlets",
+    "southern foothills",
+    "western valley fringe"
+  ],
+  "motion": "left-to-right drift with per-bank phase offsets and fade-out before wrap",
+  "preserved": [
+    "V4 atlas and motion model",
+    "River FX V14",
+    "map artwork",
+    "marker interactions",
+    "tasks and saves"
+  ],
+  "files": {
+    "replaced": [
+      "public/index.html",
+      "public/app.js",
+      "public/map-style.js",
+      "public/map-styles/redrawn/map-viewport.js",
+      "public/map-styles/redrawn/map-cloud-fx.js",
+      "public/assets/scenes/map-style-c054/fx/cloud-region-mask.png"
+    ],
+    "included": [
+      "public/assets/scenes/map-style-c054/fx/cloud-bank-atlas.png"
+    ]
+  },
+  "qa": {
+    "javascript_syntax": "PASS",
+    "zip_crc": "PASS",
+    "chromium_render": "PASS",
+    "marker_click": "PASS",
+    "full_game": "not yet tested"
+  }
+}

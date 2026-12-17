@@ -3,7 +3,7 @@ import {existsSync} from 'node:fs';
 import {TRACKS, ROOMS, PAGES, resolveTrack, createStoryMusic} from '../public/story-music.js';
 
 const pages = {
-  landing:'qi-mo', auth:'chun-lan', home:'chun-fen',
+  landing:'qi-mo', auth:'chun-lan', home:'xiang-jian-huan',
   'map-world':'vantchy-world', 'map-region':'sui-shi-qi-xiang',
   level:'storyteller', scores:'ci-sui-xing', leaderboard:'lai-zhe-ke-zhui',
 };
